@@ -27,7 +27,10 @@ import { BlurView } from './kit/Blur';
 import { liveSleepTimer, sleepLeftMinutes } from './sleepTimerSheet';
 import { Tap } from './Tap';
 
-const STOPS: FxSpeed[] = ['slowed', 'normal', 'spedUp', 'nightcore'];
+// Slowed + reverb is back on the slider (Seas), as its first stop
+const STOPS: FxSpeed[] = ['slowedReverb', 'slowed', 'normal', 'spedUp', 'nightcore'];
+// the names under the slider are narrow (64 pt): Slowed + reverb shows a short name there, its full name above
+const tickLabel = (t: (k: any) => string, i: number) => (STOPS[i] === 'slowedReverb' ? t('fx.speed.slowedReverbShort') : t(`fx.speed.${STOPS[i]}`));
 const PRESETS = [15, 30, 45, 60];
 
 // open / close from anywhere (the player's headset button)
@@ -312,7 +315,7 @@ function Stack() {
                     const edge = i === 0 ? { left: -12, textAlign: 'left' as const } : i === last ? { right: -12, textAlign: 'right' as const } : { left: `${(i / last) * 100}%` as const, marginLeft: -32, textAlign: 'center' as const };
                     return (
                       <Text key={STOPS[i]} numberOfLines={1} style={[{ position: 'absolute', top: 0, width: 64, fontSize: 12, fontWeight: '600', color: text, opacity: i === index ? 1 : 0.6 }, edge]}>
-                        {stopLabel(i)}
+                        {tickLabel(t, i)}
                       </Text>
                     );
                   })}

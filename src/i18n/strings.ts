@@ -914,6 +914,7 @@ export const en = {
   'social.libraryEmpty': "Your library is empty",
   'fx.speed': "Speed (changes pitch too)",
   'fx.speed.slowedReverb': "Slowed + reverb",
+  'fx.speed.slowedReverbShort': "+ Reverb",
   'fx.speed.slowed': "Slowed",
   'fx.speed.normal': "Original",
   'fx.speed.spedUp': "Sped up",
