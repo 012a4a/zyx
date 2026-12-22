@@ -1,0 +1,37 @@
+# Build Seas for iPhone on Codemagic (free tier: a few hundred Mac minutes a month), the same way as
+# .github/workflows/build-test-apps.yml. Start it from codemagic.io › zyx › Start new build. The unsigned .ipa
+# appears under the build's Artifacts: download it, then sign and install it with Sideloadly or AltStore.
+workflows:
+  ios-unsigned:
+    name: Seas for iPhone (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Install
+        script: npm ci
+      - name: Build number
+        # Codemagic numbers its builds from 1; +1000 keeps them above the GitHub build numbers
+        script: GITHUB_RUN_NUMBER=$((BUILD_NUMBER + 1000)) node scripts/ci/build-number.js
+      - name: Generate the iOS project
+        script: npx expo prebuild --platform ios
+      - name: Build (unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild -version
+          WS=$(ls -d ios/*.xcworkspace | head -n 1); SCHEME=$(basename "$WS" .xcworkspace); echo "workspace $WS · scheme $SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Seas.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > xcodebuild.log 2>&1 \
+            || { echo "=== ERRORS ==="; grep -nE "error:|\*\* ARCHIVE FAILED|fatal" xcodebuild.log | head -n 60; echo "=== LAST 80 LINES ==="; tail -n 80 xcodebuild.log; exit 1; }
+      - name: Package the .ipa
+        script: |
+          mkdir -p Payload
+          cp -R build/Seas.xcarchive/Products/Applications/*.app Payload/
+          zip -qry Seas-unsigned.ipa Payload
+    artifacts:
+      - Seas-unsigned.ipa
+      - xcodebuild.log
