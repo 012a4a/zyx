@@ -16,7 +16,7 @@ import { useNav } from '../nav/Nav';
 import { useAnimatedBack, useEntered } from '../nav/SwipeBack';
 import { useT } from '../i18n';
 import { clearLog, dayOf, logToText, fmtTime, getDayLines, KEEP_DAYS, listLogDays, LogLine, LogTag, useLog, type DayMeta } from '../data/applog';
-import { copyDay, sendDayFile, sendDayToDeveloper } from '../data/logShare';
+import { copyDay, sendDayFile } from '../data/logShare';
 import { kvGet, kvSet } from '../data/db';
 import { useActionSheet } from '../components/ActionSheet';
 import { LogCalendar, LogDayList, ViewToggle } from './LogOverview';
@@ -88,20 +88,11 @@ export function LogScreen({ day = null }: { day?: string | null }) {
     const [y, m, dd] = d.split('-').map(Number);
     return new Date(y, m - 1, dd).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   };
-  // Copy / Send file / Send to developer for one day
+  // Copy / Send file for one day
   const openSend = (m: DayMeta) =>
     sheet.openActions({ title: t('log.sendTitle', { day: dayLabel(m.day) }), subtitle: t('log.sendSub'), icon: 'paper-plane-outline' }, [
       { label: t('log.copy'), icon: 'copy-outline', run: () => copyDay(m.day) },
       { label: t('log.sendFile'), icon: 'document-text-outline', run: () => sendDayFile(m.day) },
-      {
-        label: t('log.sendDev'),
-        icon: 'mail-outline',
-        run: async () => {
-          sheet.toast(t('log.sending'));
-          const r = await sendDayToDeveloper(m);
-          sheet.toast(t(r === 'ok' ? 'log.sent' : r === 'limit' ? 'log.sendLimit' : r === 'offline' ? 'log.sendOffline' : 'log.sendFailed'));
-        },
-      },
     ]);
   const share = () => {
     if (meta) openSend(meta);

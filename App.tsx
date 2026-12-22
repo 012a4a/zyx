@@ -74,7 +74,6 @@ import { AppUpdater } from './src/components/AppUpdater';
 import { AppGateLock } from './src/components/AppGateLock';
 import { UpdateNotice } from './src/components/UpdateNotice';
 import { AuthGate } from './src/screens/AuthGate';
-import { AdminDeviceScreen, AdminScreen } from './src/screens/AdminScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { LiveTabScreen } from './src/screens/LiveTabScreen';
 import { AlexMessageHost } from './src/components/AlexMessage';
@@ -580,10 +579,6 @@ function Root() {
                   <RoomScreen id={pg.id} />
                 ) : pg.type === 'import' ? (
                   <ImportScreen />
-                ) : pg.type === 'admin' ? (
-                  <AdminScreen />
-                ) : pg.type === 'adminDevice' ? (
-                  <AdminDeviceScreen id={pg.id} />
                 ) : (
                   <ThemeStudioScreen />
                 )}

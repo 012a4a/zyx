@@ -25,7 +25,6 @@ import { useRenderProbe } from '../components/JankMonitor';
 import { useDisplayFont } from '../theme/fonts';
 import { Chevron, Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
 import { POP_THEME_NAMES } from '../theme/pop';
-import { useIsAdmin } from './AdminScreen';
 import { deviceInfo } from '../data/logShare';
 import { appIconsAvailable } from '../data/appIcons';
 import { Tap } from '../components/Tap';
@@ -119,7 +118,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const syncErr = useProfileSyncError();
   const crashReports = useCrashReports();
   const crossfade = useCrossfade();
-  const isAdmin = useIsAdmin();
   const enter = useRotateEnter();
   useRenderProbe('Cài đặt', { theme, landscape, t, push, pad, session, profile, syncErr, crossfade });
   const pop = theme.style === 'pop';
@@ -230,15 +228,13 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const versionText = useVersionText();
   const help = (
     <Group label={t('settings.group.help')} color={GROUP_COLORS.pink}>
-      {/* 12/12 (Tyson): the Log and the Audio log show only in Seas Lab (the closed beta); the stable app reports errors
-          by itself (Sentry), so these two rows are not offered there */}
-      {IS_LAB && <Row first left={<IconTile name="document-text" />} title={t('settings.log')} hint={t('settings.logHint')} onPress={() => push({ type: 'log' })} right={<Chevron />} />}
+      {/* The app log and the sound engine's log: Seas has no crash reporting, so these are how a problem gets found
+          (copy or share them from here) */}
+      <Row first left={<IconTile name="document-text" />} title={t('settings.log')} hint={t('settings.logHint')} onPress={() => push({ type: 'log' })} right={<Chevron />} />
       {/* Audio mode's log: shares the 8D / speed engine log */}
-      {IS_LAB && <Row left={<IconTile name="pulse" />} title={t('am.logTitle')} onPress={() => Share.share({ message: fxLogText() || '(empty)' }).catch(() => {})} right={<Ionicons name="share-outline" size={18} color={textSecondary} />} />}
-      {/* Only the admin account sees this (the server also refuses everyone else) */}
-      {isAdmin && <Row first={!IS_LAB} left={<IconTile name="shield-checkmark" />} title="Admin" hint="Devices, health, logs" onPress={() => push({ type: 'admin' })} right={<Chevron />} />}
+      <Row left={<IconTile name="pulse" />} title={t('am.logTitle')} onPress={() => Share.share({ message: fxLogText() || '(empty)' }).catch(() => {})} right={<Ionicons name="share-outline" size={18} color={textSecondary} />} />
       {/* Tap to share / copy it (handy when reporting a bug) */}
-      <Row first={!IS_LAB && !isAdmin} left={<IconTile name="information-circle" />} title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `Seas ${versionText}` }).catch(() => {})} />
+      <Row left={<IconTile name="information-circle" />} title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `Seas ${versionText}` }).catch(() => {})} />
     </Group>
   );
 
