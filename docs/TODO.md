@@ -13,7 +13,7 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [ ] **Spotify Liked Songs**: playlists already import from a link (Library › Import). Liked Songs is private, so it needs a Spotify sign-in (a free Spotify developer app, one-time setup). Works today without that: on Spotify, select all Liked Songs, add them to a new playlist, import its link
 
 ## Later
-- [ ] Leftover online code that is switched off (): the Library "Profile" posts section, sharing to the feed, the server sync (community, rooms, friends data). Remove or replace when convenient
+- [ ] Leftover online code that is switched off (`ONLINE = false`): the Library "Profile" posts section, sharing to the feed, the server sync (community, rooms, friends data). Remove or replace when convenient
 - [ ] Rename the "ZYX" dock style (still ZYX's own design) or replace it
 - [ ] Your own files: read the title, artist and cover from the file's tags (now taken from the file name, "Artist - Title.mp3")
 - [ ] Sound: maybe "Clear vocals" and "Loudness" next to Bass boost
