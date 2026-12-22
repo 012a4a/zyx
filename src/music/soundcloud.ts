@@ -70,6 +70,8 @@ type Raw = {
   track_authorization?: string;
 };
 
+// a song listed twice would give two rows the same key
+const once = (l: Track[]) => l.filter((x, i) => l.findIndex((y) => y.id === x.id) === i);
 const playable = (t: Raw) =>
   t.policy !== 'BLOCK' && t.policy !== 'SNIP' && !!t.media?.transcodings?.some((x) => x.format.protocol === 'hls' || x.format.protocol === 'progressive');
 
@@ -88,13 +90,13 @@ function toTrack(t: Raw, i = 0): Track {
 
 export async function searchSoundcloud(query: string, limit = 30): Promise<Track[]> {
   const r = await api('/search/tracks', { q: query, limit, linked_partitioning: 1 });
-  return ((r?.collection ?? []) as Raw[]).filter(playable).map(toTrack);
+  return once(((r?.collection ?? []) as Raw[]).filter(playable).map(toTrack));
 }
 
 // "Up next" for a SoundCloud song: SoundCloud's own related songs
 export async function soundcloudRelated(id: string, limit = 20): Promise<Track[]> {
   const r = await api(`/tracks/${rawId(id)}/related`, { limit });
-  return ((r?.collection ?? []) as Raw[]).filter(playable).map(toTrack);
+  return once(((r?.collection ?? []) as Raw[]).filter(playable).map(toTrack));
 }
 
 // The song's stream link (an HLS playlist; a progressive MP3 when SoundCloud still has one). Valid for a few minutes

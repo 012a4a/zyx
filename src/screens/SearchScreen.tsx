@@ -264,14 +264,15 @@ export function SearchScreen() {
     setMode('results');
     setError(null);
     setResultsBusy(true);
-    if (k === 'all')
-      getExtra(q).then((x) => {
-        if (latestSearch.current === key) setExtra({ ...x, key });
-      });
-    getResults(q, k)
-      .then((r) => {
+    // All: SoundCloud and free music are waited for (at most 2.5 s) and shown together with YouTube's results, never
+    // added to the list later: rows dropping into the list while it scrolled crashed the app (log 22/12, search + scroll)
+    const extraJob: Promise<Extra | null> =
+      k === 'all' ? Promise.race([getExtra(q), new Promise<null>((res) => setTimeout(() => res(null), 2500))]) : Promise.resolve(null);
+    Promise.all([getResults(q, k), extraJob])
+      .then(([r, x]) => {
         if (latestSearch.current !== key) return;
         setResults(r);
+        setExtra(x ? { ...x, key } : null);
         setResultsFor(key);
       })
       .catch((e) => {
@@ -710,8 +711,9 @@ export function SearchScreen() {
               const libs = all ? libResults : [];
               const top = all ? results.top : undefined;
               const ex = all && extra?.key === `all:${query.trim()}` ? extra : null;
-              const scSongs = ex?.sc.slice(0, 5) ?? [];
-              const freeSongs = ex?.free.slice(0, 4) ?? [];
+              const once = (l: Track[]) => l.filter((x, i) => l.findIndex((y) => y.id === x.id) === i); // no repeated row keys
+              const scSongs = once(ex?.sc ?? []).slice(0, 5);
+              const freeSongs = once(ex?.free ?? []).slice(0, 4);
               const playable = [...songs, ...videos, ...scSongs, ...freeSongs];
               if (!top && !artists.length && !songs.length && !videos.length && !albums.length && !libs.length && !scSongs.length && !freeSongs.length) {
                 return <Text style={{ color: textSecondary }}>{tr('search.nothing', { q: query.trim() })}</Text>;

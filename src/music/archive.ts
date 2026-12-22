@@ -44,9 +44,10 @@ export async function searchArchive(query: string, releases = 8): Promise<Track[
   );
   // one song from each release first, then the rest, so the top of the list is varied
   const out: Track[] = [];
+  const seen = new Set<string>(); // a song listed twice would give two rows the same key
   for (let i = 0; out.length < 60; i++) {
     let any = false;
-    for (const l of lists) if (l[i]) (out.push(l[i]), (any = true));
+    for (const l of lists) if (l[i]) ((any = true), !seen.has(l[i].id) && (seen.add(l[i].id), out.push(l[i])));
     if (!any) break;
   }
   return out;
