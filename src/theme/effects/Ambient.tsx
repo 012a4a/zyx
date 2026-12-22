@@ -88,6 +88,7 @@ function pickEffect(theme: ReturnType<typeof useTheme>['theme']): React.ReactEle
   }
   if (theme.preset === 'green' && on.green) return <LeafCanvas />;
   if (theme.preset === 'ocean' && on.ocean) return <OceanCanvas onMedia={onMedia} />;
+  if (theme.preset === 'sea' && on.sea) return <OceanCanvas onMedia={onMedia} deep />;
   if (theme.preset === 'latte' && on.latte) return <CoffeeBeans />;
   if (theme.preset === 'sakura' && on.sakura) return <SakuraPetals />;
   if (theme.preset === 'meteor' && on.meteor) return <MeteorShower level={theme.effects.meteorLevel ?? 1} />;
@@ -460,10 +461,11 @@ function LeafCanvas() {
 
 // Bộ Ocean: hai cột bong bóng oxy sủi lên từ hai bên đáy (như máy sục khí trong bể cá),
 // vài bong bóng lẻ nổi chậm, và vài chú cá bơi ngang qua lại, vẫy đuôi, lên xuống nhẹ
-function OceanCanvas({ onMedia }: { onMedia: boolean }) {
+// deep: the dark Sea theme, pale aqua bubbles instead of the blue ones made for Ocean's light water
+function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boolean }) {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
-  const bubbleColor = onMedia ? '#FFFFFF' : '#5B8FC9';
+  const bubbleColor = onMedia ? '#FFFFFF' : deep ? '#7FD8E0' : '#5B8FC9';
   const fishColors = FISH_COLORS;
   // Hình cá dựng MỘT lần (trước đây đọc lại từ chuỗi SVG ở mỗi khung hình)
   const fishPaths = useMemo(

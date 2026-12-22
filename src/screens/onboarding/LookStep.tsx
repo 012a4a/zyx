@@ -12,7 +12,7 @@ import { PRESETS, ThemePresetId } from '../../theme/presets';
 import { BackButton, Dots, Hard, Headline, OB, PopButton } from './kit';
 import { Tap } from '../../components/Tap';
 
-export const DEFAULT_CHOICES: ThemePresetId[] = ['dark', 'light', 'green', 'ocean', 'latte', 'snow', 'sakura', 'meteor', 'starry', 'aurora', 'smoke', 'cover'];
+export const DEFAULT_CHOICES: ThemePresetId[] = ['sea', 'dark', 'light', 'green', 'ocean', 'latte', 'snow', 'sakura', 'meteor', 'starry', 'aurora', 'smoke', 'cover'];
 export type LookChoice = { kind: 'glass'; preset: ThemePresetId } | { kind: 'pop'; theme: PopThemeId };
 
 const lum = (hex: string) => {

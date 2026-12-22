@@ -48,6 +48,14 @@ export function ThemeArt({ id, size }: { id: ThemePresetId; size: number }) {
             <Path d="M44 46 Q50 32 62 30 Q58 44 44 46z" fill="#4E9A3A" />
           </>
         );
+      case 'sea':
+        return (
+          <G fill="none" strokeWidth={2.2} strokeLinecap="round">
+            <Path d="M14 30 q6 -6 12 0 t12 0 t12 0 t12 0" stroke="#5ED6C8" />
+            <Path d="M14 42 q6 -6 12 0 t12 0 t12 0 t12 0" stroke="#2D8C9E" />
+            <Path d="M50 20 a2.5 2.5 0 1 0 0.1 0z M58 14 a1.6 1.6 0 1 0 0.1 0z" stroke="#9FE6EC" strokeWidth={1.4} />
+          </G>
+        );
       case 'ocean':
         return (
           <G fill="none" strokeWidth={2.2} strokeLinecap="round">
