@@ -13,7 +13,6 @@
     "@shopify/react-native-skia": "2.14.0",
     "@supabase/supabase-js": "^2.119.0",
     "expo": "~58.0.21",
-    "expo-alternate-app-icons": "^11.0.0",
     "expo-application": "~58.1.2",
     "expo-audio": "~58.0.11",
     "expo-blur": "~58.0.5",

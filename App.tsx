@@ -28,17 +28,13 @@ import { Freeze } from './src/components/Freeze';
 import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
-import { QrSheetHost } from './src/components/QrSheet';
 import { AccountDrawer } from './src/components/AccountDrawer';
-import { QrScannerHost } from './src/components/QrScanner';
 import { PresenceReporter } from './src/components/PresenceReporter';
 import { TabId } from './src/theme/types';
 import { DropPreview } from './src/components/DropPreview';
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { UserScreen } from './src/screens/UserScreen';
-import { FeedScreen } from './src/screens/FeedScreen';
 import { ComposerHost } from './src/components/PostComposer';
 import { syncSharedPlaylists } from './src/data/sharedSync';
 import { startBackup } from './src/data/backup';
@@ -51,7 +47,6 @@ import { emitHomeReselect, onTabRequest, emitTabShown } from './src/nav/homeEven
 import { Prof } from './src/components/JankMonitor';
 import { FpsMeter } from './src/debug/FpsMeter';
 import { usePerfFlags } from './src/debug/perfFlags';
-import { CreateRoomScreen } from './src/screens/CreateRoomScreen';
 import { getActiveRoom } from './src/data/rooms';
 import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
@@ -75,12 +70,8 @@ import { AppGateLock } from './src/components/AppGateLock';
 import { UpdateNotice } from './src/components/UpdateNotice';
 import { PoTokenHost } from './src/music/poToken';
 import { AuthGate } from './src/screens/AuthGate';
-import { NotificationsScreen } from './src/screens/NotificationsScreen';
-import { LiveTabScreen } from './src/screens/LiveTabScreen';
-import { AlexMessageHost } from './src/components/AlexMessage';
 import { RoomSync } from './src/components/RoomSync';
 import { loadFonts } from './src/theme/fonts';
-import { installDeviceReport } from './src/data/deviceReport';
 
 // Pop title font: start loading as soon as the bundle runs (does not block the first screen)
 import { lazyScreen } from './src/nav/lazyScreen';
@@ -89,15 +80,9 @@ import { TabFadeCtx } from './src/components/tabFade';
 const LogScreen = lazyScreen(() => (require('./src/screens/LogScreen') as typeof import('./src/screens/LogScreen')).LogScreen);
 const MuseumScreen = lazyScreen(() => (require('./src/screens/MuseumScreen') as typeof import('./src/screens/MuseumScreen')).MuseumScreen);
 const ThemeStudioScreen = lazyScreen(() => (require('./src/screens/ThemeStudioScreen') as typeof import('./src/screens/ThemeStudioScreen')).ThemeStudioScreen);
-const AppIconScreen = lazyScreen(() => (require('./src/screens/AppIconScreen') as typeof import('./src/screens/AppIconScreen')).AppIconScreen);
-const SupportScreen = lazyScreen(() => (require('./src/screens/SupportScreen') as typeof import('./src/screens/SupportScreen')).SupportScreen);
 const ImportScreen = lazyScreen(() => (require('./src/screens/ImportScreen') as typeof import('./src/screens/ImportScreen')).ImportScreen);
-const AlexScreen = lazyScreen(() => (require('./src/screens/AlexScreen') as typeof import('./src/screens/AlexScreen')).AlexScreen);
 const MyCollectionScreen = lazyScreen(() => (require('./src/screens/MyCollectionScreen') as typeof import('./src/screens/MyCollectionScreen')).MyCollectionScreen);
-const BordersScreen = lazyScreen(() => (require('./src/screens/BordersScreen') as typeof import('./src/screens/BordersScreen')).BordersScreen);
-const EditProfileScreen = lazyScreen(() => (require('./src/screens/EditProfileScreen') as typeof import('./src/screens/EditProfileScreen')).EditProfileScreen);
 const DockSettingsScreen = lazyScreen(() => (require('./src/screens/DockSettingsScreen') as typeof import('./src/screens/DockSettingsScreen')).DockSettingsScreen);
-const RoomScreen = lazyScreen(() => (require('./src/screens/RoomScreen') as typeof import('./src/screens/RoomScreen')).RoomScreen);
 
 loadFonts();
 
@@ -110,7 +95,6 @@ const NowPlayingMemo = React.memo(NowPlayingScreen);
 const SearchTab = React.memo(SearchScreen);
 const LibraryTab = React.memo(LibraryScreen);
 const SettingsTab = React.memo(SettingsScreen);
-const LiveTab = React.memo(LiveTabScreen); // 08/12: the rooms list; Go live opens CreateRoomScreen as a page // 07/12: Live is a tab of its own (start a room), not a popup
 
 // Xoay theo điện thoại: dọc, ngang trái, ngang phải (không lộn ngược)
 ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.DEFAULT).catch(() => {});
@@ -130,7 +114,6 @@ function pageKey(pg: Page, i: number) {
   if (pg.type === 'collection') return `${i}:col:${pg.source}:${pg.id}`;
   if (pg.type === 'artist') return `${i}:artist:${pg.id}`;
   if (pg.type === 'genre') return `${i}:genre:${pg.params}`;
-  if (pg.type === 'user') return `${i}:user:${pg.id}`;
   if (pg.type === 'section') return `${i}:section:${pg.section}`;
   return `${i}:${pg.type}`;
 }
@@ -378,15 +361,6 @@ function Root() {
     }
   }, [depth, tabFade]);
   const go = (t: TabId) => {
-    if (t === 'live') {
-      // already in a live room (one per person): the dock's red button goes back to it; otherwise start one
-      // already in a live room (one per person): the dock's live button goes back to it; otherwise the Live tab
-      const room = getActiveRoom();
-      if (room) {
-        nav.push({ type: 'room', id: room.id });
-        return;
-      }
-    }
     // Home pressed while Home is already showing (no page open on top): Home scrolls itself to the top
     if (t === 'home' && tab === 'home' && depth === 0) emitHomeReselect();
     if (t !== 'player') {
@@ -495,7 +469,7 @@ function Root() {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tabEl = (id: PageTab) =>
-    !visited.has(id) ? null : id === 'home' ? <HomeTab /> : id === 'search' ? <SearchTab /> : id === 'library' ? <LibraryTab /> : id === 'live' ? <LiveTab /> : <SettingsTab />;
+    !visited.has(id) ? null : id === 'home' ? <HomeTab /> : id === 'search' ? <SearchTab /> : id === 'library' ? <LibraryTab /> : <SettingsTab />;
 
   return (
     // Bảng thao tác (nút ... của bài hát / album) nằm trên cùng, kể cả trên Player
@@ -516,8 +490,6 @@ function Root() {
       {Platform.OS !== 'web' && <PoTokenHost />}
       <AudioModeHost />
       <AccountDrawer />
-      <AlexMessageHost />
-      <QrScannerHost />
       <PresenceReporter />
       <View style={{ flex: 1 }}>
         <ContentArea>
@@ -547,10 +519,6 @@ function Root() {
                   <GenreScreen page={pg} />
                 ) : pg.type === 'section' ? (
                   <SectionScreen page={pg} />
-                ) : pg.type === 'user' ? (
-                  <UserScreen page={pg} />
-                ) : pg.type === 'feed' ? (
-                  <FeedScreen />
                 ) : pg.type === 'log' ? (
                   <LogScreen day={pg.day} />
                 ) : pg.type === 'stats' ? (
@@ -560,26 +528,10 @@ function Root() {
                   <HomeEditScreen />
                 ) : pg.type === 'dock' ? (
                   <DockSettingsScreen />
-                ) : pg.type === 'appIcon' ? (
-                  <AppIconScreen />
-                ) : pg.type === 'support' ? (
-                  <SupportScreen />
-                ) : pg.type === 'notifications' ? (
-                  <NotificationsScreen />
-                ) : pg.type === 'alex' ? (
-                  <AlexScreen />
-                ) : pg.type === 'editProfile' ? (
-                  <EditProfileScreen />
-                ) : pg.type === 'borders' ? (
-                  <BordersScreen />
                 ) : pg.type === 'myCollection' ? (
                   <MyCollectionScreen />
-                ) : pg.type === 'goLive' ? (
-                  <CreateRoomScreen asPage />
                 ) : pg.type === 'settings' ? (
                   <SettingsScreen asPage />
-                ) : pg.type === 'room' ? (
-                  <RoomScreen id={pg.id} />
                 ) : pg.type === 'import' ? (
                   <ImportScreen />
                 ) : (
@@ -622,7 +574,6 @@ function Root() {
         </PlayerTransition>
       </View>
       {/* My QR code: last, so it sits over the docks and the player */}
-      <QrSheetHost />
       {/* Lab-only fps meter (Log → fps hunt) */}
       {Platform.OS !== 'web' && <FpsMeter />}
     </View>
@@ -799,7 +750,6 @@ function Boot({ children }: { children: React.ReactNode }) {
 // Nhật ký dò lỗi: bật sớm nhất có thể để bắt cả lỗi lúc khởi động
 installAppLog();
 // Daily device health for the admin dashboard (only with "Send diagnostics" on)
-installDeviceReport();
 // Black box: if the previous run crashed or was killed in the foreground, send its log (after startup settles)
 setTimeout(() => void reportPreviousRun(previousSession), 4000);
 

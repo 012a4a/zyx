@@ -10,7 +10,6 @@ export const PERF_FLAGS = [
   ['headerBlur', 'Dải blur đầu trang khi cuộn (ScrollEdge)'],
   ['heroMask', 'Góc khuyết thẻ hồ sơ (mask SVG)'],
   ['frostBlur', 'Lớp blur của mọi ô frosted (giữ màu, bỏ blur)'],
-  ['alex', 'Alex (Skia + bay + mắt nhìn theo)'],
   ['ambient', 'Hiệu ứng nền chạy liên tục (tuyết, lá, cảnh)'],
   ['dockShrink', 'Dock tự thu nhỏ khi cuộn'],
 ] as const;

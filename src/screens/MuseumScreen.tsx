@@ -27,7 +27,6 @@ import { GlassFill } from '../components/Glass';
 import { CardDeck, DeckItem } from '../components/kit/CardDeck';
 import { coverEdge } from '../components/kit/pill';
 import { LinearGradient } from 'expo-linear-gradient';
-import { openMyQr } from '../components/QrSheet';
 import { pickSquareImage } from '../data/images';
 import { getListeningStreak, getMuseumDay, getMuseumMonth, kvGet, kvSet, useDbVersion } from '../data/db';
 import { usePlayerPick } from '../player/PlayerProvider';
@@ -164,7 +163,6 @@ export function MuseumScreen() {
               <Text style={[{ color: text, fontSize: 22, fontWeight: '800', letterSpacing: 0.2 }, df]}>{t('museum.title')}</Text>
               <Text style={{ color: textSecondary, fontSize: 13 }}>{`${monthLabel} ${ym.y}`}</Text>
             </View>
-            {glassBtn('qr-code-outline', t('profile.myQr'), openMyQr)}
           </View>
   );
   const monthNavEl = (

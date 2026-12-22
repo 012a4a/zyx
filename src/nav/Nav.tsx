@@ -18,13 +18,11 @@ export type ArtistPage = { type: 'artist'; id: string; name: string; thumb?: str
 // Trang một thể loại / tâm trạng (mở từ lưới ô ở Search)
 export type GenrePage = { type: 'genre'; title: string; params: string; color: string };
 // Theme Studio: chọn bộ màu, nền, độ mờ kính (mở từ Cài đặt)
-// Hồ sơ của một người dùng khác (mở từ Tìm kiếm → Người dùng, hoặc bấm vào tên / avatar trong bài đăng)
-export type UserPage = { type: 'user'; id: string };
 // A Home block's own page (··· next to the block's title, Home redesign 07/12)
 export type SectionKind = 'trending' | 'topArtists' | 'forYou' | 'picks';
 export type SectionPage = { type: 'section'; section: SectionKind };
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home)
-export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | SectionPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support Seas */ | { type: 'import' } /* Import from Spotify */ | { type: 'room'; id: string } /* music room */ | { type: 'notifications' } | { type: 'alex' } /* Alex customizer */ | { type: 'editProfile' } /* Edit profile page (09/12) */ | { type: 'borders' } /* streak + profile borders */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'goLive' } /* live setup, from the Live tab */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */;
+export type Page = CollectionPage | ArtistPage | GenrePage | SectionPage | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'import' } /* Import from Spotify */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */;
 
 interface NavValue {
   push: (p: Page) => void;

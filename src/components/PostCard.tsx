@@ -128,7 +128,7 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
   const soon = () => sheet.toast(t('social.soon'));
   const [commentsOpen, setCommentsOpen] = useState(false);
   // Bấm avatar / tên người khác: mở hồ sơ của họ
-  const openUser = (id?: string) => id && push({ type: 'user', id });
+  const openUser = (_id?: string) => {}; // no profiles in Seas (offline)
 
   const menu = () =>
     sheet.openActions({ title: t('social.post'), subtitle: post.text.slice(0, 60) || undefined, icon: 'chatbubble-ellipses-outline' }, [

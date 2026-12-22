@@ -2,6 +2,7 @@
 // kept for 30 minutes, the disk-cached loader hook, the Trending chart, and the artist lookup by name.
 import { useEffect, useState } from 'react';
 import { loadTrendingSummed, trendingId, loadTrendingWeek } from './trending';
+import { ONLINE } from '../backend/online';
 import { cacheGet, cacheSet } from './db';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { TrendingRange, TrendingRegion } from '../theme/types';
@@ -72,6 +73,8 @@ export type TrendingData = { title: string; playlistId?: string; songs: Track[];
 // 09/12: the region is the listener's country. A country without a chart (YouTube Music has one for about 60
 // countries) answers with nothing or an error: the weekly chart then falls back to the global one.
 export async function loadTrending(range: TrendingRange, region: TrendingRegion): Promise<TrendingData | null> {
+  // Seas: the charts came from ZYX's server (YouTube Music's own Charts page no longer lists them), so no Trending
+  if (!ONLINE) return null;
   if (range === 'week' && region !== 'ZZ') {
     const own = await loadTrendingIn(range, region).catch(() => null);
     if (own?.songs.length) return own;

@@ -12,7 +12,6 @@ import { useT } from '../i18n';
 import { FrostFill } from './kit/FrostFill';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
-import { APP_ICONS, SEASONAL_ICONS, WORD_PREVIEWS, appIconsAvailable, currentAppIcon, parseWordIcon } from '../data/appIcons';
 import { useNavStack } from '../nav/Nav';
 
 type ThemeT = ReturnType<typeof useTheme>['theme'];
@@ -62,17 +61,6 @@ export function ProfileHero({
       </Tap>
     </View>
   );
-}
-
-// The icon the home screen shows, as a preview picture (dark variant on a dark theme) and a short name
-function useIconNow(dark: boolean) {
-  const stack = useNavStack();
-  // re-read when a page closes: the App icon page may have changed it
-  const id = React.useMemo(() => currentAppIcon(), [stack]); // eslint-disable-line react-hooks/exhaustive-deps
-  const word = WORD_PREVIEWS[id ?? 'ZxalTeal'];
-  if (word) return { src: dark ? word.dark : word.light, label: parseWordIcon(id)?.color ?? 'Teal' };
-  const other = [...APP_ICONS, ...SEASONAL_ICONS].find((i) => i.id === id);
-  return { src: other?.preview ?? WORD_PREVIEWS.ZxalTeal.light, label: other?.label ?? 'Teal' };
 }
 
 // A tiny phone screen in the current theme's colours: the room each preview draws in
@@ -145,29 +133,20 @@ function DockPreview() {
   );
 }
 
-function IconPreview({ src }: { src: React.ComponentProps<typeof Image>['source'] }) {
-  return (
-    <View style={styles.iconRoom}>
-      <Image source={src} style={styles.icon} />
-    </View>
-  );
-}
-
 // The Appearance group: four tiles side by side. Theme, Dock and Icon open their pages; Player switches
 // Classic ↔ Vinyl in place (it only has two looks, so it never needed a page)
-export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () => void; onDock: () => void; onIcon: () => void; onPlayer: () => void }) {
+export function LookTiles({ onTheme, onDock, onPlayer }: { onTheme: () => void; onDock: () => void; onPlayer: () => void }) {
   const { theme } = useTheme();
   const t = useT();
   const pop = theme.style === 'pop';
   const dark = theme.colors.glassTint === 'dark';
-  const icon = useIconNow(dark);
   const themeName = pop ? POP_THEME_NAMES[theme.pop.theme] : t(`preset.${theme.preset}` as never);
   const tiles: { key: string; title: string; value: string; preview: React.ReactNode; onPress: () => void; haptic?: 'select' }[] = [
     { key: 'theme', title: t('settings.theme'), value: themeName, preview: <ThemePreview />, onPress: onTheme },
     {
       key: 'player',
       title: t('settings.tile.player'),
-      value: theme.player.look === 'vinyl' ? t('settings.playerVinyl') : IS_LAB && theme.player.look === 'halo' ? t('settings.playerHalo') : t('settings.playerClassic'),
+      value: theme.player.look === 'vinyl' ? t('settings.playerVinyl') : t('settings.playerClassic'),
       preview: <PlayerPreview />,
       onPress: onPlayer,
       haptic: 'select',
@@ -175,7 +154,6 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
     { key: 'dock', title: t('settings.dock'), value: theme.dock.mode === 'bar' ? t('settings.dockBar') : theme.dock.mode === 'apple' ? 'Apple' : 'Seas', preview: <DockPreview />, onPress: onDock },
   ];
   // hidden on builds without the native icon module (older installs that got this code by OTA update)
-  if (appIconsAvailable()) tiles.push({ key: 'icon', title: t('settings.tile.icon'), value: icon.label, preview: <IconPreview src={icon.src} />, onPress: onIcon });
   return (
     <View style={styles.tiles}>
       {tiles.map((x) => (

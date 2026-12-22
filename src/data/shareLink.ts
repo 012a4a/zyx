@@ -38,7 +38,6 @@ export function pageForLink(url: string): Page | null {
   const m = url.match(/^seas:\/\/([^?#]*)/i);
   if (!m) return null;
   const parts = m[1].split('/').filter(Boolean).map(decodeURIComponent);
-  if (parts[0] === 'u' && parts[1] && /^[0-9a-f-]{36}$/i.test(parts[1])) return { type: 'user', id: parts[1] };
   if (parts[0] === 's' && parts[1]) return { type: 'collection', source: 'shared', kind: 'playlist', id: parts[1], title: '' };
   if (parts[0] === 'yt' && (parts[1] === 'playlist' || parts[1] === 'album') && parts[2])
     return { type: 'collection', source: 'yt', kind: parts[1], id: parts[2], title: '' };

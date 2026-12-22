@@ -17,7 +17,6 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
-import { AlexButton } from './AlexMessage';
 import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
 
@@ -72,7 +71,6 @@ export function TabHeader({ top, title, right, center, y }: { top: number; title
           </Text>
         )}
       </View>
-      <AlexButton size={44} />
       <View style={{ flex: 1 }} />
       <View>{right}</View>
     </View>

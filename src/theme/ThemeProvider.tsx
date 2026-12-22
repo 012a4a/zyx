@@ -30,7 +30,7 @@ const POSITIONS: Position[] = [
 ];
 const EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
 const TABS: TabId[] = ['home', 'search', 'library', 'live'];
-const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'trending', 'topArtists', 'recommended', 'playlistPicks']; // saved 'feed' is dropped: it is Home's Community tab now
+const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'topArtists', 'recommended', 'playlistPicks']; // Seas: no 'trending' (it needed the server) // saved 'feed' is dropped: it is Home's Community tab now
 const RANGES: TrendingRange[] = ['week', 'month', 'year'];
 const LANGS = ['en'] as const; // a theme saved with another language falls back to English
 const BG_TYPES = ['preset', 'image', 'video'] as const;
@@ -209,7 +209,7 @@ function sanitize(t: Theme): Theme {
     },
     player: {
       lyricLook: (['glow', 'karaoke', 'bounce', 'space'] as const).includes(t.player.lyricLook) ? t.player.lyricLook : 'glow',
-      look: t.player.look === 'vinyl' || t.player.look === 'halo' ? t.player.look : 'classic',
+      look: t.player.look === 'vinyl' ? 'vinyl' : 'classic', // a saved 'halo' (ZYX Lab) is the classic player
       haloBg: (['album', 'dot', 'material', 'pop', 'black', 'white'] as const).includes(t.player.haloBg as never) ? t.player.haloBg : 'album',
     },
     library: {

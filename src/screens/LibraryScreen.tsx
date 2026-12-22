@@ -17,7 +17,6 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { useContentInsets } from '../components/FloatingDock';
 import { LibraryLayout } from '../theme/types';
-import { FollowerStack } from '../components/FollowerStack';
 import { LibraryEntry, useLibrary } from '../data/library';
 import { createPlaylist, dismissPublicSwitchNotice, getPlaylists, publicSwitchNotice } from '../data/db';
 import { SmartImage } from '../components/Cover';
@@ -43,10 +42,8 @@ import { Tap } from '../components/Tap';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
 import { PopButton, PopCard, PopInput } from '../components/PopKit';
-import { CreateRoomPopup } from '../components/CreateRoomPopup';
 import { currentAccount } from '../data/auth';
 import { ProfileHeroCard } from '../components/kit/ProfileHeroCard';
-import { openMyQr, scanQr } from '../components/QrSheet';
 import { CenterMenu } from '../components/CenterMenu';
 import { getMyFollowingCount, useShowListening } from '../data/presence';
 import { getMyFollowers } from '../data/community';
@@ -191,7 +188,6 @@ export function LibraryScreen() {
       // a friend code and a profile link need the server
       ...(ONLINE
         ? [
-            { label: t('profile.myQr'), icon: 'qr-code-outline' as const, run: () => void setTimeout(openMyQr, 250) },
             { label: t('profile.share'), icon: 'share-outline' as const, run: () => void setTimeout(shareMine, 250) },
           ]
         : []),
@@ -682,7 +678,6 @@ export function LibraryScreen() {
   );
   const overlays = (
     <>
-      {roomOpen && <CreateRoomPopup onClose={() => setRoomOpen(false)} />}
       {cropImg && (
         <CoverCropper
           uri={cropImg.uri}
@@ -702,9 +697,7 @@ export function LibraryScreen() {
         title={profile.tag ? `${profile.name} #${profile.tag}` : profile.name}
         onClose={() => setMeOpen(false)}
         items={[
-          { icon: 'create-outline', label: t('profile.editProfile'), run: () => push({ type: 'editProfile' }) },
           { icon: 'share-outline', label: t('profile.share'), run: () => void setTimeout(shareMine, Platform.OS === 'ios' ? 350 : 0) },
-          { icon: 'qr-code-outline', label: t('profile.scanQr'), run: () => void setTimeout(() => { if (!scanQr()) openMyQr(); }, 250) },
         ]}
       />
       <ProfileEditSheet
@@ -754,7 +747,6 @@ export function LibraryScreen() {
         </Tap>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
           <View style={{ flex: 1 }} />
-          <FollowerStack size={30} ring={theme.colors.border} textColor="#FFFFFF" />
           <Tap kind="button" radius={squareRadius(36)} shadow="self" onPress={() => setEditOpen(true)} hitSlop={8} style={popBtn}>
             <Ionicons name="pencil-outline" size={18} color={theme.colors.text} />
           </Tap>

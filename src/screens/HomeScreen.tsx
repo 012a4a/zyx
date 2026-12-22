@@ -10,8 +10,6 @@ import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components
 import { Tap } from '../components/Tap';
 import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
 import { LoopPost } from '../components/feed/LoopPost';
-import { FollowRow } from '../components/feed/FollowRow';
-import { RoomsPanel } from '../components/RoomsPanel';
 import { HOME_TAB_ORDER, HomeBento } from '../components/HomeBento';
 import { HomeSwitcher } from '../components/HomeSwitcher';
 import { MomentsSection } from '../components/MomentsSection';
@@ -26,7 +24,6 @@ const SWITCH_H = 52; // HomeSwitcher's height
 import { CLUSTER_H } from '../components/TopCluster';
 import { HEADER_GAP, HEADER_H, HEADER_SIDE, ScrollEdge, TabHeader } from '../components/TabHeader';
 import { StreakAvatar } from '../components/StreakAvatar';
-import { AlexBubble, BUBBLE_MIN } from '../components/AlexBubble';
 import { useActionSheet as useHomeSheet } from '../components/ActionSheet';
 import { feedKey, useFeed } from '../components/FeedList';
 import type { Post } from '../data/social';
@@ -102,7 +99,6 @@ function CommunityInline() {
   if (!posts?.length) return <CommunityEmpty posts={posts} error={error} refresh={() => refresh()} />;
   return (
     <>
-      <FollowRow />
       {posts.map((p) => (
         <LoopPost key={feedKey(p)} post={p} />
       ))}
@@ -901,7 +897,6 @@ const SongSections = React.memo(function SongSections({ sections, landscape }: {
     </>
   );
 });
-const RoomsPanelMemo = React.memo(RoomsPanel);
 
 export function HomeScreen() {
   const df = useDisplayFont();
@@ -918,7 +913,6 @@ export function HomeScreen() {
   // Both pages stay built and are only shown / hidden, so nothing "enters" any more and the old slide never ran.
   // Now the page that comes on screen slides in from its side (UI thread). Slide only, never a fade: iOS Liquid
   // Glass does not redraw after its parent has been see-through (see the note on `enter` below).
-  const [bubbleH, setBubbleH] = useState(BUBBLE_MIN); // Alex's bubble: the page keeps this much room under the header
   const swapX = useSharedValue(0); // sideways offset of the page under the bar while it comes in
   const reduceSwap = useReducedMotion();
   const setTab = (v: HomeTab) => {
@@ -1054,7 +1048,6 @@ export function HomeScreen() {
 
   // Portrait: the Live / Song / Feed bar floats over the list (HomeSwitcher); the header keeps an empty slot for it and
   // tells it where that slot is. Landscape: the bar sits in the left column like any other row
-  const openSupport = useCallback(() => push({ type: 'support' }), [push]);
   const header = (from: 'up' | 'left') => (
     <Animated.View
       entering={enter(0, from)}
@@ -1064,9 +1057,8 @@ export function HomeScreen() {
         if (!landscape) swAnchor.value = e.nativeEvent.layout.y + rowTop;
       }}
     >
-      <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} onDonate={SUPPORT_ON ? openSupport : undefined} fontStyle={df} />
-      {/* room for Alex's speech bubble, which floats over this spot (AlexBubble below) */}
-      {!landscape && <View style={{ height: bubbleH + 6 }} />}
+      <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} fontStyle={df} />
+      {!landscape && <View style={{ height: 10 }} />}
       {social && landscape && (
         <View style={{ marginTop: 14 }}>
           <HomeSwitcher value={tab} onChange={setTab} floating={false} />
@@ -1103,7 +1095,7 @@ export function HomeScreen() {
         }
         right={
           <Animated.View key={tab} entering={switchEnter()} style={{ paddingTop: CLUSTER_H + 12 }}>
-            {community ? <CommunityInline /> : rooms ? <RoomsPanel /> : blocks(rightList, 'right', 0)}
+            {community ? <CommunityInline /> : blocks(rightList, 'right', 0)}
             {!community && !rooms && visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
           </Animated.View>
         }
@@ -1151,11 +1143,6 @@ export function HomeScreen() {
   if (forYouShown) builtTabs.current.add('forYou');
   const body = (
     <>
-      {builtTabs.current.has('rooms') && (
-        <View style={{ display: rooms ? 'flex' : 'none' }}>
-          <RoomsPanelMemo />
-        </View>
-      )}
       {builtTabs.current.has('forYou') && forYouBodyEl}
     </>
   );
@@ -1168,7 +1155,6 @@ export function HomeScreen() {
       </GlassScroll>
       {/* scroll-edge fade: above the list, under the switch and the header row */}
       <ScrollEdge y={homeY} top={rowTop} />
-      <AlexBubble y={homeY} top={rowTop + SWITCH_H + 10} width={winW - 32} onHeight={setBubbleH} />
       <Prof id="Home.bar">{pill}</Prof>
       {/* 08/12 header: Alex left, the Song / Feed switch (pill above) centred, avatar with streak right */}
       <TabHeader top={rowTop + (SWITCH_H - HEADER_H) / 2} center={<View />} right={<StreakAvatar badge={false} />} />
@@ -1317,9 +1303,6 @@ function HomeList({
           {feedBuilt.current && (
             <View pointerEvents={hide ? 'none' : 'auto'} accessibilityElementsHidden={!!hide} importantForAccessibility={hide ? 'no-hide-descendants' : 'auto'} style={hide}>
               <Animated.View style={swapStyle}>
-                <Prof id="Home.followRow">
-                  <FollowRow />
-                </Prof>
               </Animated.View>
             </View>
           )}

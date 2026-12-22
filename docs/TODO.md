@@ -13,10 +13,8 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [ ] **Spotify Liked Songs**: playlists already import from a link (Library › Import). Liked Songs is private, so it needs a Spotify sign-in (a free Spotify developer app, one-time setup). Works today without that: on Spotify, select all Liked Songs, add them to a new playlist, import its link
 
 ## Later
-- [ ] Remove the online code for good (community, rooms, friends, server backup). It is switched off now (`ONLINE = false`) and kept in case you ever run your own server
+- [ ] Leftover online code that is switched off (): the Library "Profile" posts section, sharing to the feed, the server sync (community, rooms, friends data). Remove or replace when convenient
 - [ ] Rename the "ZYX" dock style (still ZYX's own design) or replace it
-- [ ] Decide about Alex (the mascot): keep, restyle or remove
-- [ ] Delete the old Z icon images in `assets/app-icons/` (no longer used as app icons; the Settings picker that showed them is off)
 - [ ] Your own files: read the title, artist and cover from the file's tags (now taken from the file name, "Artist - Title.mp3")
 - [ ] Sound: maybe "Clear vocals" and "Loudness" next to Bass boost
 - [ ] Home-screen widget (what's playing, skip): needs native code, test on the phone
@@ -36,6 +34,7 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] App icon and splash from the Seas art
 - [x] App log and audio log in Settings (copy / share)
 - [x] Cleanup: admin dashboard, Lab / Beta builds, old screenshots, release notes removed
+- [x] Removed: old Z icons, Alex the mascot, online screens (Feed, Live rooms, notifications, profiles, sign-in, profile frames, donations, QR codes, people search), Trending, the device report, the halo test player, the Android build scripts
 - [x] iPhone build on GitHub Actions (Actions › Build Seas for iPhone, or a commit message with `[build]`)
 
 ## Notes

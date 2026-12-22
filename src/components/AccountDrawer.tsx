@@ -31,7 +31,6 @@ import { useNav } from '../nav/Nav';
 import { useProfile } from '../data/profile';
 import { useUnreadCount } from '../data/notifications';
 import { requestTab } from '../nav/homeEvents';
-import { openMyQr } from './QrSheet';
 import { Tap } from './Tap';
 import { RingAvatar } from './StreakAvatar';
 import { CountryPicker } from './CountryPicker';
@@ -131,11 +130,11 @@ export function AccountDrawer() {
   // squares.
   type Tile = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; sub?: string; run: () => void; alert?: boolean; warm?: boolean; collection?: boolean };
   const T: Record<'noti' | 'history' | 'qr' | 'collection' | 'streak' | 'import' | 'settings', Tile> = {
-    noti: { icon: 'notifications-outline', label: t('noti.title'), sub: unread ? t('noti.newCount', { n: unread > 99 ? '99+' : String(unread) }) : t('drawer.sub.noti'), run: () => push({ type: 'notifications' }), alert: unread > 0 },
+    noti: { icon: 'notifications-outline', label: t('noti.title'), sub: unread ? t('noti.newCount', { n: unread > 99 ? '99+' : String(unread) }) : t('drawer.sub.noti'), run: () => {}, alert: unread > 0 },
     history: { icon: 'time-outline', label: t('lib.history'), sub: t('drawer.sub.history'), run: () => push({ type: 'stats' }) },
-    qr: { icon: 'qr-code-outline', label: t('profile.myQr'), sub: t('drawer.sub.qr'), run: () => setTimeout(openMyQr, 100) },
+    qr: { icon: 'qr-code-outline', label: t('profile.myQr'), sub: t('drawer.sub.qr'), run: () => {} },
     collection: { icon: 'albums-outline', label: t('drawer.collection'), sub: t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) }), run: () => push({ type: 'myCollection' }), collection: true },
-    streak: { icon: 'flame-outline', label: t('drawer.streak'), sub: t('drawer.sub.streak', { n: String(streak.current) }), run: () => push({ type: 'borders' }), warm: true },
+    streak: { icon: 'flame-outline', label: t('drawer.streak'), sub: t('drawer.sub.streak', { n: String(streak.current) }), run: () => push({ type: 'stats' }), warm: true },
     import: { icon: 'download-outline', label: t('drawer.import'), sub: t('drawer.sub.import'), run: () => push({ type: 'import' }) },
     settings: { icon: 'settings-outline', label: t('tab.settings'), sub: t('drawer.sub.settings'), run: () => push({ type: 'settings' }) },
   };
@@ -226,10 +225,6 @@ export function AccountDrawer() {
                 <Ionicons name="options-outline" size={18} color={text} />
                 <Text numberOfLines={1} style={{ color: text, fontSize: land ? 13.5 : 15, fontWeight: '700', flexShrink: 1 }}>{t('home.edit.title')}</Text>
               </Tap>
-              {SUPPORT_ON && <Tap kind="button" radius={26} onPress={go(() => push({ type: 'support' }))} accessibilityLabel={t('settings.support')} style={[styles.pill, land && styles.pillLand, { backgroundColor: dark ? 'rgba(240,106,168,0.22)' : 'rgba(240,106,168,0.2)', borderColor: 'rgba(240,106,168,0.4)' }]}>
-                <Ionicons name="heart" size={18} color="#FF8FB4" />
-                <Text numberOfLines={1} style={{ color: text, fontSize: land ? 13.5 : 15, fontWeight: '700', flexShrink: 1 }}>{t('drawer.support')}</Text>
-              </Tap>}
             </View>
   );
 

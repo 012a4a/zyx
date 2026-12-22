@@ -584,11 +584,6 @@ export function SearchScreen() {
                   </Tap>
                 );
               })}
-              {/* Người dùng: chỉ khi bấm vào mục này mới tìm các tài khoản khớp với từ khoá */}
-              <Tap kind="button" radius={20} haptic="select" onPress={() => !userMode && runUsers(query)} style={[styles.chip, { backgroundColor: userMode ? accent : theme.colors.surface }, matChip(userMode)]}>
-                {isMat() && userMode && <Ionicons name="checkmark" size={14} color={text} />}
-                <Text style={{ color: userMode ? (isMat() ? text : theme.colors.onAccent) : text, fontWeight: '700', fontSize: 13 }}>{tr('search.filter.users')}</Text>
-              </Tap>
             </ScrollView>
   );
   // Kết quả mục Người dùng: avatar, Tên#tag, số người theo dõi. Bấm vào để mở hồ sơ
@@ -605,7 +600,7 @@ export function SearchScreen() {
         <Text style={{ color: textSecondary, marginTop: 10 }}>{tr('community.noUsers')}</Text>
       ) : (
         users.map((u) => (
-          <Tap kind="row" radius={12} key={u.id} onPress={() => push({ type: 'user', id: u.id })} style={[styles.row, matRow()]}>
+          <Tap kind="row" radius={12} key={u.id} style={[styles.row, matRow()]}>
             <View style={[styles.cover, { borderRadius: 28, backgroundColor: u.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
               {u.avatar ? <Image source={{ uri: u.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{u.name.slice(0, 1).toUpperCase()}</Text>}
             </View>
@@ -875,7 +870,6 @@ export function SearchScreen() {
                 { id: 'album', label: tr('search.filter.album') },
                 { id: 'artist', label: tr('search.filter.artist') },
                 { id: 'youtube', label: tr('search.filter.youtube') },
-                { id: 'users', label: tr('search.rail.users') },
               ]}
               value={userMode ? 'users' : kind}
               onChange={(k) => {

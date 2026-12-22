@@ -28,7 +28,6 @@ import { useDisplayFont } from '../theme/fonts';
 import { Chevron, Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
 import { POP_THEME_NAMES } from '../theme/pop';
 import { deviceInfo } from '../data/logShare';
-import { appIconsAvailable } from '../data/appIcons';
 import { Tap } from '../components/Tap';
 import { Ionicons } from '@expo/vector-icons';
 import { LookTiles, ProfileHero, SupportCard } from '../components/SettingsLook';
@@ -183,7 +182,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       hint={next ? t('settings.supportNext', { name: next.titleEn }) : t('settings.supportHint')}
       pct={next ? pct : null}
       amount={next ? `${usd(total)} / ${usd(next.amountUsd)}` : ''}
-      onPress={() => push({ type: 'support' })}
+      onPress={() => {}}
     />
   );
 
@@ -199,9 +198,8 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       )}
       <LookTiles
         onTheme={() => push({ type: 'themeStudio' })}
-        onPlayer={() => setPlayerLook(theme.player.look === 'vinyl' ? (IS_LAB ? 'halo' : 'classic') : theme.player.look === 'halo' ? 'classic' : 'vinyl')}
+        onPlayer={() => setPlayerLook(theme.player.look === 'vinyl' ? 'classic' : 'vinyl')}
         onDock={() => push({ type: 'dock' })}
-        onIcon={() => push({ type: 'appIcon' })}
       />
     </View>
   );

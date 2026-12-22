@@ -111,7 +111,7 @@ export const LoopPost = React.memo(function LoopPost({ post }: { post: Post }) {
   const me = useProfile();
   const author = post.author ?? { id: currentAccount()?.id, name: me.name, tag: me.tag, color: me.avatarColor, avatar: me.avatar };
   const mine = !post.author || post.author.id === currentAccount()?.id;
-  const openUser = (id?: string) => id && push({ type: 'user', id });
+  const openUser = (_id?: string) => {}; // no profiles in Seas (offline)
   const [box, setBox] = useState({ w: 0, h: 0 });
   const reduced = useReducedMotion();
   // heart: grows to 1.25 then springs back; repost: the arrows turn half a turn; share: the plane nudges up-right
