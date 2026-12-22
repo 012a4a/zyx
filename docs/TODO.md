@@ -7,16 +7,28 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [ ] **Test the speed stutter fix**: Nightcore / Sped up / Slowed through several songs in a row, on Wi-Fi and on mobile data; listen mid-song and at every song change. If it still stutters: Settings › Audio log › share it
 - [ ] **Test the new parts**: Bass boost (sound menu), Add music files (Library ›  +), Back up / Restore (Settings › Library), the Sea theme, the icon and splash
 
+## Next: remove
+- [ ] **Performance monitor**: the `[jank]` / `[perf]` / `[motion]` measuring (ZYX's debugging tool) that fills the log and costs a little battery
+- [ ] **Library "Profile" section**: followers / following, posts, reposts, "What's new?", share to feed. Library opens on Playlists; your name, photo and listening time stay at the top
+- [ ] **Profile frames and streak borders**: decorations for a profile no one else sees
+- [ ] **The three start-up questions** (country, age group, occupation): suggestions come from what you play
+
+## Next: improve
+- [ ] **Log in English**: most app log lines are still in Vietnamese
+- [ ] **LRCLIB lyrics**: free, open, synced lyrics for English songs, tried first
+- [ ] **Your own files**: read title, artist and cover from the file's tags (MP3 ID3, M4A, FLAC) instead of the file name
+- [ ] **"Your top songs this month"** row on Home, from what you play (replaces Trending)
+- [ ] **Speed**: smoother change when you move the slider, finer steps
+- [ ] **Bass boost**: more levels and a fuller, cleaner sound that does not distort on loud songs
+- [ ] **Clear vocals** and **Loudness** next to Bass boost in the sound menu
+
 ## Next: more music
 - [ ] **SoundCloud**: search and play SoundCloud songs (remixes, sped up / slowed edits, indie) next to YouTube. Unofficial access like YouTube's, so it can break when SoundCloud changes things
 - [ ] **Free music sources**: Internet Archive and Jamendo (free and legal, stable, mostly lesser-known artists), in Search
 - [ ] **Spotify Liked Songs**: playlists already import from a link (Library › Import). Liked Songs is private, so it needs a Spotify sign-in (a free Spotify developer app, one-time setup). Works today without that: on Spotify, select all Liked Songs, add them to a new playlist, import its link
 
 ## Later
-- [ ] Leftover online code that is switched off (`ONLINE = false`): the Library "Profile" posts section, sharing to the feed, the server sync (community, rooms, friends data). Remove or replace when convenient
 - [ ] Rename the "ZYX" dock style (still ZYX's own design) or replace it
-- [ ] Your own files: read the title, artist and cover from the file's tags (now taken from the file name, "Artist - Title.mp3")
-- [ ] Sound: maybe "Clear vocals" and "Loudness" next to Bass boost
 - [ ] Home-screen widget (what's playing, skip): needs native code, test on the phone
 - [ ] Listening stats kept on the phone ("Wrapped" style)
 
