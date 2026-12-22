@@ -1,42 +1,40 @@
 # Seas: to-do
 
-Seas is a personal, offline fork of ZYX: English only, no server, music from YouTube Music and (soon) your own files.
+Seas is a personal, offline fork of ZYX for iPhone: English only, no server, music from YouTube Music and your own files.
 
-## Now
-- [ ] **Save the work**: commit the rename (Seas), offline mode, English-only, donations hidden; push to github.com/012a4a/zyx
-- [ ] **Build and test on a phone**: GitHub Actions APK (fix the workflow where it still expects the old update server), install, check every screen
-- [ ] **Test the speed stutter fix**: Nightcore / Sped up / Slowed through several songs in a row, on Wi-Fi and on mobile data; listen mid-song and at every song change
-- [ ] **Sound log export**: a way to copy the sound log out of the app, in case the stutter is still there
-- [ ] **Hide online-only screens**: Feed, Live rooms, notifications, friends, profiles, QR friend codes, the country / age / job questions
+## Now (needs the phone)
+- [ ] **Install the build**: download `Seas-unsigned.ipa` from the newest `seas-build-N` release on GitHub, sideload it (Sideloadly or AltStore)
+- [ ] **Test the speed stutter fix**: Nightcore / Sped up / Slowed through several songs in a row, on Wi-Fi and on mobile data; listen mid-song and at every song change. If it still stutters: Settings › Audio log › share it
+- [ ] **Test the new parts**: Bass boost (sound menu), Add music files (Library ›  +), Back up / Restore (Settings › Library), the Sea theme, the icon and splash
 
-## Cleanup
-- [ ] Remove the admin dashboard, the Beta / Lab test system and the bug reporter that sent logs to the original author
-- [ ] Remove the online code (community, rooms, friends, server backup) once the screens are gone
+## Later
+- [ ] Remove the online code for good (community, rooms, friends, server backup). It is switched off now (`ONLINE = false`) and kept in case you ever run your own server
 - [ ] Rename the "ZYX" dock style (still ZYX's own design) or replace it
-- [ ] Remove the original author's screenshots and release workflow
 - [ ] Decide about Alex (the mascot): keep, restyle or remove
-
-## Features
-- [ ] **Speed effects**: keep and test Slowed · Original · Sped up · Nightcore (already in the sound menu); bring back Slowed + reverb on the slider
-- [ ] **Bass boost**: Off · Light · Strong (a low-shelf filter in the sound engine, `src/player/fxEngine.ts`), works with the speeds and 8D; maybe also "Clear vocals" and "Loudness"
-- [ ] **Your own music files**: add MP3 / FLAC / M4A files from the phone, play them fully offline, mix them into playlists
-- [ ] **Sea ocean theme**: an animated ocean / underwater live theme, made the default look of Seas
-- [ ] **Back up to a file**: export / import playlists, likes and downloads list from Settings
-- [ ] Home-screen widget (what's playing, skip)
+- [ ] Delete the old Z icon images in `assets/app-icons/` (no longer used as app icons; the Settings picker that showed them is off)
+- [ ] Your own files: read the title, artist and cover from the file's tags (now taken from the file name, "Artist - Title.mp3")
+- [ ] Sound: maybe "Clear vocals" and "Loudness" next to Bass boost
+- [ ] Home-screen widget (what's playing, skip): needs native code, test on the phone
 - [ ] Listening stats kept on the phone ("Wrapped" style)
-- [ ] Android Auto
-
-## Look
-- [ ] **App icon and logo**: art saved at `assets/brand/seas-art.webp` (a face under a wave of shimmering scales). Crop a close-up for the icon; use the full art for the splash / welcome screen. Then the iPhone / Android icons, splash screen and the Settings icon picker (replaces every ZYX "Z")
 
 ## Done (not yet tested on a phone)
 - [x] Renamed to Seas (name, app ID `com.seasplayer.app`, `seas://` links, README with credit to ZYX)
-- [x] Cut off from the original author's services: server, automatic updates, crash reports, donation links
-- [x] Offline mode: no server, always a guest, no sign-in screen
+- [x] Cut off from the original author's services: server, automatic updates, crash reports, donation links, the log upload
+- [x] Offline mode: no server, always a guest, no sign-in screen; Feed, Live, notifications, friend QR codes hidden
 - [x] English only: Vietnamese text, language pickers and Vietnamese Home searches removed
 - [x] Speed stutter fix: the music you hear no longer jumps to follow the silent timekeeping player; keeps playing through network hiccups; short silence and fade-in between songs instead of an out-of-step handoff
+- [x] Slowed + reverb back on the speed slider
+- [x] Bass boost: Off · Light · Strong, in the sound menu
+- [x] Your own music files: Library › Add music files (MP3, M4A, FLAC, WAV...), played offline, in a "My files" playlist
+- [x] Back up to a file / restore: Settings › Library
+- [x] Sea theme (deep water, aqua, bubbles and fish), the theme Seas opens with
+- [x] App icon and splash from the Seas art
+- [x] App log and audio log in Settings (copy / share)
+- [x] Cleanup: admin dashboard, Lab / Beta builds, old screenshots, release notes removed
+- [x] iPhone build on GitHub Actions (Actions › Build Seas for iPhone, or a commit message with `[build]`)
 
 ## Notes
 - Online features can come back later: create your own Supabase project, put its URL and key in `src/backend/supabase.ts`, set `ONLINE = true` in `src/backend/online.ts`.
-- Automatic app updates are off; a new version means installing the new APK.
+- Automatic app updates are off; a new version means installing the new .ipa.
+- With a free Apple ID a sideloaded app stops opening after 7 days; AltStore can refresh it from your computer.
 - Music from YouTube breaks YouTube's terms: fine for personal use, not for app stores.
