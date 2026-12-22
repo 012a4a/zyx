@@ -5,7 +5,7 @@
 //    Nothing floats along the bottom any more, so pages keep the whole height sideways
 //  - mở player: dock + nút tìm kiếm trượt ra mép phải, viên mini player mờ đi (giống bản dọc)
 // Không có kính lúp và không thu nhỏ khi cuộn như bản dọc
-// Dock ZYX lúc ngang dùng chung bố cục này (Tyson 21/11), chỉ đổi sang góc bo vuông vức của ZYX (`square`)
+// Dock Seas lúc ngang dùng chung bố cục này (Tyson 21/11), chỉ đổi sang góc bo vuông vức của Seas (`square`)
 import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -106,7 +106,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
       });
     });
   };
-  // góc bo: Apple = viên thuốc / tròn; ZYX = góc vuông vức (ZX.R của dock ZYX dọc)
+  // góc bo: Apple = viên thuốc / tròn; Seas = góc vuông vức (ZX.R của dock Seas dọc)
   const colR = square ? ZX.R : COL / 2;
   const ART = COL - 10;
   const artR = square ? ZX.R - 6 : ART / 2;

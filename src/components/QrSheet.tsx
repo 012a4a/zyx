@@ -1,11 +1,11 @@
 // My QR code (Museum / profile card, redesign 07/12): a card with my avatar, Name #tag and a QR code of my profile
-// link (zyx://u/<id>). Another phone scans it with "Scan" (added with the camera in the next build) and gets
+// link (seas://u/<id>). Another phone scans it with "Scan" (added with the camera in the next build) and gets
 // "Add friend" (= follow; following each other makes you friends) and then "Go to profile".
 // 10/12 (Tyson): the popup is the place to share now — under the code sits the profile link (tap it to copy) with a
 // Share button beside it; the Share tile in the account panel is gone.
 // 11/12 (Tyson): the friend code. Under the QR code sits "zyx/<username>" (tap to copy, Share beside it) and a field
 // to enter a friend's code: it shows who that is with Add friend, as the scanner does. The QR code itself still
-// holds zyx://u/<id> so older builds keep scanning it.
+// holds seas://u/<id> so older builds keep scanning it.
 // Drawn with react-native-qrcode-svg (MIT, on top of react-native-svg which the app already has); no native code.
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import * as Clipboard from 'expo-clipboard';

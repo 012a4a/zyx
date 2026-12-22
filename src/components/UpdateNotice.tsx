@@ -9,7 +9,7 @@ import { log } from '../data/applog';
 // OK opens the newest release page (v1.1.2, which has the fix too), Cancel hides the popup for a day.
 const FIXED_IN = '1.1.2';
 const AFFECTED = ['1.1.0'];
-const RELEASE_URL = 'https://github.com/henrywizzrd/zyx/releases/tag/v1.1.2';
+const RELEASE_URL = 'https://github.com/012a4a/zyx/releases/latest';
 const SNOOZE_KEY = 'zyx.updateNotice.snoozedUntil';
 
 async function installedNativeVersion(): Promise<string | null> {

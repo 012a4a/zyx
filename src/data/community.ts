@@ -35,7 +35,7 @@ export interface Comment {
 
 const COLOR = '#8E6CF0';
 const WALL = '#0B4A7A';
-const nameOf = (r: { display_name?: string | null }) => r.display_name || 'ZYX';
+const nameOf = (r: { display_name?: string | null }) => r.display_name || 'Seas';
 
 // Chữ "không có mạng / chưa đăng nhập" để màn hình hiện thông báo phù hợp
 export class NeedAccount extends Error {}
@@ -84,7 +84,7 @@ export async function getProfileCard(id: string): Promise<ProfileCard | null> {
 export async function findByCode(code: string): Promise<ProfileCard | null> {
   requireAccount();
   const raw = code.trim();
-  const link = raw.match(/^zyx:\/\/u\/([0-9a-f-]{36})/i);
+  const link = raw.match(/^(?:seas|zyx):\/\/u\/([0-9a-f-]{36})/i);
   if (link) return getProfileCard(link[1]);
   const u = raw.toLowerCase().replace(/^zyx\//, '').replace(/^@/, '');
   if (!/^[a-z0-9_.]{3,20}$/.test(u)) return null;
@@ -127,7 +127,7 @@ export async function fetchPosts(userId: string | null, before?: number, mode?: 
     comments: Number(r.comments) || 0,
     reposts: Number(r.reposts) || 0,
     reposted: !!r.reposted,
-    repostedBy: r.reposter_id ? { id: r.reposter_id, name: r.reposter_name || 'ZYX' } : undefined,
+    repostedBy: r.reposter_id ? { id: r.reposter_id, name: r.reposter_name || 'Seas' } : undefined,
     itemTime: r.item_time ? Date.parse(r.item_time) : Date.parse(r.created_at),
     remote: true,
     // bài của chính mình: bỏ trống author → thẻ bài dùng tên / ảnh trong hồ sơ của mình và hiện nút xoá

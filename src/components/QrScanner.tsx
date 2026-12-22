@@ -1,4 +1,4 @@
-// Scan a friend's QR code (Museum / profile, redesign 07/12). The camera reads zyx://u/<id>; a popup shows who it is
+// Scan a friend's QR code (Museum / profile, redesign 07/12). The camera reads seas://u/<id>; a popup shows who it is
 // with "Add friend" or "Cancel"; after Add friend (= follow; following each other makes you friends) it offers
 // "Go to profile" or "Cancel".
 // expo-camera is native: on a build made before it was added, the module is missing, so this file only loads the
@@ -62,7 +62,7 @@ function Scanner() {
 
   const onCode = async (data: string) => {
     if (busy.current) return;
-    const m = data.match(/^zyx:\/\/u\/([0-9a-f-]{36})/i);
+    const m = data.match(/^(?:seas|zyx):\/\/u\/([0-9a-f-]{36})/i);
     if (!m) return;
     busy.current = true;
     setState('loading');

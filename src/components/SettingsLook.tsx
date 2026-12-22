@@ -172,7 +172,7 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
       onPress: onPlayer,
       haptic: 'select',
     },
-    { key: 'dock', title: t('settings.dock'), value: theme.dock.mode === 'bar' ? t('settings.dockBar') : theme.dock.mode === 'apple' ? 'Apple' : 'ZYX', preview: <DockPreview />, onPress: onDock },
+    { key: 'dock', title: t('settings.dock'), value: theme.dock.mode === 'bar' ? t('settings.dockBar') : theme.dock.mode === 'apple' ? 'Apple' : 'Seas', preview: <DockPreview />, onPress: onDock },
   ];
   // hidden on builds without the native icon module (older installs that got this code by OTA update)
   if (appIconsAvailable()) tiles.push({ key: 'icon', title: t('settings.tile.icon'), value: icon.label, preview: <IconPreview src={icon.src} />, onPress: onIcon });
@@ -202,7 +202,7 @@ export function LookTiles({ onTheme, onDock, onIcon, onPlayer }: { onTheme: () =
   );
 }
 
-// Support ZYX: the same card as the others, only the heart keeps a colour; a thin bar toward the next milestone
+// Support Seas: the same card as the others, only the heart keeps a colour; a thin bar toward the next milestone
 export function SupportCard({ hint, pct, amount, onPress }: { hint: string; pct: number | null; amount: string; onPress: () => void }) {
   const { theme } = useTheme();
   const t = useT();

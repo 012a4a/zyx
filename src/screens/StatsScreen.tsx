@@ -30,7 +30,7 @@ function rangeSpec(r: Range) {
   return { since: end - 365 * DAY, buckets: 12, bucketMs: ms };
 }
 
-const fmtNum = (n: number, lang: string) => Math.round(n).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
+const fmtNum = (n: number, lang: string) => Math.round(n).toLocaleString(lang);
 
 export function StatsScreen() {
   const CIRCLE_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
@@ -44,8 +44,8 @@ export function StatsScreen() {
   const entered = useEntered();
   const { playTrack } = usePlayerPick('playTrack');
   const [range, setRange] = useState<Range>('week');
-  const lang = theme.language;
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const lang = 'en-US';
+  const locale = 'en-US';
 
   const spec = useMemo(() => rangeSpec(range), [range]);
   const stats: ListenStats | null = useMemo(() => (entered ? getListenStats(spec.since, spec.buckets, spec.bucketMs) : null), [entered, spec]);

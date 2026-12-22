@@ -12,9 +12,9 @@ import { chooseUsername, cleanUsername, continueAsGuest, EMAIL_RE, PASSWORD_MIN,
 import { Tap } from '../components/Tap';
 
 // Sign-in screen (first launch, or after Sign out). 27/11: redesigned as the first welcome screen — Pop Lilac poster
-// "PLAY WHAT [YOU] LOVE" with the ZYX sticker and a big record on the right; always this look, whatever the theme.
-//  - 3 choices: Google, a ZYX account, guest
-// ZYX account: username → existing: password; new: "create a new account?" → Gmail + password twice → 6-digit code
+// "PLAY WHAT [YOU] LOVE" with the Seas sticker and a big record on the right; always this look, whatever the theme.
+//  - 3 choices: Google, a Seas account, guest
+// Seas account: username → existing: password; new: "create a new account?" → Gmail + password twice → 6-digit code
 // preview: opened from the admin screen; the buttons only move on, nothing signs in or out.
 
 const TEXT = OB.ink;
@@ -252,7 +252,7 @@ export function AuthScreen({ onDone, preview, onBack }: { onDone: () => void; pr
             <Animated.View entering={FadeInDown.duration(360)} style={{ flex: 1 }}>
               <FlowTop at={1} onBack={onBack} />
               <Text allowFontScaling={false} style={{ fontFamily: DISPLAY_FONT, fontWeight: 'normal', fontSize: 30 * scale, color: OB.ink, includeFontPadding: false, marginBottom: 6 }}>
-                ZYX
+                Seas
               </Text>
               <Headline size={50 * scale}>{t('flow.signin.title')}</Headline>
               <Text style={styles.sub}>{t('flow.signin.sub')}</Text>
@@ -374,7 +374,7 @@ export function AuthScreen({ onDone, preview, onBack }: { onDone: () => void; pr
               {step === 'pick' && <Text style={styles.hint}>{t('auth.pickBody')}</Text>}
               {step === 'pick' && field(username, (v) => setUsername(cleanUsername(v)), t('auth.username'), 'at', { onSubmit: pick, autoFocus: true })}
 
-              {/* Username (ZYX account). Editing it goes back to the check step */}
+              {/* Username (Seas account). Editing it goes back to the check step */}
               {(step === 'username' || step === 'login' || step === 'signup') &&
                 field(
                   username,

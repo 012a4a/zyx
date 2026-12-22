@@ -32,7 +32,7 @@ export function AppGateLock() {
   }, [gate.locked, isPlaying, pause]);
 
   const c = theme.colors;
-  const message = (theme.language === 'vi' ? gate.messageVi : gate.messageEn) ?? gate.messageEn ?? t('gate.message');
+  const message = gate.messageEn ?? t('gate.message');
   const url = gate.url;
   return (
     <Modal

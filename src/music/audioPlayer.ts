@@ -84,6 +84,12 @@ export function setRate(r: number) {
   }
 }
 
+// While an effect plays, the main player is silent and only keeps time (lock screen, progress bar, next song).
+// fxEngine moves it to the position the effects source is really at, so the music you hear never has to jump.
+export function seekMain(t: number) {
+  pl?.seekTo(Math.max(0, t)).catch(() => {});
+}
+
 export function getPlayer(): AudioPlaylist {
   if (!pl) {
     // shouldPlayInBackground: tắt màn hình / chuyển sang app khác vẫn phát tiếp

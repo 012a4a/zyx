@@ -96,7 +96,7 @@ export function LogCalendar({ days, label, onOpen, onSend }: Props) {
   });
   const [picked, setPicked] = useState<string>(days[0]?.day ?? today);
   const pickedMeta = byDay.get(picked);
-  const lang = theme.language === 'vi' ? 'vi-VN' : 'en-US';
+  const lang = 'en-US';
   const monthName = new Date(cursor.y, cursor.m, 1).toLocaleDateString(lang, { month: 'long', year: 'numeric' });
   const first = new Date(cursor.y, cursor.m, 1);
   const lead = (first.getDay() + 6) % 7; // Monday first

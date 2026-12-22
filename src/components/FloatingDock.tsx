@@ -73,7 +73,7 @@ function contentInsets(insets: { top: number; bottom: number; left: number; righ
       // vùng nội dung đã chừa sẵn tai thỏ và dock (ContentArea trong App.tsx), các màn hình không phải chừa thêm
       left: 0,
       right: 0,
-      // Apple / ZYX docks keep the mini player as a bubble in the dock column sideways (10/12): no strip to leave free
+      // Apple / Seas docks keep the mini player as a bubble in the dock column sideways (10/12): no strip to leave free
       endPadding: mode === 'apple' || mode === 'zyx' ? 16 : MP_THICKNESS + 16,
     };
   }

@@ -39,8 +39,8 @@ export function appBuildNumber(): number | null {
   }
 }
 
-// 11/12 (Tyson): ZYX Lab goes out to the closed beta, so it gets a row of its own ("lab"). Lab takes its updates from
-// ZYX's own server and has no channel name; it is told apart by its app id (scripts/ci/lab-variant.js).
+// 11/12 (Tyson): Seas Lab goes out to the closed beta, so it gets a row of its own ("lab"). Lab takes its updates from
+// Seas' own server and has no channel name; it is told apart by its app id (scripts/ci/lab-variant.js).
 function channelName(): string | null {
   try {
     const A = require('expo-application') as typeof import('expo-application');

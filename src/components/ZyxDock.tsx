@@ -1,7 +1,7 @@
 // 11/12 (Tyson): the bar is redrawn after the Dot / Material mocks — a pill that holds every tab, Search included (the
 // small Search bar above it is gone). The chosen tab opens out: a filled pill with the tab's name sliding out beside
 // its glyph, the other tabs move aside. Only transforms and opacity change (nothing is resized), the bubble stays.
-// Dock kiểu ZYX (Cài đặt → Kiểu dock → ZYX), dựng theo trang thử "ZYX – Dock ZYX":
+// Dock kiểu Seas (Cài đặt → Kiểu dock → Seas), dựng theo trang thử "Seas – Dock Seas":
 //  - thanh tab kính bo góc vuông (không phải viên thuốc như Apple Music), vệt chọn trượt dưới tab đang mở
 //  - bên phải: bong bóng mini player cố định (ảnh bìa đúc trong khối kính — giống bong bóng của dock Bar)
 //      chạm = mở player (player nở ra từ bong bóng) · giữ ~0,45s = phát / dừng (rung nhẹ)

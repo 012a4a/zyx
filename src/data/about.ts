@@ -1,7 +1,7 @@
 // What the first-run questions collect (11/12, Tyson): country (required), age group and occupation (may be
-// skipped). Asked once: new accounts and guests right after sign-in, everyone who already used ZYX the next time they
+// skipped). Asked once: new accounts and guests right after sign-in, everyone who already used Seas the next time they
 // open the app. Kept on this phone; a signed-in account also sends it to the server (supabase/022, function set_about)
-// for recommendations and for knowing who uses ZYX. Never shown on a profile.
+// for recommendations and for knowing who uses Seas. Never shown on a profile.
 import { useMemo } from 'react';
 import { kvGet, kvSet, useDbVersion } from './db';
 import { currentAccount } from './auth';

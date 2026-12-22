@@ -3,7 +3,7 @@
 // the first ~100 tracks. Longer playlists are read through the web player's own route (pathfinder, below) with the
 // anonymous token the embed page carries, then api.spotify.com as a fallback; if Spotify refuses both, the import keeps
 // what it got and says how many were left out.
-// Each Spotify track is then looked up by title + artist in ZYX's own catalogue and the closest version is kept.
+// Each Spotify track is then looked up by title + artist in Seas' own catalogue and the closest version is kept.
 import { log } from '../data/applog';
 import { kvGet, kvSet } from '../data/db';
 import type { Track } from '../data/mock';

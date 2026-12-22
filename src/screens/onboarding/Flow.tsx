@@ -1,4 +1,4 @@
-// First-run flow (11/12, Tyson approved the mocks): Welcome → Language → Sign in → Country → Age group → Occupation.
+// First-run flow (11/12, Tyson approved the mocks): Welcome → Sign in → Country → Age group → Occupation.
 // This file holds the shared pieces (top bar, the black button, option rows) and every step except sign-in, which
 // stays in AuthScreen. Always the lilac poster look, whatever the theme; Welcome and Language are always in English
 // (the language is not chosen yet).
@@ -15,7 +15,7 @@ import { Text, TextInput } from '../../components/T';
 import { useTheme } from '../../theme/ThemeProvider';
 import { DISPLAY_FONT } from '../../theme/fonts';
 import { deviceCountry } from '../../theme/deviceRegion';
-import { useT, type Language, type StringKey } from '../../i18n';
+import { useT, type StringKey } from '../../i18n';
 import { COUNTRIES, countryName, getCountry } from '../../data/country';
 import { AGE_GROUPS, OCCUPATIONS, saveAbout, type AgeGroup, type Occupation } from '../../data/about';
 import { EASE_OUT, Hard, Headline, OB } from './kit';
@@ -147,7 +147,7 @@ export function WelcomeStep({ onNext }: { onNext: () => void }) {
       <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, headStyle]}>
         <Hard radius={14} offset={4} outer={{ transform: [{ rotate: '-6deg' }], marginBottom: 18 }} style={{ backgroundColor: OB.acc, borderRadius: 14, borderWidth: 3, paddingHorizontal: 16, paddingTop: 5, paddingBottom: 3 }}>
           <Text allowFontScaling={false} style={{ fontFamily: DISPLAY_FONT, fontWeight: 'normal', fontSize: 34 * scale, color: OB.ink, includeFontPadding: false }}>
-            ZYX
+            Seas
           </Text>
         </Hard>
         <Headline size={58 * scale} style={{ textAlign: 'center' }}>{'Your music,\nyour way'}</Headline>
@@ -181,45 +181,6 @@ export function WelcomeStep({ onNext }: { onNext: () => void }) {
           <Animated.Text style={[styles.ctaText, labelStyle]}>Get started</Animated.Text>
         </Pressable>
       </Animated.View>
-    </WelcomeFrame>
-  );
-}
-
-// ---- Language (always in English: nothing is chosen yet) --------------------------------------------------------
-
-const deviceLanguage = (): Language => {
-  try {
-    return /^vi\b/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'vi' : 'en';
-  } catch {
-    return 'en';
-  }
-};
-
-export function LanguageStep({ onNext, first }: { onNext: () => void; first?: boolean }) {
-  const { theme, setLanguage } = useTheme();
-  const scale = useWelcomeScale();
-  const reduced = useReducedMotion();
-  const phone = useMemo(deviceLanguage, []);
-  const [lang, setLang] = useState<Language>(first ? phone : theme.language);
-  // the app speaks the chosen language from this tap on
-  useEffect(() => {
-    if (theme.language !== lang) setLanguage(lang);
-  }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const opts: { id: Language; title: string; sub: string }[] = [
-    { id: 'vi', title: 'Tiếng Việt', sub: 'Vietnamese' },
-    { id: 'en', title: 'English', sub: 'English' },
-  ];
-  return (
-    <WelcomeFrame>
-      <Animated.View entering={reduced ? FadeIn.duration(150) : FadeInDown.duration(360).easing(EASE_OUT)} style={{ flex: 1 }}>
-        <FlowTop at={0} />
-        <Headline size={50 * scale}>{'Pick your\nlanguage'}</Headline>
-        <Text style={styles.sub}>You can change it later in Settings.</Text>
-        {opts.map((o, i) => (
-          <Opt key={o.id} i={i} title={o.title} sub={o.id === phone ? `${o.sub} · matches your phone` : o.sub} on={lang === o.id} onPress={() => setLang(o.id)} />
-        ))}
-      </Animated.View>
-      <Cta label="Continue" onPress={onNext} />
     </WelcomeFrame>
   );
 }

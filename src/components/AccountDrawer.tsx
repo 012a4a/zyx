@@ -8,11 +8,12 @@
 // Account drawer (08/12, Tyson's sketch + approved mockup): tapping the avatar in the top-right capsule slides a
 // frosted glass panel in from the right edge, a little over half the screen wide, full height, rounded on its left
 // corners. Behind it the page blurs and dims. Inside: my avatar, name, #tag and followers (tap = my profile), then
-// Notifications (unread count), History, My QR, Share profile, Import playlists, a line, Settings and Support ZYX.
+// Notifications (unread count), History, My QR, Share profile, Import playlists, a line, Settings and Support Seas.
 // Close: tap the blurred page or swipe the panel to the right (no ✕ since 08/12; a small handle on the left edge hints it) (it follows the finger and keeps its speed).
 // Motion: the panel slides in on a no-bounce spring (~300 ms); the rows fade in one after another; Reduce Motion
 // turns it into a plain fade.
 import React, { useEffect, useState } from 'react';
+import { SUPPORT_ON } from '../data/support';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -32,10 +33,8 @@ import { requestTab } from '../nav/homeEvents';
 import { openMyQr } from './QrSheet';
 import { Tap } from './Tap';
 import { RingAvatar } from './StreakAvatar';
-import { CenterMenu } from './CenterMenu';
 import { CountryPicker } from './CountryPicker';
 import { useCountry } from '../data/country';
-import { LANGUAGES } from '../i18n';
 import { useStreak } from '../data/streak';
 import { useFrame } from '../data/frames';
 import { CAPACITY, useCollection } from '../data/collection';
@@ -50,10 +49,9 @@ export function openAccountDrawer() {
 const SPRING = SPRING_SETTLE; // shared: comes to rest with no overshoot (theme/motion.ts)
 
 export function AccountDrawer() {
-  const { theme, setLanguage } = useTheme();
+  const { theme } = useTheme();
   const country = useCountry();
   const [countryOpen, setCountryOpen] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
   const t = useT();
   const { push } = useNav();
   const profile = useProfile();
@@ -217,11 +215,6 @@ export function AccountDrawer() {
                 <Text numberOfLines={1} style={{ color: soft, fontSize: 13, fontWeight: '600', flexShrink: 1 }}>{t('country.short')}</Text>
                 <Text style={{ color: text, fontSize: 13, fontWeight: '700', marginLeft: 'auto' }}>{country || '—'}</Text>
               </Tap>
-              <Tap kind="button" radius={20} onPress={() => setLangOpen(true)} accessibilityLabel={`${t('settings.language')}: ${theme.language}`} style={[styles.chip, land && styles.chipLand, { backgroundColor: tileBg, borderColor: tileLine }]}>
-                <Ionicons name="language-outline" size={16} color={soft} />
-                <Text numberOfLines={1} style={{ color: soft, fontSize: 13, fontWeight: '600', flexShrink: 1 }}>{t('settings.language')}</Text>
-                <Text style={{ color: text, fontSize: 13, fontWeight: '700', marginLeft: 'auto' }}>{theme.language === 'vi' ? 'VN' : 'EN'}</Text>
-              </Tap>
             </View>
   );
   const pillsEl = (
@@ -230,10 +223,10 @@ export function AccountDrawer() {
                 <Ionicons name="options-outline" size={18} color={text} />
                 <Text numberOfLines={1} style={{ color: text, fontSize: land ? 13.5 : 15, fontWeight: '700', flexShrink: 1 }}>{t('home.edit.title')}</Text>
               </Tap>
-              <Tap kind="button" radius={26} onPress={go(() => push({ type: 'support' }))} accessibilityLabel={t('settings.support')} style={[styles.pill, land && styles.pillLand, { backgroundColor: dark ? 'rgba(240,106,168,0.22)' : 'rgba(240,106,168,0.2)', borderColor: 'rgba(240,106,168,0.4)' }]}>
+              {SUPPORT_ON && <Tap kind="button" radius={26} onPress={go(() => push({ type: 'support' }))} accessibilityLabel={t('settings.support')} style={[styles.pill, land && styles.pillLand, { backgroundColor: dark ? 'rgba(240,106,168,0.22)' : 'rgba(240,106,168,0.2)', borderColor: 'rgba(240,106,168,0.4)' }]}>
                 <Ionicons name="heart" size={18} color="#FF8FB4" />
                 <Text numberOfLines={1} style={{ color: text, fontSize: land ? 13.5 : 15, fontWeight: '700', flexShrink: 1 }}>{t('drawer.support')}</Text>
-              </Tap>
+              </Tap>}
             </View>
   );
 
@@ -284,12 +277,6 @@ export function AccountDrawer() {
           </Animated.View>
         </GestureDetector>
         <CountryPicker visible={countryOpen} onClose={() => setCountryOpen(false)} />
-        <CenterMenu
-          visible={langOpen}
-          title={t('settings.language')}
-          onClose={() => setLangOpen(false)}
-          items={LANGUAGES.map((l) => ({ icon: theme.language === l.id ? ('checkmark-circle' as const) : ('ellipse-outline' as const), label: l.label, run: () => setLanguage(l.id) }))}
-        />
       </GestureHandlerRootView>
     </Modal>
   );

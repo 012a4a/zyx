@@ -1,4 +1,4 @@
-// Alex, the ZYX mascot (08/12): a glowing smoke orb with two pill eyes. The look is pre-rendered in 3D (Blender) as
+// Alex, the Seas mascot (08/12): a glowing smoke orb with two pill eyes. The look is pre-rendered in 3D (Blender) as
 // stacked layers in assets/alex: animated smoke loop -> accessory shadow -> eyes -> accessory. This file keeps the
 // user's choices (colour, solid/smoke, accessory, seasonal auto-dress, name) and maps them to those layers.
 import { useSyncExternalStore } from 'react';

@@ -5,10 +5,10 @@
 // → nó gắn thêm đo khung hình, đo luồng JS khựng, theo dõi từng lần chạm, đo mọi lần tải mạng... làm app lag rõ (bản 1.0.2 đầu).
 import * as Sentry from '@sentry/react-native';
 
-const DSN = 'https://d6d997442437bb2ea3e00da0587668b1@o4512401130782720.ingest.de.sentry.io/4512401137664080';
+const DSN = ''; // add your own Sentry DSN to turn crash reports back on
 
 export function initSentry() {
-  if (__DEV__) return;
+  if (__DEV__ || !DSN) return;
   // Settings › Send crash reports is off: don't start Sentry at all
   try {
     if (!(require('./data/crashReports') as typeof import('./data/crashReports')).crashReportsOn()) return;

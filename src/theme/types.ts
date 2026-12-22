@@ -28,7 +28,7 @@ export type LyricLook = 'glow' | 'karaoke' | 'bounce' | 'space';
 export type PlayerLook = 'classic' | 'vinyl' | 'halo'; // halo: small cover with the time as a ring around it (HaloPlayer)
 // What the Halo player lies on: the cover's colours, the Dot / Material / Pop looks, or plain black / white
 export type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';
-// Look of the whole app: glass (blur, the original ZYX look) or pop (neo-brutalism: flat colours, thick outlines, no blur)
+// Look of the whole app: glass (blur, the original Seas look) or pop (neo-brutalism: flat colours, thick outlines, no blur)
 export type UiStyle = 'glass' | 'pop' | 'dot' | 'material'; // dot, material: flat styles (theme/skin.ts)
 
 import type { AccentId } from './accents';

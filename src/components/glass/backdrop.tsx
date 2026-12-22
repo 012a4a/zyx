@@ -12,7 +12,7 @@ import { useCoverTint } from '../../theme/coverTint';
 
 // What the glass refracts (Tyson 05/12: refraction like the dock, without its white rim).
 // A refracting glass has to redraw what is behind it, bent. React Native cannot hand a view what is drawn under it,
-// but in ZYX what is under almost every glass (cards, buttons, the dock over the page) is the app background: a colour,
+// but in Seas what is under almost every glass (cards, buttons, the dock over the page) is the app background: a colour,
 // a Skia scene, a photo. So that background is drawn once more, off screen, into one screen-sized image, and every
 // glass samples it at its own screen position (Lens.tsx).
 // Not in the image: the moving effect layers (falling leaves, meteors, drifting stars) and video backgrounds (no frame

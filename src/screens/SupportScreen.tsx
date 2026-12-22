@@ -1,4 +1,4 @@
-// Settings › Support ZYX (28/11): optional donations. Vietnam: the Vietcombank VietQR (same one as the README banner);
+// Settings › Support Seas (28/11): optional donations. Vietnam: the Vietcombank VietQR (same one as the README banner);
 // worldwide: Ko-fi and PayPal. Nothing is locked behind a donation.
 // 07/12 redesign: gradient hero, Vietnam / worldwide tiles, milestone checklist, top-3 tiles, latest donations.
 // 04/12: funding progress toward the next milestone, milestones, top donors and the public statement (read-only data
@@ -41,7 +41,6 @@ export function SupportScreen() {
   const pad = useContentInsets();
   const { text, textSecondary, accent } = theme.colors;
   const pop = theme.style === 'pop';
-  const vi = theme.language === 'vi';
 
   const [funding, setFunding] = useState<Funding | null>(() => readFundingCache());
   const [loading, setLoading] = useState(true);
@@ -84,8 +83,8 @@ export function SupportScreen() {
   const milestones = funding?.milestones ?? [];
   const next = milestones.find((m) => total < m.amountUsd) ?? milestones[milestones.length - 1];
   const pct = next ? Math.min(1, total / next.amountUsd) : 0;
-  const title = (m: { titleVi: string; titleEn: string }) => (vi ? m.titleVi : m.titleEn);
-  const note = (m: { noteVi?: string; noteEn?: string }) => (vi ? m.noteVi : m.noteEn);
+  const title = (m: { titleVi: string; titleEn: string }) => m.titleEn;
+  const note = (m: { noteVi?: string; noteEn?: string }) => m.noteEn;
 
   const donations = funding?.donations ?? [];
   const shown = showAll ? donations : donations.slice(0, STATEMENT_PAGE);
@@ -101,7 +100,7 @@ export function SupportScreen() {
   };
 
   // Which way to support is open below the two tiles: Vietnam (QR) or worldwide (Ko-fi / PayPal)
-  const [way, setWay] = useState<'vn' | 'world'>(vi ? 'vn' : 'world');
+  const [way, setWay] = useState<'vn' | 'world'>('world');
   const dark = theme.colors.glassTint === 'dark';
   const skin = (r: number) =>
     pop

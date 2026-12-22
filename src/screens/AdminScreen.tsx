@@ -183,7 +183,7 @@ export function AdminScreen() {
             first
             left={<Dot s={s} />}
             title={d.model || 'Unknown device'}
-            hint={`${d.os} · ZYX ${d.app_version}${d.channel ? ` (${d.channel})` : ''} · seen ${ago(d.last_seen)} ago`}
+            hint={`${d.os} · Seas ${d.app_version}${d.channel ? ` (${d.channel})` : ''} · seen ${ago(d.last_seen)} ago`}
             onPress={() => push({ type: 'adminDevice', id: d.device_id })}
             right={<Ionicons name="chevron-forward" size={18} color={textSecondary} />}
           />
@@ -275,7 +275,7 @@ export function AdminDeviceScreen({ id }: { id: string }) {
       <PageHeader title={device?.model || 'Device'} />
       {device && (
         <Text style={{ color: textSecondary, marginTop: 8, lineHeight: 20 }}>
-          {device.os} · ZYX {device.app_version}
+          {device.os} · Seas {device.app_version}
           {device.channel ? ` (${device.channel})` : ''} · update {device.update_id.slice(0, 8)}
           {'\n'}first seen {ago(device.first_seen)} ago · last seen {ago(device.last_seen)} ago
           {'\n'}id {device.device_id}

@@ -58,7 +58,7 @@ function send(reason: string, title: string, lines: LogLine[], level: Sentry.Sev
       scope.setExtra('log_lines', lines.length);
       scope.setExtra('sample_rate', SAMPLE_RATE[reason] ?? 1); // to scale the counts back up when reading Sentry
       scope.addAttachment({ filename: `zyx-log-${reason}.txt`, data: text, contentType: 'text/plain' });
-      Sentry.captureMessage(`ZYX log · ${title}`, level);
+      Sentry.captureMessage(`Seas log · ${title}`, level);
     });
   } catch {}
 }

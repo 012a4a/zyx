@@ -8,7 +8,7 @@ import { syncPosts } from '../data/social';
 import { pullAbout, pushAbout, useAboutDone } from '../data/about';
 import { AuthScreen } from './AuthScreen';
 import { OB } from './onboarding/kit';
-import { AboutFlow, LanguageStep, WelcomeStep } from './onboarding/Flow';
+import { AboutFlow, WelcomeStep } from './onboarding/Flow';
 
 // Preview of the first-run screens from the admin screen (nothing is signed in/out or saved)
 let openPreview: (() => void) | null = null;
@@ -17,12 +17,12 @@ export function previewWelcome() {
 }
 
 const INTRO_KEY = 'zyx.introSeen'; // this phone already went through Welcome and Language
-type Stage = 'welcome' | 'lang' | 'auth';
+type Stage = 'welcome' | 'auth';
 
 // 11/12 (Tyson): the first-run flow is Welcome → Language → Sign in → Country → Age group → Occupation, then the app.
 //  - Welcome and Language show once per phone; after a sign-out the gate opens on Sign in.
 //  - The three questions are asked once: right after sign-in (accounts and guests), and once to everyone who was
-//    already using ZYX, the next time they open the app. An account that answered on another phone is not asked again.
+//    already using Seas, the next time they open the app. An account that answered on another phone is not asked again.
 //  - The old welcome screens (genres, what's inside, pick your look, drop the needle) are gone: the app learns what
 //    you like from what you play.
 // "entered" covers the case where the session can't be saved (e.g. web without SQLite): still let them in this time.
@@ -96,12 +96,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (!session && !entered) {
     body =
       stage === 'welcome' ? (
-        <WelcomeStep onNext={() => setStage('lang')} />
-      ) : stage === 'lang' ? (
-        <LanguageStep first onNext={toAuth} />
+        <WelcomeStep onNext={toAuth} />
       ) : (
         <AuthScreen
-          onBack={() => setStage('lang')}
+          onBack={() => setStage('welcome')}
           onDone={() => {
             setFresh(true);
             setChecking(true);
@@ -128,11 +126,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       {preview && (
         <Animated.View entering={FadeIn.duration(250)} style={StyleSheet.absoluteFill}>
           {preview === 'welcome' ? (
-            <WelcomeStep onNext={() => setPreview('lang')} />
-          ) : preview === 'lang' ? (
-            <LanguageStep onNext={() => setPreview('auth')} />
+            <WelcomeStep onNext={() => setPreview('auth')} />
           ) : preview === 'auth' ? (
-            <AuthScreen preview onBack={() => setPreview('lang')} onDone={() => setPreview('about')} />
+            <AuthScreen preview onBack={() => setPreview('welcome')} onDone={() => setPreview('about')} />
           ) : (
             <AboutFlow preview onDone={() => setPreview(null)} />
           )}

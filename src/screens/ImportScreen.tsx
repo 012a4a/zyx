@@ -1,4 +1,4 @@
-// Import from Spotify (28/11): paste a public playlist / album link, ZYX looks up every song in its own catalogue and
+// Import from Spotify (28/11): paste a public playlist / album link, Seas looks up every song in its own catalogue and
 // builds a new playlist in the same order. Songs it can't find are listed so the user can look for them by hand.
 // Opened from the + button on the profile (Library) and from Settings
 import React, { useEffect, useRef, useState } from 'react';
@@ -31,7 +31,7 @@ type Step =
   | { s: 'idle' }
   | { s: 'reading' }
   | { s: 'matching'; list: SpotifyList; done: number; found: number }
-  // added = every match, repeats included; repeats = a ZYX song that was already added earlier in this list
+  // added = every match, repeats included; repeats = a Seas song that was already added earlier in this list
   | { s: 'done'; list: SpotifyList; playlistId: string; added: number; repeats: { from: SpotifyTrack; same: string }[]; missing: SpotifyTrack[] }
   | { s: 'error'; msg: string };
 
@@ -80,7 +80,7 @@ export function ImportScreen() {
     const id = createPlaylist(list.name);
     setPlaylistDescription(id, t('import.desc'));
     // Keep the playlist exactly as on Spotify: a song that shows up again (a real repeat, or another version that
-    // matched the same ZYX song) is added again too, and listed so the user knows (29/11)
+    // matched the same Seas song) is added again too, and listed so the user knows (29/11)
     const missing: SpotifyTrack[] = [];
     const repeats: { from: SpotifyTrack; same: string }[] = [];
     const seen = new Map<string, string>();
@@ -97,7 +97,7 @@ export function ImportScreen() {
     setStep({ s: 'done', list, playlistId: id, added, repeats, missing });
   };
 
-  // YouTube Music (05/12): the songs are already in ZYX's catalogue, so no matching: copy them in order (up to 1000)
+  // YouTube Music (05/12): the songs are already in Seas' catalogue, so no matching: copy them in order (up to 1000)
   const importYouTube = async (ref: { kind: 'playlist' | 'album'; id: string }) => {
     const t0 = Date.now();
     let col: Awaited<ReturnType<ReturnType<typeof ytmusic>['getCollection']>> | null = null;

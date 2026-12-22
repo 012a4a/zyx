@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
+import { ONLINE } from '../backend/online';
 import { kvGet, kvSet, useDbVersion } from './db';
 import { log } from './applog';
 
 // ---------------------------------------------------------------------------
 // Đăng nhập, dùng server Supabase thật:
-//  - tài khoản ZYX = tài khoản Supabase Auth (Gmail + mật khẩu), kèm username riêng không trùng (bảng profiles)
+//  - tài khoản Seas = tài khoản Supabase Auth (Gmail + mật khẩu), kèm username riêng không trùng (bảng profiles)
 //  - đăng nhập bằng USERNAME: hỏi server "username này + mật khẩu này đúng không" (hàm login_email),
 //    đúng thì server trả về Gmail để đăng nhập. Server không bao giờ trả Gmail của người khác khi sai mật khẩu
 //  - tạo tài khoản: server gửi MÃ 6 SỐ về Gmail (kèm lời chào mừng), nhập đúng mã mới tạo xong → Gmail chắc chắn có thật
@@ -30,6 +31,7 @@ const sb = () => (require('../backend/supabase') as typeof import('../backend/su
 export function useSession(): Session | null {
   const v = useDbVersion();
   return useMemo(() => {
+    if (!ONLINE) return { mode: 'guest' }; // no server: always a guest, never the sign-in screen
     const cur = kvGet<Current>(CURRENT);
     if (cur) return { mode: 'account', ...cur };
     return kvGet<boolean>(GUEST) ? { mode: 'guest' } : null;
@@ -151,8 +153,8 @@ export async function resendCode(email: string): Promise<'ok' | 'tooSoon' | Auth
   }
 }
 
-// ---- Đăng nhập Google: mở trang Google trong trình duyệt của app, đăng nhập xong Google gọi ngược về app (zyx://auth-callback)
-// 11/12: each app answers to its own link scheme (ZYX: zyx, ZYX Beta: zyx-beta, ZYX Lab: zyx-lab), set by the variant
+// ---- Đăng nhập Google: mở trang Google trong trình duyệt của app, đăng nhập xong Google gọi ngược về app (seas://auth-callback)
+// 11/12: each app answers to its own link scheme (Seas: seas, Seas Beta: seas-beta, Seas Lab: seas-lab), set by the variant
 // scripts in scripts/ci. The redirect used to be zyx:// for all three, so on Android a Beta or Lab app never got the
 // answer back: the link went to the stable app, or nowhere, and sign-in looped. iOS was not affected, because its
 // sign-in sheet catches the link itself. The scheme is read from the installed app's id, which cannot drift from
@@ -162,7 +164,7 @@ function oauthRedirect(): string {
   try {
     id = (require('expo-application') as typeof import('expo-application')).applicationId ?? '';
   } catch {}
-  const scheme = id.endsWith('.zyx.lab') ? 'zyx-lab' : id.endsWith('.zyx.beta') ? 'zyx-beta' : 'zyx';
+  const scheme = id.endsWith('.app.lab') ? 'seas-lab' : id.endsWith('.app.beta') ? 'seas-beta' : 'seas';
   return `${scheme}://auth-callback`;
 }
 export const OAUTH_REDIRECT = oauthRedirect();

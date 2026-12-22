@@ -1,4 +1,5 @@
 import { SplitPane } from '../components/SplitPane';
+import { SUPPORT_ON } from '../data/support';
 import { IS_LAB } from '../data/variant';
 import { useScreenSize } from '../components/ScreenSize';
 import { GlassScroll } from '../components/glass/scrollContext';
@@ -13,7 +14,7 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native
 import { useRotateEnter } from '../components/rotateEnter';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
-import { LANGUAGES, useT } from '../i18n';
+import { useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { signOut, useSession } from '../data/auth';
 import { setCrossfade, useCrossfade } from '../player/crossfade';
@@ -102,7 +103,7 @@ function useVersionText(): string {
 // left edge goes back (like every page)
 export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const df = useDisplayFont();
-  const { theme, landscape, resetTheme, setLanguage, setPlayerLook } = useTheme();
+  const { theme, landscape, resetTheme, setPlayerLook } = useTheme();
   const t = useT();
   const { push } = useNav();
   // the list offset, for the refracting glass of the rows (glass/scrollContext.tsx)
@@ -176,10 +177,10 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </>
   );
 
-  // 2. Support ZYX: a plain card like the others (the pink–violet gradient is gone), thin bar toward the next milestone
-  const supportCard = (
+  // 2. Support Seas: a plain card like the others (the pink–violet gradient is gone), thin bar toward the next milestone
+  const supportCard = SUPPORT_ON && (
     <SupportCard
-      hint={next ? t('settings.supportNext', { name: theme.language === 'vi' ? next.titleVi : next.titleEn }) : t('settings.supportHint')}
+      hint={next ? t('settings.supportNext', { name: next.titleEn }) : t('settings.supportHint')}
       pct={next ? pct : null}
       amount={next ? `${usd(total)} / ${usd(next.amountUsd)}` : ''}
       onPress={() => push({ type: 'support' })}
@@ -202,15 +203,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         onDock={() => push({ type: 'dock' })}
         onIcon={() => push({ type: 'appIcon' })}
       />
-      {/* Language names are always written in their own language, so everyone can find theirs */}
-      <Group label="" color={GROUP_COLORS.yellow} style={{ marginTop: 8 }} bare>
-        <Row
-          first
-          left={<IconTile name="language" />}
-          title={t('settings.language')}
-          right={<Seg options={LANGUAGES.map((l) => l.id)} value={theme.language} onSelect={setLanguage} labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))} />}
-        />
-      </Group>
     </View>
   );
 
@@ -238,7 +230,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   const versionText = useVersionText();
   const help = (
     <Group label={t('settings.group.help')} color={GROUP_COLORS.pink}>
-      {/* 12/12 (Tyson): the Log and the Audio log show only in ZYX Lab (the closed beta); the stable app reports errors
+      {/* 12/12 (Tyson): the Log and the Audio log show only in Seas Lab (the closed beta); the stable app reports errors
           by itself (Sentry), so these two rows are not offered there */}
       {IS_LAB && <Row first left={<IconTile name="document-text" />} title={t('settings.log')} hint={t('settings.logHint')} onPress={() => push({ type: 'log' })} right={<Chevron />} />}
       {/* Audio mode's log: shares the 8D / speed engine log */}
@@ -246,7 +238,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
       {/* Only the admin account sees this (the server also refuses everyone else) */}
       {isAdmin && <Row first={!IS_LAB} left={<IconTile name="shield-checkmark" />} title="Admin" hint="Devices, health, logs" onPress={() => push({ type: 'admin' })} right={<Chevron />} />}
       {/* Tap to share / copy it (handy when reporting a bug) */}
-      <Row first={!IS_LAB && !isAdmin} left={<IconTile name="information-circle" />} title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `ZYX ${versionText}` }).catch(() => {})} />
+      <Row first={!IS_LAB && !isAdmin} left={<IconTile name="information-circle" />} title={t('settings.version')} hint={versionText || '…'} onPress={() => versionText && Share.share({ message: `Seas ${versionText}` }).catch(() => {})} />
     </Group>
   );
 

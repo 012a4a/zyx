@@ -614,7 +614,7 @@ function Root() {
           ) : theme.dock.mode === 'zyx' && !landscape ? (
             <ZyxDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
           ) : theme.dock.mode === 'zyx' ? (
-            // xoay ngang: cùng bố cục với Apple Music, góc vuông vức của ZYX
+            // xoay ngang: cùng bố cục với Apple Music, góc vuông vức của Seas
             <AppleDockLand square active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
           ) : (
             <FloatingDock active={tab} onChange={go} hidden={tab === 'player'} />
@@ -635,7 +635,7 @@ function Root() {
 
 // Vùng nội dung (tab + các trang mở chồng). Màn hình ngang: chừa tai thỏ bên trái và chỗ của dock dọc bên phải,
 
-// zyx:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
+// seas:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
 function DeepLinks() {
   const { push } = useNav();
   const pushRef = React.useRef(push);
@@ -790,7 +790,7 @@ function Boot({ children }: { children: React.ReactNode }) {
     <>
       {ready && children}
       {(!ready || !minOk) && (
-        <RAnimated.View exiting={FadeOut.duration(360)} style={[StyleSheet.absoluteFill, { zIndex: 2000, elevation: 2000, backgroundColor: night ? '#0B0B0F' : '#F2E7C9', alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="ZYX">
+        <RAnimated.View exiting={FadeOut.duration(360)} style={[StyleSheet.absoluteFill, { zIndex: 2000, elevation: 2000, backgroundColor: night ? '#0B0B0F' : '#F2E7C9', alignItems: 'center', justifyContent: 'center' }]} accessibilityLabel="Seas">
           <Image source={night ? require('./assets/app-icons/zxal-teal-dark.png') : require('./assets/icon.png')} fadeDuration={0} onLoadEnd={dropSplash} style={{ width: 200, height: 200 }} />
         </RAnimated.View>
       )}
@@ -817,7 +817,7 @@ export default function App() {
               <Boot>
                 {/* Tự kiểm tra và tải bản cập nhật (không cần cài lại app) */}
                 <AppUpdater />
-                {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản ZYX / Google) */}
+                {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản Seas / Google) */}
                 <AuthGate>
                   <ThemeTransition>
                     <Root />

@@ -81,7 +81,7 @@ export async function fetchNotifications(lang: 'vi' | 'en'): Promise<Noti[]> {
         kind: r.kind,
         at: Date.parse(r.created_at) || Date.now(),
         read: !!r.read_at,
-        actor: p ? { id: p.id, name: p.display_name || 'ZYX', avatar: p.avatar_url ?? undefined, color: p.avatar_color || '#8E6CF0' } : undefined,
+        actor: p ? { id: p.id, name: p.display_name || 'Seas', avatar: p.avatar_url ?? undefined, color: p.avatar_color || '#8E6CF0' } : undefined,
         postId: r.post_id ?? undefined,
         roomId: r.room_id ?? undefined,
         roomLive: room ? !room.ended_at : false,

@@ -21,7 +21,7 @@ export function dockCell(position: Position, labels: boolean) {
 }
 // Bề dày lớn nhất của dock (dùng để chừa chỗ cuối danh sách cuộn)
 export const DOCK_THICKNESS = 68 + DOCK_PADDING * 2;
-// Sideways Apple Music / ZYX dock column (10/12: 76 looked too big, 62 on 20/11 too small): its width, and the strip
+// Sideways Apple Music / Seas dock column (10/12: 76 looked too big, 62 on 20/11 too small): its width, and the strip
 // on the right that pages leave free for it (the column plus 4 pt each side)
 export const LAND_COL = 64;
 export const landDockStrip = (mode: string) => (mode === 'apple' || mode === 'zyx' ? LAND_COL + 8 : DOCK_THICKNESS);

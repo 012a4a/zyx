@@ -27,7 +27,7 @@ export function AppUpdater() {
     const Updates = require('expo-updates') as typeof import('expo-updates');
     if (!Updates.isEnabled) return;
 
-    // ZYX Lab (Tyson's test app, runtime "lab-…"): check every time the app comes back, and run a new update at once
+    // Seas Lab (Tyson's test app, runtime "lab-…"): check every time the app comes back, and run a new update at once
     const lab = String(Updates.runtimeVersion ?? '').startsWith('lab');
     const every = lab ? 0 : CHECK_EVERY;
     let last = 0;

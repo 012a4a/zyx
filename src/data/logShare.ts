@@ -46,7 +46,7 @@ export function deviceId(): string {
 export async function dayText(day: string, lines?: LogLine[]): Promise<string> {
   const info = await deviceInfo();
   const body = logToText(lines ?? getDayLines(day));
-  const head = `ZYX log · ${day}\nDevice: ${info.model} · ${info.os} · ZYX ${info.appVersion} · update ${info.updateId.slice(0, 8)}\n\n`;
+  const head = `Seas log · ${day}\nDevice: ${info.model} · ${info.os} · Seas ${info.appVersion} · update ${info.updateId.slice(0, 8)}\n\n`;
   return scrubLog(head + body);
 }
 

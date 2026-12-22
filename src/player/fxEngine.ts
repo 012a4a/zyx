@@ -848,6 +848,30 @@ let prog: { src: FxSource | null; p: number; ok: boolean } = { src: null, p: -1,
 // Vị trí trong bài lúc này theo trình phát chính (đang đổi tốc độ thì thời gian trong bài chạy nhanh / chậm hơn đồng hồ)
 const expected = () => (last.playing ? last.time + ((Date.now() - last.at) / 1000) * liveRate : last.time);
 
+// ---- Which player keeps time ----
+// The effects source is what you hear; the main player is silent. They run on separate clocks and slowly drift apart,
+// and the main player's reported time arrives late whenever the JS thread is busy. Seeking the effects source to
+// follow the main player made the music skip mid-song. Now the effects source is never moved for drift: the silent
+// main player is moved to it instead (inaudible). The effects source only follows a real jump of the main player:
+// a seek, scrubbing on the lock screen, repeating the song.
+const JUMP_SEC = 1.5; // the main player moved this much more (or less) than the clock says: a real seek
+let mainJumped = false;
+let mainStalled = false; // the main player is waiting for data while the effects source keeps playing
+let nudgeAt = 0; // when the main player was last moved to the effects source (its next reports jump on purpose)
+function nudgeMain(t: number) {
+  nudgeAt = Date.now();
+  last = { playing: last.playing, time: t, at: nudgeAt };
+  audio().seekMain(t);
+}
+// ---- Song changes ----
+// The next song's effects source is usually ready within a moment (its file was fetched ahead). Handing the sound to
+// the main player meanwhile played the new song without the effect, then faded into the effect version slightly
+// out of step: a stutter / echo at every song change. Now there is a short silence instead, up to HOLD_MS, and the
+// new source fades in. Only a song that is not ready by then is heard through the main player.
+const HOLD_MS = 2500;
+const FADE_IN_SEC = 0.25;
+let trackChangedAt = 0;
+
 function dropSource() {
   source?.close();
   source = null;
@@ -888,6 +912,12 @@ async function loadTrack(id: string) {
     }
     dropSource();
     source = s;
+    if (wantMix === 1) {
+      // the effect is already what you hear (song change): bring the new song in softly instead of with a click
+      const t0 = c.currentTime;
+      s.gain.gain.setValueAtTime(0, t0);
+      s.gain.gain.linearRampToValueAtTime(1, t0 + FADE_IN_SEC);
+    }
     sync(true);
   } catch (e) {
     if (token !== loadToken) return;
@@ -1004,7 +1034,9 @@ function sync(force = false) {
     // Bài mới chưa sẵn: tiếng trả về trình phát chính, nguồn cũ tắt
     if (source?.playing) source.pause();
     stuck = { p: -1, at: Date.now() };
-    if (wantMix !== 0) {
+    // song change while the effect is on: stay silent for a moment while the new source opens (see HOLD_MS)
+    const holding = wantMix === 1 && loadingId === curId && Date.now() - trackChangedAt < HOLD_MS;
+    if (!holding && wantMix !== 0) {
       wantMix = 0;
       setMix(0, 0.15);
     }
@@ -1066,9 +1098,9 @@ function sync(force = false) {
   driftCount = drift > (bg ? 2.5 : 0.35) ? driftCount + 1 : 0;
   // Vừa tua xong thì chờ ~0,6s cho nguồn kịp nhảy tới chỗ mới (trước đây hết bài quay lại đầu là tua liền 4 lần)
   const settling = now - lastSeekAt < 600;
-  // Nguồn tụt lại phía sau (máy bận, thiếu dữ liệu → tiếng rè / giật): kể cả khi app ở nền, tụt quá 1,5s là kéo lên ngay
+  // How far the effects source is behind the main player (only logged: a source that fell behind is no longer pulled
+  // forward, which skipped part of the song; the silent main player is moved back to it instead, below)
   const lag = want - src.pos();
-  const hard = bg ? drift > 4 || lag > 1.5 : drift > 1.5;
   if (src.playing && lag > 0.6 && now - lastLagLog > 3000) {
     lastLagLog = now;
     // lệch vài chục giây ngay lúc mở bài = trình phát chính vừa nhảy tới chỗ nghe dở (không phải máy bận)
@@ -1078,11 +1110,22 @@ function sync(force = false) {
   // thread (iOS logs 27/11: stuck at 0.0 s, re-seeked every ~0.9 s for 13 s). Wait for the stuck check below instead
   const neverMoved = prog.src === src && !prog.ok;
   const reseekTooSoon = src.playing && neverMoved && now - lastSeekAt < 2500;
-  if (!src.playing || force || ((hard || driftCount >= 2) && !settling && !reseekTooSoon)) {
+  // A real jump of the main player (seek, repeat), or a gap so big it can only be one: the effects source follows.
+  // Plain drift between the two players: the silent main player follows the music you hear (see JUMP_SEC)
+  const jumped = (mainJumped && !settling) || drift > 4;
+  if (!src.playing || force || (jumped && !reseekTooSoon)) {
     if (src.playing) flog(`tua lại: lệch ${drift.toFixed(2)}s`);
+    mainJumped = false;
     driftCount = 0;
     lastSeekAt = now;
     src.play(want);
+  } else if (drift > (bg ? 2.5 : 1) && driftCount >= 2 && !settling && prog.ok) {
+    // (a silent player a little off only shifts the progress bar; moving it makes it fetch data again, so only when
+    // the gap is clear)
+    flog(`main player follows the effects source: drift ${drift.toFixed(2)}s`);
+    driftCount = 0;
+    lastSeekAt = now;
+    nudgeMain(src.pos());
   }
   // Nguồn không nhích suốt 2,5 giây trong khi nhạc vẫn chạy (kể cả sau khi đã bảo nó phát / tua) → hỏng: mở lại nguồn.
   // (Bản trước mỗi lần tua lại là đặt lại mốc, nên nguồn kẹt cứng mà không bao giờ bị phát hiện)
@@ -1126,11 +1169,31 @@ function sync(force = false) {
 // Gọi mỗi lần trình phát chính báo trạng thái (PlayerProvider)
 let waitId: string | null = null; // bài đang chờ bấm phát mới mở
 let lastDuration = 0; // độ dài bài đang phát (giây), theo trình phát chính
-export function fxTick(id: string | null, playing: boolean, time: number, duration = 0) {
-  last = { playing, time, at: Date.now() };
-  if (duration > 0) lastDuration = duration;
-  else if (id !== curId) lastDuration = 0;
+export function fxTick(id: string | null, playing: boolean, time: number, duration = 0, buffering = false) {
+  const now = Date.now();
+  // The main player stopped to wait for data (network hiccup) while the effects source plays the song from a file on
+  // the phone: keep the music going instead of pausing it with the main player. Its clock keeps running from the last
+  // report; once the main player moves again, the drift check above brings it back in step
+  if (!playing && buffering && id === curId && last.playing && engineOn() && source?.id === id && source.playing) {
+    mainStalled = true;
+    return;
+  }
   const changed = id !== curId;
+  // The main player just came back from waiting for data: it is behind the music you hear. That is not a seek
+  // backwards, so move it up to the effects source instead of pulling the music back
+  const resumed = mainStalled && !changed && playing;
+  mainStalled = false;
+  if (changed) {
+    trackChangedAt = now;
+    mainJumped = false;
+  } else if (!resumed && last.playing && playing && now - nudgeAt > 1500) {
+    const clock = last.time + ((now - last.at) / 1000) * liveRate;
+    if (Math.abs(time - clock) > JUMP_SEC) mainJumped = true;
+  }
+  last = { playing, time, at: now };
+  if (resumed && source?.id === id && source.playing && prog.ok && Math.abs(source.pos() - time) > 1) nudgeMain(source.pos());
+  if (duration > 0) lastDuration = duration;
+  else if (changed) lastDuration = 0;
   curId = id;
   if (!engineOn() || !fxSupported()) return;
   if (changed && id && source?.id !== id) dropSource(); // bỏ bài cũ trước khi mở bài mới

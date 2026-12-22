@@ -1,4 +1,4 @@
-// ZYX's own icons for the Home tab tiles (Tyson picked them 04/12), on a 24×24 grid like Ionicons.
+// Seas' own icons for the Home tab tiles (Tyson picked them 04/12), on a 24×24 grid like Ionicons.
 //   ForYouIcon  "Song": a pair of beamed eighth notes (06/12; was a door with a note)
 //   FeedIcon    Community: a post card (avatar, two lines, body)
 //   RoomIcon    draft 4: a person broadcasting

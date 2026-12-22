@@ -68,7 +68,7 @@ export function MuseumScreen() {
   const isPop = popMode.on;
   const ink = popMode.ink;
   const { text, textSecondary, accent, onAccent, surface } = theme.colors;
-  const locale = theme.language === 'vi' ? 'vi-VN' : 'en-US';
+  const locale = 'en-US';
   const monthLabel = new Date(ym.y, ym.m, 1).toLocaleDateString(locale, { month: 'long' });
   const atNow = ym.y === now.getFullYear() && ym.m === now.getMonth();
   const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}′`);

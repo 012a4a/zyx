@@ -23,35 +23,35 @@ import { Tap } from './Tap';
 export type MomentId = 'wake' | 'work' | 'study' | 'workout' | 'commute' | 'chill' | 'focus' | 'party' | 'sleep';
 type Slot = { from: number; key: string; query: string }; // from = hour (decimal) the slot starts
 
-// One day per kind of person. Keys are i18n keys under moment.*; queries lean Vietnamese
+// One day per kind of person. Keys are i18n keys under moment.*; queries are English
 const OFFICE: Slot[] = [
-  { from: 5, key: 'wakeUp', query: 'playlist nhạc buổi sáng nhẹ nhàng' },
-  { from: 6.5, key: 'beforeWork', query: 'playlist nhạc trước giờ đi làm' },
-  { from: 8, key: 'atWork', query: 'playlist nhạc làm việc văn phòng tập trung' },
-  { from: 11.5, key: 'lunch', query: 'playlist nhạc chill giờ nghỉ trưa' },
-  { from: 13.5, key: 'afternoonWork', query: 'playlist lofi làm việc buổi chiều' },
-  { from: 17.5, key: 'wayHome', query: 'playlist nhạc tan làm đi đường' },
-  { from: 19, key: 'evening', query: 'playlist nhạc thư giãn buổi tối' },
-  { from: 22.5, key: 'sleep', query: 'playlist nhạc dễ ngủ' },
+  { from: 5, key: 'wakeUp', query: 'calm morning playlist' },
+  { from: 6.5, key: 'beforeWork', query: 'morning motivation playlist' },
+  { from: 8, key: 'atWork', query: 'focus music for work playlist' },
+  { from: 11.5, key: 'lunch', query: 'chill lunch break playlist' },
+  { from: 13.5, key: 'afternoonWork', query: 'afternoon work lofi playlist' },
+  { from: 17.5, key: 'wayHome', query: 'drive home after work playlist' },
+  { from: 19, key: 'evening', query: 'relaxing evening playlist' },
+  { from: 22.5, key: 'sleep', query: 'sleep music playlist' },
 ];
 const STUDENT: Slot[] = [
-  { from: 5, key: 'wakeUp', query: 'playlist nhạc buổi sáng năng lượng' },
-  { from: 6.5, key: 'beforeClass', query: 'playlist nhạc trên đường đi học' },
-  { from: 8, key: 'inClass', query: 'playlist nhạc học bài tập trung' },
-  { from: 11.5, key: 'lunch', query: 'playlist nhạc chill giờ nghỉ trưa' },
-  { from: 13.5, key: 'study', query: 'playlist lofi học bài' },
-  { from: 17, key: 'workout', query: 'playlist nhạc tập thể dục sôi động' },
-  { from: 19, key: 'homework', query: 'playlist nhạc làm bài tập buổi tối' },
-  { from: 22.5, key: 'sleep', query: 'playlist nhạc dễ ngủ' },
+  { from: 5, key: 'wakeUp', query: 'upbeat morning playlist' },
+  { from: 6.5, key: 'beforeClass', query: 'morning commute to school playlist' },
+  { from: 8, key: 'inClass', query: 'study focus music playlist' },
+  { from: 11.5, key: 'lunch', query: 'chill lunch break playlist' },
+  { from: 13.5, key: 'study', query: 'lofi study playlist' },
+  { from: 17, key: 'workout', query: 'upbeat workout playlist' },
+  { from: 19, key: 'homework', query: 'homework study music playlist' },
+  { from: 22.5, key: 'sleep', query: 'sleep music playlist' },
 ];
 const FREE: Slot[] = [
-  { from: 5, key: 'wakeUp', query: 'playlist nhạc buổi sáng nhẹ nhàng' },
-  { from: 8, key: 'deepWork', query: 'playlist nhạc tập trung không lời' },
-  { from: 11.5, key: 'lunch', query: 'playlist nhạc chill giờ nghỉ trưa' },
-  { from: 13.5, key: 'create', query: 'playlist nhạc sáng tạo cảm hứng' },
-  { from: 17.5, key: 'workout', query: 'playlist nhạc tập gym sôi động' },
-  { from: 19, key: 'evening', query: 'playlist nhạc thư giãn buổi tối' },
-  { from: 22.5, key: 'sleep', query: 'playlist nhạc dễ ngủ' },
+  { from: 5, key: 'wakeUp', query: 'calm morning playlist' },
+  { from: 8, key: 'deepWork', query: 'instrumental deep focus playlist' },
+  { from: 11.5, key: 'lunch', query: 'chill lunch break playlist' },
+  { from: 13.5, key: 'create', query: 'creative inspiration playlist' },
+  { from: 17.5, key: 'workout', query: 'gym workout playlist' },
+  { from: 19, key: 'evening', query: 'relaxing evening playlist' },
+  { from: 22.5, key: 'sleep', query: 'sleep music playlist' },
 ];
 function dayFor(job: string | null): Slot[] {
   if (job === 'school' || job === 'uni') return STUDENT;

@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 //  - source 'yt': playlist hoặc album trên YouTube Music
 //  - source 'local': playlist tự tạo trong máy
 //  - source 'liked': Liked Songs
-//  - source 'shared': playlist công khai của một người dùng (trên server ZYX), id = id trên server
+//  - source 'shared': playlist công khai của một người dùng (trên server Seas), id = id trên server
 export type CollectionPage = {
   type: 'collection';
   source: 'yt' | 'local' | 'liked' | 'shared' | 'trending'; // trending: top Tháng / Năm cộng dồn (id dạng trending:VN:year)
@@ -24,7 +24,7 @@ export type UserPage = { type: 'user'; id: string };
 export type SectionKind = 'trending' | 'topArtists' | 'forYou' | 'picks';
 export type SectionPage = { type: 'section'; section: SectionKind };
 // Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home)
-export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | SectionPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support ZYX */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */ | { type: 'room'; id: string } /* music room */ | { type: 'notifications' } | { type: 'alex' } /* Alex customizer */ | { type: 'editProfile' } /* Edit profile page (09/12) */ | { type: 'borders' } /* streak + profile borders */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'goLive' } /* live setup, from the Live tab */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */;
+export type Page = CollectionPage | ArtistPage | GenrePage | UserPage | SectionPage | { type: 'feed' } | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'appIcon' } /* Settings → App icon */ | { type: 'support' } /* Settings → Support Seas */ | { type: 'import' } /* Import from Spotify */ | { type: 'admin' } | { type: 'adminDevice'; id: string } /* admin dashboard */ | { type: 'room'; id: string } /* music room */ | { type: 'notifications' } | { type: 'alex' } /* Alex customizer */ | { type: 'editProfile' } /* Edit profile page (09/12) */ | { type: 'borders' } /* streak + profile borders */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'goLive' } /* live setup, from the Live tab */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */;
 
 interface NavValue {
   push: (p: Page) => void;

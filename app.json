@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Zyx",
-    "slug": "zyx",
+    "name": "Seas",
+    "slug": "seas",
     "version": "1.4.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.henrywizzrd.zyx",
+      "bundleIdentifier": "com.seasplayer.app",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -29,7 +29,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.henrywizzrd.zyx",
+      "package": "com.seasplayer.app",
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
@@ -434,24 +434,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ZYX cần truy cập ảnh để bạn chọn ảnh đại diện và ảnh bìa cho profile.",
-          "cameraPermission": "ZYX cần dùng camera để bạn chụp ảnh đại diện và ảnh bìa cho profile."
+          "photosPermission": "Seas needs your photos so you can pick a profile picture and cover.",
+          "cameraPermission": "Seas uses the camera so you can take a profile picture and cover."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "ZYX cần dùng camera để quét mã QR kết bạn và chụp ảnh cho profile.",
+          "cameraPermission": "Seas uses the camera to scan friend QR codes and take profile pictures.",
           "microphonePermission": false,
           "recordAudioAndroid": false
-        }
-      ],
-      [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://de.sentry.io/",
-          "organization": "zyx-sg",
-          "project": "react-native"
         }
       ],
       [
@@ -468,20 +460,6 @@
       ]
     ],
     "runtimeVersion": "1.4.0",
-    "updates": {
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0,
-      "requestHeaders": {
-        "expo-channel-name": "preview"
-      },
-      "url": "https://u.expo.dev/7f4dcbef-7a9b-43e4-8cd6-6b6674c0ad03"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "7f4dcbef-7a9b-43e4-8cd6-6b6674c0ad03"
-      }
-    },
-    "owner": "tysonneee",
-    "scheme": "zyx"
+    "scheme": "seas"
   }
 }

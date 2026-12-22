@@ -1,4 +1,5 @@
 import { useRenderProbe } from '../components/JankMonitor';
+import { SUPPORT_ON } from '../data/support';
 import { registerBenchScroll } from '../debug/bench';
 import { EdgeFade } from '../components/kit/EdgeFade';
 import { regionLabel } from '../data/country';
@@ -1061,7 +1062,7 @@ export function HomeScreen() {
         if (!landscape) swAnchor.value = e.nativeEvent.layout.y + rowTop;
       }}
     >
-      <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} onDonate={openSupport} fontStyle={df} />
+      <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} onDonate={SUPPORT_ON ? openSupport : undefined} fontStyle={df} />
       {/* room for Alex's speech bubble, which floats over this spot (AlexBubble below) */}
       {!landscape && <View style={{ height: bubbleH + 6 }} />}
       {!offline && landscape && (

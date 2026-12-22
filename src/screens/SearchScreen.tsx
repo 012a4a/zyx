@@ -139,7 +139,7 @@ function warmUp() {
 
 export function SearchScreen() {
   const df = useDisplayFont();
-  // dock ZYX: chạm thanh "Search" → sang đây và bật bàn phím
+  // dock Seas: chạm thanh "Search" → sang đây và bật bàn phím
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   useEffect(
     () =>

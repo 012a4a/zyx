@@ -86,7 +86,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
     if (d === today) return t('log.today');
     if (d === dayOf(Date.now() - 86400000)) return t('log.yesterday');
     const [y, m, dd] = d.split('-').map(Number);
-    return new Date(y, m - 1, dd).toLocaleDateString(theme.language === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    return new Date(y, m - 1, dd).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   };
   // Copy / Send file / Send to developer for one day
   const openSend = (m: DayMeta) =>
@@ -236,7 +236,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
             kind="button"
             radius={14}
             onPress={() =>
-              Alert.alert('Crash the app?', 'ZYX closes immediately. Open it again: the log before the crash is sent to Sentry.', [
+              Alert.alert('Crash the app?', 'Seas closes immediately. Open it again: the log before the crash is sent to Sentry.', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Crash', style: 'destructive', onPress: () => Sentry.nativeCrash() },
               ])

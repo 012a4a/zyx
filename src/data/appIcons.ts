@@ -87,7 +87,7 @@ export const SEASONAL_ICONS: AppIcon[] = [
   { id: 'ZxalChristmas', label: 'Christmas', preview: require('../../assets/app-icons/previews/zxal-christmas.png') },
 ];
 
-// Partner icons (12/12): icons made for ZYX by people from the community, credited by name.
+// Partner icons (12/12): icons made for Seas by people from the community, credited by name.
 // A new icon is a native change: it can only be set on builds made after it was added (v1.4.0 and later).
 export const PARTNER_ICONS: AppIcon[] = [
   { id: 'PartnerRain', label: 'Rainy glass', by: 'z4nex', preview: require('../../assets/app-icons/previews/z4nex-rain.png') },

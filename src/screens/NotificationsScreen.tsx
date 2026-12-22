@@ -3,8 +3,9 @@
 // an empty state with Share profile and Find friends): opened from the avatar menu. Filters All / Live / Following /
 // Posts, then Today and Earlier. Unread rows have a dot on the left; everything is marked read a moment after the
 // page opens (so the dots are still seen). Row actions: Join (red) on a live room that is still on, Follow back on a
-// new follower you don't follow yet. Tapping a row opens the person, the room, or Support ZYX for a milestone.
+// new follower you don't follow yet. Tapping a row opens the person, the room, or Support Seas for a milestone.
 import { RowBones } from '../components/Skeleton';
+import { SUPPORT_ON } from '../data/support';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
@@ -50,7 +51,7 @@ export function NotificationsScreen() {
   const reduced = useReducedMotion();
   const { text, textSecondary } = theme.colors;
   const pop = popMode.on;
-  const lang = theme.language === 'vi' ? 'vi' : 'en';
+  const lang = 'en';
   const [list, setList] = useState<Noti[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -87,7 +88,7 @@ export function NotificationsScreen() {
   const newToday = (list ?? []).filter((n) => !n.read && new Date(n.at).toDateString() === new Date().toDateString()).length;
 
   const sentence = (n: Noti) => {
-    const who = n.actor?.name ?? 'ZYX';
+    const who = n.actor?.name ?? 'Seas';
     switch (n.kind) {
       case 'follow':
         return t('noti.follow', { name: who });
@@ -127,7 +128,7 @@ export function NotificationsScreen() {
     }
   };
   const open = (n: Noti) => {
-    if (n.kind === 'milestone') return push({ type: 'support' });
+    if (n.kind === 'milestone') return SUPPORT_ON ? push({ type: 'support' }) : undefined;
     if (n.kind === 'live' && n.roomLive) return join(n);
     if (n.actor) push({ type: 'user', id: n.actor.id });
   };
