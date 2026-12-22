@@ -973,6 +973,8 @@ export const en = {
   'studio.ambient.smoke': "Soft colored smoke drifting behind everything. Pick a color below.",
   'studio.coverHint': "Background and accent follow the cover of the song that's playing.",
   'search.filter.youtube': "YouTube",
+  'search.filter.soundcloud': "SoundCloud",
+  'search.filter.free': "Free",
   'studio.material': "Glass type",
   'studio.material.liquid': 'Liquid (iOS)',
   'studio.material.liquid.hint': "iOS's real glass, like the dock: it bends the list behind it too. iOS 26 and later; other phones use the look picked under Glass for cards everywhere.",

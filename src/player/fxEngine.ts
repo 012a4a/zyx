@@ -469,7 +469,7 @@ function cacheDir() {
 const KEEP_FILES = 4; // giữ vài file gần nhất (bài trước / bài sau) cho khỏi tải lại
 const fileOrder: string[] = [];
 const filePending = new Map<string, Promise<string>>();
-const safeName = (id: string) => `${id.replace(/[^a-zA-Z0-9_-]/g, '_')}.mp4`;
+const safeName = (id: string) => `${id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${id.startsWith('ia-') ? 'mp3' : 'mp4'}`; // free music is MP3
 
 function fileFor(id: string): Promise<string> {
   const pending = filePending.get(id);
@@ -480,7 +480,11 @@ function fileFor(id: string): Promise<string> {
     if (uri.startsWith('file:')) return uri; // bài đã tải về máy
     const { File } = fs();
     const target = new File(cacheDir(), safeName(id));
-    if (!(target.exists && (target.size ?? 0) > 0)) {
+    if (!(target.exists && (target.size ?? 0) > 0) && id.startsWith('sc-')) {
+      // SoundCloud: a stream of segments, joined into one file (music/soundcloud.ts)
+      const { downloadSoundcloud } = require('../music/soundcloud') as typeof import('../music/soundcloud');
+      await downloadSoundcloud(id, target);
+    } else if (!(target.exists && (target.size ?? 0) > 0)) {
       // tải từng khúc: xin cả file một lần thì máy chủ nhạc YouTube trả 403
       const { rangeDownload } = require('../data/rangeDownload') as typeof import('../data/rangeDownload');
       await rangeDownload(uri, target);

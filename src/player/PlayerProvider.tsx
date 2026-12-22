@@ -13,6 +13,8 @@ import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
 import { engineOn, flog, fxPrefetch, fxTick, getLiveRate, setFxResolver } from './fxEngine';
 import { lastfmTick } from '../music/lastfm';
+import { isSoundcloud, soundcloudRelated, soundcloudStreamUrl } from '../music/soundcloud';
+import { archiveRelated, archiveUrl, isArchive } from '../music/archive';
 import './crossfade'; // nạp cài đặt Chuyển bài mượt
 import { bgStats, checkFrameLoop } from '../data/applog';
 import { noteListen, suggestNext, type SuggestReason } from '../music/recommend';
@@ -25,14 +27,28 @@ import { makeT } from '../i18n';
 // Vì vậy bài sau được lấy link sẵn trong lúc bài hiện tại đang phát: hết bài là phát ngay, không có khoảng im lặng.
 const URL_TTL = 3 * 60 * 60 * 1000; // link YouTube hết hạn sau ~6 tiếng, giữ 3 tiếng cho chắc
 const urlCache = new Map<string, { url: string; at: number }>();
+const SC_TTL = 4 * 60 * 1000; // SoundCloud stream links last only minutes
+const ttlOf = (id: string) => (isSoundcloud(id) ? SC_TTL : URL_TTL);
 const urlPending = new Map<string, Promise<string>>();
 function resolveUrl(id: string): Promise<string> {
   const local = localUri(id); // bài đã tải về máy: phát thẳng từ file
   if (local) return Promise.resolve(local);
   const c = urlCache.get(id);
-  if (c && Date.now() - c.at < URL_TTL) return Promise.resolve(c.url);
+  if (c && Date.now() - c.at < ttlOf(id)) return Promise.resolve(c.url);
   const pending = urlPending.get(id);
   if (pending) return pending; // đang lấy dở (vd. lấy sẵn) thì dùng chung, không gọi lần hai
+  if (isArchive(id)) return Promise.resolve(archiveUrl(id)); // a plain MP3 on archive.org
+  if (isSoundcloud(id)) {
+    const sc = soundcloudStreamUrl(id)
+      .then((s) => {
+        flog(`link ${id}: SoundCloud · ${s.hls ? 'HLS' : 'MP3'}`, 'music');
+        urlCache.set(id, { url: s.url, at: Date.now() });
+        return s.url;
+      })
+      .finally(() => urlPending.delete(id));
+    urlPending.set(id, sc);
+    return sc;
+  }
   // muxed=true: link mp4 có hình, iPhone phát được (link chỉ âm thanh bị lỗi trên iOS)
   const job = ytmusic()
     .getAudio(id, undefined, true)
@@ -52,7 +68,7 @@ function cachedUrl(id: string): string | null {
   const local = localUri(id);
   if (local) return local;
   const c = urlCache.get(id);
-  return c && Date.now() - c.at < URL_TTL ? c.url : null;
+  return c && Date.now() - c.at < ttlOf(id) ? c.url : null;
 }
 
 export type ViewRef = React.ElementRef<typeof View>;
@@ -254,7 +270,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try {
       // First song while the YouTube player is not analysed yet: the analysis can block the app for 10-15 s on Android.
       // Tell the user first and give the toast a moment to show before the JS thread gets busy (30/11)
-      if (!localUri(t.id) && !ytmusic().hasSession() && !cachedUrl(t.id)) {
+      if (!localUri(t.id) && !isSoundcloud(t.id) && !isArchive(t.id) && !ytmusic().hasSession() && !cachedUrl(t.id)) {
         showToast('player.firstPrepare');
         flog('preparing the player for the first time (reading YouTube\'s player on the phone)', 'music');
         await new Promise((r) => setTimeout(r, 120));
@@ -444,7 +460,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       seeds: [cur, ...(chosen ? [chosen] : [])],
       exclude: new Set(q.map((x) => x.id)),
       count: 10,
-      fetchRadio: (id) => (isMyFile(id) ? Promise.resolve([]) : ytmusic().getUpNext(id)), // your own files have no YouTube radio
+      fetchRadio: (id) => (isMyFile(id) ? Promise.resolve([]) : isSoundcloud(id) ? soundcloudRelated(id) : isArchive(id) ? archiveRelated(id) : ytmusic().getUpNext(id)), // your own files have no radio; SoundCloud songs get SoundCloud's related songs
     })
       .then(async (picks) => {
         // 08/12: never queue another version (slowed, lyrics video, re-upload) of a song already in the queue
@@ -458,7 +474,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         };
         let add: QueueItem[] = picks.filter((p) => fresh(p.song.title)).map((p) => ({ ...enqueue(toTrack(p.song), mixCtx(p.seed), true), why: p.reason }));
         if (add.length < 3) {
-          const songs = isMyFile(last.id) ? [] : await ytmusic().getUpNext(last.id);
+          const songs = isMyFile(last.id) ? [] : isSoundcloud(last.id) ? await soundcloudRelated(last.id) : isArchive(last.id) ? await archiveRelated(last.id) : await ytmusic().getUpNext(last.id);
           const have = new Set([...queueRef.current.map((x) => x.id), ...add.map((x) => x.id)]);
           add = [...add, ...songs.filter((s) => !have.has(s.id) && fresh(s.title)).slice(0, 10 - add.length).map((s) => enqueue(toTrack(s), mixCtx(last), true))];
         }

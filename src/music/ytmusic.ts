@@ -746,7 +746,7 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
 }
 
 // ---------- Tìm kiếm theo loại: Tất cả / Bài hát / Album / Nghệ sĩ ----------
-export type SearchKind = 'all' | 'song' | 'album' | 'artist' | 'youtube'; // youtube: video thường trên YouTube (mix, remix tổng hợp...)
+export type SearchKind = 'all' | 'song' | 'album' | 'artist' | 'youtube' | 'soundcloud' | 'free'; // soundcloud / free (Internet Archive): Seas, see SearchScreen // youtube: video thường trên YouTube (mix, remix tổng hợp...)
 export interface SearchResults {
   top?: Card; // "Kết quả hàng đầu" của YouTube Music (thường đúng nhất)
   songs: Song[]; // bài hát chính thức

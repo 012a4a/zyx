@@ -64,14 +64,33 @@ export async function download(t: Track): Promise<boolean> {
   try {
     // Chỉ tải âm thanh (mp4a), không tải hình: nhẹ hơn 3-4 lần so với bản video 360p, tiếng cũng tốt hơn
     const t0 = Date.now();
-    const name = `${t.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.mp4`;
+    const name = `${t.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${t.id.startsWith('ia-') ? 'mp3' : 'mp4'}`; // free music is MP3; iOS goes by the extension
     const target = new (fs().File)(dir(), name);
     let bytes = 0;
     // Tải từng khúc (xem rangeDownload.ts).
     // Lần 1: bản CHỈ ÂM THANH (nhẹ hơn 3–4 lần). YouTube hay chặn tải loại này (403) dù vẫn cho phát.
     // Lần 2: đúng bản trình phát đang dùng (mp4 360p có cả hình + tiếng) — nghe online được thì tải loại này được
     let kind = 'audio';
-    for (let attempt = 0; ; attempt++) {
+    if (t.id.startsWith('sc-')) {
+      // SoundCloud: the stream's segments joined into one file (music/soundcloud.ts)
+      const { downloadSoundcloud } = require('../music/soundcloud') as typeof import('../music/soundcloud');
+      progress.set(t.id, 0);
+      bytes = await downloadSoundcloud(t.id, target, (done, total) => {
+        progress.set(t.id, done / total);
+        emit();
+      });
+      kind = 'SoundCloud';
+    } else if (t.id.startsWith('ia-')) {
+      // Free music (Internet Archive): a plain MP3 file
+      const { archiveUrl } = require('../music/archive') as typeof import('../music/archive');
+      progress.set(t.id, 0);
+      bytes = await rangeDownload(archiveUrl(t.id), target, (done, total) => {
+        if (!total) return;
+        progress.set(t.id, done / total);
+        emit();
+      });
+      kind = 'MP3';
+    } else for (let attempt = 0; ; attempt++) {
       const muxed = attempt > 0;
       const info = await ytmusic().getAudio(t.id, undefined, muxed);
       try {

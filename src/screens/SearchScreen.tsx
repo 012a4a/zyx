@@ -66,7 +66,7 @@ const fmtLong = (sec: number) => {
   const s2 = `${Math.floor(sec % 60)}`.padStart(2, '0');
   return h ? `${h}:${`${m}`.padStart(2, '0')}:${s2}` : `${m}:${s2}`;
 };
-const KINDS: SearchKind[] = ['all', 'song', 'album', 'artist', 'youtube'];
+const KINDS: SearchKind[] = ['all', 'song', 'album', 'artist', 'youtube', 'soundcloud', 'free'];
 
 // Thể loại & tâm trạng thật của YouTube Music (lưu lại trên máy, mỗi ngày làm mới một lần)
 const GENRES_KEY = 'genres:v1';
@@ -126,7 +126,16 @@ function cached<T>(cache: Map<string, Promise<T>>, key: string, load: () => Prom
 const norm = (q: string) => q.trim().toLowerCase();
 const getSuggest = (q: string) => cached(suggestCache, norm(q), () => ytmusic().getSuggestions(q.trim()));
 // Kết quả theo loại (Tất cả / Bài hát / Album / Nghệ sĩ), lưu riêng từng loại
-const getResults = (q: string, kind: SearchKind) => cached(searchCache, `${kind}:${norm(q)}`, () => ytmusic().searchMusic(q.trim(), kind));
+// SoundCloud and Free (Internet Archive) give songs only, shown like the Songs filter
+const songsOnly = (songs: Track[]): SearchResults => ({ songs, videos: [], albums: [], artists: [] });
+const getResults = (q: string, kind: SearchKind) =>
+  cached(searchCache, `${kind}:${norm(q)}`, () =>
+    kind === 'soundcloud'
+      ? (require('../music/soundcloud') as typeof import('../music/soundcloud')).searchSoundcloud(q.trim()).then(songsOnly)
+      : kind === 'free'
+        ? (require('../music/archive') as typeof import('../music/archive')).searchArchive(q.trim()).then(songsOnly)
+        : ytmusic().searchMusic(q.trim(), kind)
+  );
 
 // Tạo sẵn phiên YouTube khi mở tab Tìm kiếm (không làm lúc mở app nữa: nạp youtubei.js làm luồng JS bận ~1 giây,
 // trong lúc đó dock không bấm được). Mở tab Tìm kiếm là sắp gõ, nên tạo phiên lúc này vẫn kịp cho lần tìm đầu.
@@ -674,12 +683,12 @@ export function SearchScreen() {
             {resultsReady && results && kind !== 'youtube' && (() => {
               const all = kind === 'all';
               // Tất cả: vài nghệ sĩ, vài bài, vài album. Lọc theo loại: chỉ loại đó, hiện hết
-              const withSongs = kind === 'all' || kind === 'song';
+              const withSongs = kind === 'all' || kind === 'song' || kind === 'soundcloud' || kind === 'free';
               const artists = landscape && all ? [] : kind === 'all' || kind === 'artist' ? results.artists.slice(0, all ? 3 : 40) : [];
               // Bài trong gợi ý lúc gõ mà kết quả không có (YouTube xếp loại khác nhau ở hai chỗ) thì vẫn đưa vào, để không bị "mất bài"
               const seen = new Set([...results.songs, ...results.videos].map((x) => x.id));
               if (results.top?.song) seen.add(results.top.song.id);
-              const fromSuggest = withSongs && suggest ? suggest.items.filter((x) => x.song && !seen.has(x.id)).map((x) => x.song!) : [];
+              const fromSuggest = (kind === 'all' || kind === 'song') && suggest ? suggest.items.filter((x) => x.song && !seen.has(x.id)).map((x) => x.song!) : [];
               const songs = (withSongs ? [...fromSuggest, ...results.songs] : []).slice(0, all ? 6 : 80).map(toTrack);
               const videos = (withSongs ? results.videos : []).slice(0, all ? 4 : 40).map(toTrack);
               const albums = kind === 'all' || kind === 'album' ? results.albums.slice(0, all ? 6 : 40) : [];
