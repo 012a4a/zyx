@@ -221,3 +221,72 @@ export function removeAll(tracks: Track[]) {
   }
   if (n) log('music', `xoá bản tải: ${n} bài`);
 }
+
+// ---------- Your own music files (Seas) ----------
+// A file picked from the phone (Files app, iCloud Drive...) is copied into the same folder as downloads and recorded
+// like a downloaded song, under an id starting with "file-". Everything that plays a downloaded song then plays it
+// too, fully offline: the queue, playlists, likes, the lock screen, and the speed / bass / 8D effects.
+// Title and artist come from the file name ("Artist - Title.mp3"); there is no cover art.
+export const isMyFile = (id: string) => id.startsWith('file-');
+const MY_FILES_COLORS = ['#3B6FD8', '#1FA3A3', '#5B4FD9', '#2A8CC4', '#3C9D7A'];
+
+function nameToTrack(fileName: string): { title: string; artist: string } {
+  const base = fileName.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').trim();
+  const m = base.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: 'My files', title: base || 'Untitled' };
+}
+
+// How long the file plays (seconds), read by loading it in a silent player; 0 if that takes too long
+async function fileDuration(uri: string): Promise<number> {
+  const { createAudioPlayer } = require('expo-audio') as typeof import('expo-audio');
+  const p = createAudioPlayer({ uri });
+  try {
+    for (let i = 0; i < 30; i++) {
+      if (p.isLoaded && p.duration > 0) return Math.round(p.duration);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return 0;
+  } finally {
+    try {
+      p.remove();
+    } catch {}
+  }
+}
+
+export type AddFilesResult = { added: Track[]; failed: number } | 'cancelled';
+
+// Pick audio files and add them to the library (and to the "My files" playlist, made on first use)
+export async function addMusicFiles(): Promise<AddFilesResult> {
+  const DocumentPicker = require('expo-document-picker') as typeof import('expo-document-picker');
+  const pick = await DocumentPicker.getDocumentAsync({ type: 'audio/*', multiple: true, copyToCacheDirectory: true });
+  if (pick.canceled || !pick.assets?.length) return 'cancelled';
+  const { File } = fs();
+  const added: Track[] = [];
+  let failed = 0;
+  for (const a of pick.assets) {
+    try {
+      const ext = (a.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? 'm4a').toLowerCase();
+      const id = `file-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      const name = `${id}.${ext}`;
+      const target = new File(dir(), name);
+      new File(a.uri).copy(target);
+      const { title, artist } = nameToTrack(a.name);
+      const t: Track = { id, title, artist, color: MY_FILES_COLORS[added.length % MY_FILES_COLORS.length], duration: await fileDuration(target.uri) };
+      setDownload(t, name);
+      known().set(id, name);
+      added.push(t);
+    } catch (e) {
+      failed++;
+      log('error', `add music file "${a.name}": ${String((e as Error)?.message ?? e)}`);
+    }
+  }
+  if (added.length) {
+    const { addToPlaylist, createPlaylist, getPlaylists } = require('./db') as typeof import('./db');
+    const pl = getPlaylists().find((p) => p.title === MY_FILES_PLAYLIST)?.id ?? createPlaylist(MY_FILES_PLAYLIST);
+    for (const t of added) addToPlaylist(pl, t);
+    emit();
+  }
+  log('music', `added ${added.length} music file(s)${failed ? `, ${failed} failed` : ''}`);
+  return { added, failed };
+}
+export const MY_FILES_PLAYLIST = 'My files';

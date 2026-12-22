@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ONLINE } from '../backend/online';
+import { addMusicFiles } from '../data/downloads';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet, type SheetAction } from '../components/ActionSheet';
 import { useOffline } from '../data/net';
@@ -184,10 +186,26 @@ export function LibraryScreen() {
   // ··· next to the Library title: what used to be the small buttons around the old header
   const openLibMore = () =>
     actions.openActions({ title: t('tab.library') }, [
+      { label: t('myFiles.add'), icon: 'musical-notes-outline', run: () => void setTimeout(addFiles, 250) },
       { label: t('import.title'), icon: 'add-circle-outline', run: () => push({ type: 'import' }) },
-      { label: t('profile.myQr'), icon: 'qr-code-outline', run: () => void setTimeout(openMyQr, 250) },
-      { label: t('profile.share'), icon: 'share-outline', run: () => void setTimeout(shareMine, 250) },
+      // a friend code and a profile link need the server
+      ...(ONLINE
+        ? [
+            { label: t('profile.myQr'), icon: 'qr-code-outline' as const, run: () => void setTimeout(openMyQr, 250) },
+            { label: t('profile.share'), icon: 'share-outline' as const, run: () => void setTimeout(shareMine, 250) },
+          ]
+        : []),
     ]);
+  // Your own music files (MP3, M4A, FLAC, WAV...) from the Files app: copied into Seas and played offline
+  const addFiles = async () => {
+    try {
+      const r = await addMusicFiles();
+      if (r === 'cancelled') return;
+      actions.toast(r.added.length ? t('myFiles.added', { n: r.added.length }) + (r.failed ? ' · ' + t('myFiles.failed', { n: r.failed }) : '') : t('myFiles.failed', { n: r.failed }));
+    } catch (e) {
+      actions.toast(t('myFiles.failed', { n: 1 }));
+    }
+  };
   const shareMine = () => {
     const acc = currentAccount();
     if (!acc) return actions.toast(t('community.needAccount'));
@@ -373,6 +391,7 @@ export function LibraryScreen() {
   const openAddMenu = () =>
     actions.openActions({ title: t('lib.addTitle'), icon: 'add' }, [
       { label: t('lib.create'), icon: 'add-circle-outline', run: newPlaylist },
+      { label: t('myFiles.add'), icon: 'musical-notes-outline', run: () => void setTimeout(addFiles, 250) },
       { label: t('import.title'), icon: 'download-outline', run: () => push({ type: 'import' }) },
     ]);
   const addRow = (

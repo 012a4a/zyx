@@ -7,7 +7,7 @@ import { audio, musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { sleepBlocksCrossfade, sleepTick } from './sleepTimer';
 import { bigThumb } from '../components/Cover';
 import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
-import { localUri } from '../data/downloads';
+import { isMyFile, localUri } from '../data/downloads';
 import { Image as ExpoImage } from 'expo-image';
 import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
@@ -443,7 +443,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       seeds: [cur, ...(chosen ? [chosen] : [])],
       exclude: new Set(q.map((x) => x.id)),
       count: 10,
-      fetchRadio: (id) => ytmusic().getUpNext(id),
+      fetchRadio: (id) => (isMyFile(id) ? Promise.resolve([]) : ytmusic().getUpNext(id)), // your own files have no YouTube radio
     })
       .then(async (picks) => {
         // 08/12: never queue another version (slowed, lyrics video, re-upload) of a song already in the queue
@@ -457,7 +457,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         };
         let add: QueueItem[] = picks.filter((p) => fresh(p.song.title)).map((p) => ({ ...enqueue(toTrack(p.song), mixCtx(p.seed), true), why: p.reason }));
         if (add.length < 3) {
-          const songs = await ytmusic().getUpNext(last.id);
+          const songs = isMyFile(last.id) ? [] : await ytmusic().getUpNext(last.id);
           const have = new Set([...queueRef.current.map((x) => x.id), ...add.map((x) => x.id)]);
           add = [...add, ...songs.filter((s) => !have.has(s.id) && fresh(s.title)).slice(0, 10 - add.length).map((s) => enqueue(toTrack(s), mixCtx(last), true))];
         }
