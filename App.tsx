@@ -73,6 +73,7 @@ import { ThemeTransition } from './src/theme/ThemeTransition';
 import { AppUpdater } from './src/components/AppUpdater';
 import { AppGateLock } from './src/components/AppGateLock';
 import { UpdateNotice } from './src/components/UpdateNotice';
+import { PoTokenHost } from './src/music/poToken';
 import { AuthGate } from './src/screens/AuthGate';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { LiveTabScreen } from './src/screens/LiveTabScreen';
@@ -511,6 +512,8 @@ function Root() {
       <CoverTintSync />
       <RoomSync />
       <UpdateNotice />
+      {/* Hidden web view that makes YouTube PO tokens when a network gets the bot check (src/music/poToken.tsx) */}
+      {Platform.OS !== 'web' && <PoTokenHost />}
       <AudioModeHost />
       <AccountDrawer />
       <AlexMessageHost />

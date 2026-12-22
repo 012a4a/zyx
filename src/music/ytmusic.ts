@@ -190,6 +190,12 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
       log?.(`YouTube trả lời: ${why}. Bài không còn phát được, không thử lại`);
       throw Object.assign(new Error(`Bài không còn trên YouTube: ${why}`), { unavailable: true });
     }
+    // "Sign in to confirm you're not a bot": YouTube distrusts this network (Wi-Fi address, VPN). From now on every
+    // song goes through the web clients with PO tokens (poToken.tsx), which is what passes that check
+    if (/not a bot|LOGIN_REQUIRED/i.test(why) || /not a bot|LOGIN_REQUIRED/i.test(String((e1 as Error)?.message ?? e1))) {
+      if (!poMode) log?.('YouTube asks to prove this is not a bot: switching to PO tokens');
+      poMode = true;
+    }
     log?.(`YouTube trả lời: ${why}. Tạo phiên mới và thử lại...`);
     sessionPromise = null;
     try {
@@ -198,6 +204,61 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
       throw new Error(`${String((e2 as Error)?.message ?? e2)}\nYouTube trả lời: ${why}`);
     }
   }
+}
+
+// ---------- PO tokens (see poToken.tsx) ----------
+// Turned on the first time YouTube answers "Sign in to confirm you're not a bot"; stays on until the app is closed
+let poMode = false;
+const PO_CLIENTS = ['MWEB', 'WEB'] as const;
+const poSessions = new WeakSet<Innertube>(); // sessions that already carry a session token
+
+// Give the play session a token bound to its visitor ID: YouTube then trusts its stream links (&pot=...)
+async function ensureSessionPoToken(yt: Innertube, log?: Log) {
+  if (poSessions.has(yt)) return;
+  const visitor = yt.session.context.client.visitorData;
+  if (!visitor) throw new Error('the session has no visitor ID');
+  const { mintPoToken } = require('./poToken') as typeof import('./poToken');
+  const t0 = Date.now();
+  const token = await mintPoToken(visitor);
+  yt.session.po_token = token;
+  if (yt.session.player) yt.session.player.po_token = token;
+  poSessions.add(yt);
+  log?.(`PO token: session token ready (${Date.now() - t0} ms)`);
+}
+
+async function getAudioWithPoToken(yt: Innertube, videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
+  await ensureSessionPoToken(yt, log);
+  const { mintPoToken } = require('./poToken') as typeof import('./poToken');
+  const videoToken = await mintPoToken(videoId); // bound to this song
+  const errs: string[] = [];
+  for (const client of PO_CLIENTS) {
+    const t0 = Date.now();
+    try {
+      const format = await withTimeout(
+        yt.getStreamingData(
+          videoId,
+          muxed
+            ? { type: 'video+audio', quality: '360p', format: 'mp4', client, po_token: videoToken }
+            : { type: 'audio', quality: 'best', format: 'mp4', client, po_token: videoToken }
+        ),
+        CLIENT_TIMEOUT,
+        'lấy link'
+      );
+      const url = format.url;
+      if (!url) throw new Error('không có url');
+      const ctrl = new AbortController();
+      const probe = await withTimeout(fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }), 5000, 'kiểm tra link').catch((e) => {
+        ctrl.abort();
+        throw e;
+      });
+      if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
+      log?.(`Client ${client} + PO token: có link (${Date.now() - t0} ms), ${format.mime_type}`);
+      return { url, client: `${client}+PO`, mime: format.mime_type, host: new URL(url).host };
+    } catch (e) {
+      errs.push(`${client}: ${String((e as Error)?.message ?? e).slice(0, 100)}`);
+    }
+  }
+  throw new Error(errs.join(' · '));
 }
 
 async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
@@ -213,6 +274,16 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
   // Client chạy được lần trước lên đầu (giữ nguyên thứ tự còn lại)
   if (preferredClient) attempts.sort((a, b) => Number(b.client === preferredClient) - Number(a.client === preferredClient));
   const start = Date.now();
+  // PO token mode: try the web clients with tokens first (the others keep failing while YouTube distrusts the network)
+  if (poMode) {
+    try {
+      return await getAudioWithPoToken(yt, videoId, log, muxed);
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 160);
+      log?.(`PO token: ${msg}`);
+      errors.push(`PO token: ${msg}`);
+    }
+  }
   for (const { client, quality } of attempts) {
     if (Date.now() - start > 25000) break; // tổng cộng tối đa ~25 giây rồi báo lỗi
     const t0 = Date.now();
