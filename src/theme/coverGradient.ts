@@ -91,7 +91,7 @@ export async function coverGradient(url: string): Promise<CoverGradient | null> 
     const data = await S.Skia.Data.fromURI(url);
     const img = S.Skia.Image.MakeImageFromEncoded(data);
     if (!img) {
-      log('ui', `nền gradient ảnh bìa: KHÔNG đọc được ảnh (${Date.now() - t0}ms)`);
+      log('ui', `cover gradient: could NOT read the picture (${Date.now() - t0}ms)`);
       return null;
     }
     const N = 16;
@@ -106,11 +106,11 @@ export async function coverGradient(url: string): Promise<CoverGradient | null> 
     const g = { rgb: cols.map((c) => c.map((v) => v / 255)), colors: cols.map((c) => css(c)), accent: accentOf(cols) };
     cache.set(url, g);
     if (cache.size > 40) cache.delete(cache.keys().next().value as string);
-    log('ui', `nền gradient ảnh bìa: ${cols.length} màu (${Date.now() - t0}ms)`);
+    log('ui', `cover gradient: ${cols.length} colors (${Date.now() - t0}ms)`);
     return g;
   } catch (e) {
     // trước đây lỗi (mất mạng, ảnh hỏng) chỉ in ra console → nền khói giữ nguyên màu bài TRƯỚC mà log không thấy gì (Tyson 21/11)
-    log('ui', `nền gradient ảnh bìa: lỗi ${String((e as Error)?.message ?? e).slice(0, 80)} (${Date.now() - t0}ms)`);
+    log('ui', `cover gradient: error ${String((e as Error)?.message ?? e).slice(0, 80)} (${Date.now() - t0}ms)`);
     return null;
   }
 }

@@ -166,7 +166,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback(
     (msg: string) => {
-      log('ui', `thông báo: ${msg}`); // so a log shows whether a toast was asked for (Android toasts went missing, 30/11)
+      log('ui', `notice: ${msg}`); // so a log shows whether a toast was asked for (Android toasts went missing, 30/11)
       setToastMsg(msg);
       if (toastTimer.current) clearTimeout(toastTimer.current);
       RNAnimated.timing(toastA, { toValue: 1, duration: 180, useNativeDriver: true }).start();

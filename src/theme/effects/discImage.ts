@@ -75,7 +75,7 @@ async function build(R: number): Promise<string | null> {
     file.create({ overwrite: true });
     await file.write(bytes);
     mem.set(R, file.uri);
-    log('ui', `đĩa than: vẽ ảnh mặt đĩa ${N}px (${Date.now() - t0}ms, chỉ lần đầu)`);
+    log('ui', `vinyl: drew the disc face ${N}px (${Date.now() - t0}ms, first time only)`);
     return file.uri;
   } catch (e) {
     console.warn('[discImage]', e);

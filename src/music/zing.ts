@@ -73,7 +73,7 @@ export async function zingLyrics(title: string, artist: string, duration: number
       })
       .slice(0, 2);
     if (!cand.length) {
-      log('music', `lời Zing: không tìm thấy "${title}" (${songs.length} kết quả)`);
+      log('music', `Zing lyrics: "${title}" not found (${songs.length} results)`);
       return null;
     }
     for (const s of cand) {
@@ -89,7 +89,7 @@ export async function zingLyrics(title: string, artist: string, duration: number
         })
         .filter((x): x is { t: number; text: string } => !!x && Number.isFinite(x.t));
       if (lines.length) {
-        log('music', `lời Zing: có lời chạy theo câu (${lines.length} câu) cho "${title}"`);
+        log('music', `Zing lyrics: synced lyrics (${lines.length} lines) for "${title}"`);
         return { synced: true, lines: lines.sort((a, b) => (a.t ?? 0) - (b.t ?? 0)) };
       }
       // Không có lời theo câu: thử file .lrc nếu có
@@ -103,10 +103,10 @@ export async function zingLyrics(title: string, artist: string, duration: number
         if (out.length) return { synced: true, lines: out };
       }
     }
-    log('music', `lời Zing: bài "${title}" không có lời`);
+    log('music', `Zing lyrics: "${title}" has no lyrics`);
     return null;
   } catch (e) {
-    log('error', `lời Zing lỗi: ${e instanceof Error ? e.message : String(e)}`);
+    log('error', `Zing lyrics error: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }

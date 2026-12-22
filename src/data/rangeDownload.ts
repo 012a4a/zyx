@@ -70,7 +70,7 @@ export async function rangeDownload(url: string, target: FsFile, onProgress?: (d
     try {
       target.delete();
     } catch {}
-    throw new Error('file rỗng');
+    throw new Error('empty file');
   }
   return start;
 }

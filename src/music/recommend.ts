@@ -107,7 +107,7 @@ export async function suggestNext({
       const t0 = Date.now();
       const songs = await fetchRadio(sd.id);
       // timed: a radio parse was the suspect for multi-second freezes while skipping fast (30/11)
-      appLog('music', `radio "${sd.title.slice(0, 24)}": ${songs.length} bài, ${Date.now() - t0}ms`);
+      appLog('music', `radio "${sd.title.slice(0, 24)}": ${songs.length} songs, ${Date.now() - t0}ms`);
       radioCache.set(sd.id, { at: Date.now(), songs });
       radios.push({ status: 'fulfilled', value: songs });
     } catch (e) {

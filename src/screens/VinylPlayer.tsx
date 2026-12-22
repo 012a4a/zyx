@@ -268,7 +268,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
       // ghi log NGOÀI hàm cập nhật state: React có thể gọi lại hàm đó nhiều lần → trước đây ra 5 dòng mở/đóng băng cùng 1ms
       if (fgRef.current !== on) {
         fgRef.current = on;
-        log('ui', on ? 'đĩa than: mở băng (app lên lại)' : 'đĩa than: đóng băng khi xuống nền');
+        log('ui', on ? 'vinyl: unfrozen (app back)' : 'vinyl: frozen in the background');
       }
       setFg(on);
     });
@@ -303,12 +303,12 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     }
     const id = setTimeout(() => {
       const { w, h } = arcSize.current;
-      const why = !dbg.arc ? 'tắt trong bảng dò lỗi' : !fg ? 'đang gỡ (app ở nền)' : w < 1 || h < 1 ? `khung vẽ ${Math.round(w)}×${Math.round(h)}` : '';
+      const why = !dbg.arc ? 'off in the debug panel' : !fg ? 'unmounted (app in background)' : w < 1 || h < 1 ? `canvas ${Math.round(w)}×${Math.round(h)}` : '';
       log(
         'ui',
-        `thanh thời gian: ${why ? `KHÔNG hiện — ${why}` : `có · khung ${Math.round(w)}×${Math.round(h)}`}` +
-          `${rebuilt ? ' · vừa dựng lại (đã gắn lúc player ẩn)' : ''} · ${p.isPlaying ? 'đang phát' : 'đang dừng'}` +
-          ` · ${p.duration > 0 ? `dài ${Math.round(p.duration)}s` : 'chưa có độ dài'}${p.loading ? ' · đang tải' : ''}${land ? ' · ngang' : ''}`
+        `time arc: ${why ? `NOT shown — ${why}` : `shown · canvas ${Math.round(w)}×${Math.round(h)}`}` +
+          `${rebuilt ? ' · rebuilt (mounted while the player was hidden)' : ''} · ${p.isPlaying ? 'playing' : 'paused'}` +
+          ` · ${p.duration > 0 ? `${Math.round(p.duration)}s long` : 'no length yet'}${p.loading ? ' · loading' : ''}${land ? ' · landscape' : ''}`
       );
     }, 400);
     return () => clearTimeout(id);
@@ -363,10 +363,10 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         cancelAnimation(rot);
         const from = rot.value % 360;
         rot.value = withRepeat(withTiming(from + 360, { duration: 60000 / RPM, easing: Easing.linear }), -1, false);
-        log('ui', 'đĩa: đáng lẽ đang quay mà đứng yên → cho quay lại');
+        log('ui', 'disc: should spin but stood still → spinning again');
       } else if (!spinning) {
-        const why = !playing ? 'nhạc đang dừng' : !fg ? 'app ở nền' : !spin ? 'tắt trong bảng dò lỗi' : reduced ? 'máy bật Giảm chuyển động' : 'chưa mở xong';
-        log('ui', `đĩa: đứng · vì ${why}`);
+        const why = !playing ? 'music paused' : !fg ? 'app in background' : !spin ? 'off in the debug panel' : reduced ? 'Reduce Motion is on' : 'not open yet';
+        log('ui', `disc: still · because ${why}`);
       }
     }, 800);
     return () => clearTimeout(id);
@@ -487,13 +487,13 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     const commit = (v: number) => {
       const q = seekRef.current;
       hold(v);
-      log('music', `thanh thời gian đĩa than: tua tới ${(v * q.duration).toFixed(1)}/${q.duration.toFixed(1)}s`);
+      log('music', `vinyl time arc: seek to ${(v * q.duration).toFixed(1)}/${q.duration.toFixed(1)}s`);
       if (q.duration > 0) q.seekTo(v * q.duration);
     };
-    const note = (msg: string) => log('music', `thanh thời gian đĩa than: ${msg}`);
+    const note = (msg: string) => log('music', `vinyl time arc: ${msg}`);
     const drop = () => {
       hold(-1);
-      log('music', 'thanh thời gian đĩa than: cử chỉ tua bị huỷ hoặc tay rời khỏi cung (không tua)');
+      log('music', 'vinyl time arc: seek cancelled or finger left the arc (no seek)');
     };
     const local = (x: number, y: number, k: number) => {
       'worklet';
@@ -517,7 +517,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
       const st = startSV.value;
       if (!dragSV.value && Math.hypot(x - st.x, y - st.y) > 6) {
         dragSV.value = 1;
-        scheduleOnRN(note, 'bắt đầu kéo');
+        scheduleOnRN(note, 'drag started');
       }
       if (!dragSV.value) return;
       // The finger has left the arc (more than 60px off it): this is a swipe, not a seek. Drop the scrub so lifting the
@@ -561,7 +561,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
           startSV.value = { x: t0.x, y: t0.y };
           posSV.value = withTiming(v, SEEK_GLIDE); // chạm: trượt nhẹ tới đó
           scheduleOnRN(hold, v);
-          scheduleOnRN(note, `chạm ở ${Math.round(v * 100)}%`);
+          scheduleOnRN(note, `touched at ${Math.round(v * 100)}%`);
           GestureStateManager.activate(e.handlerTag);
         } else GestureStateManager.fail(e.handlerTag);
       },

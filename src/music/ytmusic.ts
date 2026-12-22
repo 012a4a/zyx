@@ -46,12 +46,12 @@ export function getBrowseSession(): Promise<Innertube> {
 export function getSession(log?: Log): Promise<Innertube> {
   if (!sessionPromise) {
     const t0 = Date.now();
-    log?.('Đang tạo phiên Innertube...');
+    log?.('Starting an Innertube session...');
     // cache: lưu player đã phân tích vào file, lần mở app sau không phải phân tích lại
     const { FileCache } = require('./ytCache') as typeof import('./ytCache');
     sessionPromise = Innertube.create({ cache: new FileCache() })
       .then((yt) => {
-        log?.(`Tạo phiên xong (${Date.now() - t0} ms)`);
+        log?.(`Session ready (${Date.now() - t0} ms)`);
         sessionReady = true;
         return yt;
       })
@@ -94,7 +94,7 @@ export async function searchSongs(query: string, log?: Log): Promise<Song[]> {
   const t0 = Date.now();
   const res = await yt.music.search(query, { type: 'song' });
   const items = res.songs?.contents ?? [];
-  log?.(`Tìm "${query}": ${items.length} kết quả (${Date.now() - t0} ms)`);
+  log?.(`Search "${query}": ${items.length} results (${Date.now() - t0} ms)`);
 
   const songs: Song[] = [];
   for (const it of items) {
@@ -118,7 +118,7 @@ const CLIENTS = ['IOS', 'ANDROID', 'TV', 'YTMUSIC', 'WEB'] as const;
 // Chạy một việc nhưng không đợi quá ms: quá thì báo lỗi để chuyển sang cách khác (trước đây có client treo mãi → "Loading..." không dứt)
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const id = setTimeout(() => reject(new Error(`${what}: quá ${ms / 1000}s`)), ms);
+    const id = setTimeout(() => reject(new Error(`${what}: over ${ms / 1000}s`)), ms);
     p.then(
       (v) => {
         clearTimeout(id);
@@ -163,12 +163,12 @@ function rememberClient(client: string) {
 // không nói gì, nên hỏi thêm thông tin video để ghi vào nhật ký
 async function whyUnplayable(yt: Innertube, videoId: string): Promise<string> {
   try {
-    const info = await withTimeout(yt.getBasicInfo(videoId, { client: 'IOS' } as any), 5000, 'hỏi lý do');
+    const info = await withTimeout(yt.getBasicInfo(videoId, { client: 'IOS' } as any), 5000, 'ask why');
     const ps: any = (info as any).playability_status;
-    if (!ps) return 'không rõ lý do';
-    return [ps.status, ps.reason, ps.error_screen?.subreason?.toString?.()].filter(Boolean).join(' · ') || 'không rõ lý do';
+    if (!ps) return 'no reason given';
+    return [ps.status, ps.reason, ps.error_screen?.subreason?.toString?.()].filter(Boolean).join(' · ') || 'no reason given';
   } catch (e) {
-    return `không hỏi được lý do (${String((e as Error)?.message ?? e).slice(0, 80)})`;
+    return `could not ask why (${String((e as Error)?.message ?? e).slice(0, 80)})`;
   }
 }
 
@@ -187,8 +187,8 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
     // → app thử thêm 7 client + tạo phiên mới mất mấy giây rồi vẫn báo lỗi). Báo ngay để trình phát chuyển bài.
     // (KHÔNG tính "Sign in to confirm you're not a bot": đó là YouTube chặn tạm, tạo phiên mới có thể hết)
     if (/private|removed|deleted|terminated|no longer available|not available|unavailable|copyright|riêng tư|bị xoá|không còn/i.test(why) && !/not a bot/i.test(why)) {
-      log?.(`YouTube trả lời: ${why}. Bài không còn phát được, không thử lại`);
-      throw Object.assign(new Error(`Bài không còn trên YouTube: ${why}`), { unavailable: true });
+      log?.(`YouTube says: ${why}. The song cannot be played any more, not retrying`);
+      throw Object.assign(new Error(`The song is no longer on YouTube: ${why}`), { unavailable: true });
     }
     // "Sign in to confirm you're not a bot": YouTube distrusts this network (Wi-Fi address, VPN). From now on every
     // song goes through the web clients with PO tokens (poToken.tsx), which is what passes that check
@@ -196,12 +196,12 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
       if (!poMode) log?.('YouTube asks to prove this is not a bot: switching to PO tokens');
       poMode = true;
     }
-    log?.(`YouTube trả lời: ${why}. Tạo phiên mới và thử lại...`);
+    log?.(`YouTube says: ${why}. New session, trying again...`);
     sessionPromise = null;
     try {
       return await getAudioOnce(videoId, log, muxed);
     } catch (e2) {
-      throw new Error(`${String((e2 as Error)?.message ?? e2)}\nYouTube trả lời: ${why}`);
+      throw new Error(`${String((e2 as Error)?.message ?? e2)}\nYouTube says: ${why}`);
     }
   }
 }
@@ -242,17 +242,17 @@ async function getAudioWithPoToken(yt: Innertube, videoId: string, log?: Log, mu
             : { type: 'audio', quality: 'best', format: 'mp4', client, po_token: videoToken }
         ),
         CLIENT_TIMEOUT,
-        'lấy link'
+        'get link'
       );
       const url = format.url;
-      if (!url) throw new Error('không có url');
+      if (!url) throw new Error('no url');
       const ctrl = new AbortController();
-      const probe = await withTimeout(fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }), 5000, 'kiểm tra link').catch((e) => {
+      const probe = await withTimeout(fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }), 5000, 'check link').catch((e) => {
         ctrl.abort();
         throw e;
       });
       if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
-      log?.(`Client ${client} + PO token: có link (${Date.now() - t0} ms), ${format.mime_type}`);
+      log?.(`Client ${client} + PO token: got link (${Date.now() - t0} ms), ${format.mime_type}`);
       return { url, client: `${client}+PO`, mime: format.mime_type, host: new URL(url).host };
     } catch (e) {
       errs.push(`${client}: ${String((e as Error)?.message ?? e).slice(0, 100)}`);
@@ -263,7 +263,7 @@ async function getAudioWithPoToken(yt: Innertube, videoId: string, log?: Log, mu
 
 async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
   // First session on a slow Android phone can take 15 s to analyse the player (log OPPO CPH1911, 29/11): allow 45 s then
-  const [yt] = await Promise.all([withTimeout(getSession(log), sessionReady ? 15000 : 45000, 'tạo phiên'), loadPreferredClient()]);
+  const [yt] = await Promise.all([withTimeout(getSession(log), sessionReady ? 15000 : 45000, 'start session'), loadPreferredClient()]);
   const errors: string[] = [];
 
   // Lần 1: mọi client với chất lượng 360p. Lần 2 (bài không có bản 360p, ví dụ vài bài trong album): lấy bản tốt nhất có sẵn
@@ -297,33 +297,33 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
             : { type: 'audio', quality: 'best', format: 'mp4', client }
         ),
         CLIENT_TIMEOUT,
-        'lấy link'
+        'get link'
       );
       const url = format.url;
-      if (!url) throw new Error('không có url');
+      if (!url) throw new Error('no url');
       // Kiểm tra link có tải được không (lấy 2 byte đầu). Link treo thì bỏ sau vài giây
       const ctrl = new AbortController();
       const probe = await withTimeout(
         fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }),
         Math.max(2500, CLIENT_TIMEOUT - (Date.now() - t0)),
-        'kiểm tra link'
+        'check link'
       ).catch((e) => {
         ctrl.abort();
         throw e;
       });
-      log?.(`Client ${client}: kiểm tra link, HTTP ${probe.status}`);
+      log?.(`Client ${client}: link check, HTTP ${probe.status}`);
       if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
       const host = new URL(url).host;
-      log?.(`Client ${client}: có link (${Date.now() - t0} ms), ${format.mime_type}`);
+      log?.(`Client ${client}: got link (${Date.now() - t0} ms), ${format.mime_type}`);
       rememberClient(client);
       return { url, client, mime: format.mime_type, host };
     } catch (e) {
       const msg = String((e as Error)?.message ?? e).slice(0, 120);
-      log?.(`Client ${client} (${quality}): lỗi - ${msg}`);
+      log?.(`Client ${client} (${quality}): error - ${msg}`);
       errors.push(`${client}/${quality}: ${msg}`);
     }
   }
-  throw new Error('Không client nào lấy được link phát.\n' + errors.join('\n'));
+  throw new Error('No client could get a playback link.\n' + errors.join('\n'));
 }
 
 // ---------- Gợi ý trong lúc gõ (giống ô tìm kiếm của YouTube Music) ----------
@@ -606,7 +606,7 @@ export async function getGenres(): Promise<GenreGroup[]> {
     walk(data);
     if (found.length) groups.push({ title: '', items: found });
   }
-  if (!groups.length) throw new Error('Không có thể loại');
+  if (!groups.length) throw new Error('No genres');
   return groups;
 }
 
@@ -680,7 +680,7 @@ export async function getGenre(params: string): Promise<Shelf[]> {
   if (!shelves.length) {
     // In ra một đoạn dữ liệu để biết YouTube đang trả về gì (gửi đoạn log này để sửa)
     console.warn('[genre] raw', JSON.stringify(data).slice(0, 1500));
-    throw new Error('Trang thể loại trống');
+    throw new Error('The genre page is empty');
   }
   return shelves;
 }

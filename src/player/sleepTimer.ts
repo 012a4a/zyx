@@ -56,7 +56,7 @@ export function sleepTick(playing: boolean, time: number, duration: number, paus
       const stop = playing && wasPlaying;
       if (stop) pause();
       setSleepTimer({ kind: 'off' });
-      return stop ? `hẹn giờ ${s.minutes} phút: hết giờ → dừng` : null;
+      return stop ? `sleep timer ${s.minutes} min: time up → pause` : null;
     }
     setFade(playing && left < FADE_MS ? left / FADE_MS : 1);
     return null;
@@ -65,7 +65,7 @@ export function sleepTick(playing: boolean, time: number, duration: number, paus
   if (playing && duration > 1 && duration - time < 1.1) {
     pause();
     setSleepTimer({ kind: 'off' });
-    return 'hẹn giờ hết bài: bài đã hết → dừng';
+    return 'sleep timer end of song: song ended → pause';
   }
   return null;
 }

@@ -334,7 +334,7 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
   if (remaining > CROSSFADE_SEC) return;
   const t = tail;
   if (!t || !t.isLoaded) {
-    log?.('crossfade: đuôi bài chưa tải kịp → chuyển bài bình thường');
+    log?.('crossfade: the end of the song was not loaded in time → normal song change');
     endCrossfade();
     return;
   }
@@ -350,7 +350,7 @@ export function crossfadeTick(time: number, duration: number, playing: boolean, 
       xIn = 0;
       applyVolume();
       p.next(); // trình phát chính sang bài kế (app được báo qua trackChanged như khi hết bài)
-      log?.(`crossfade ${CROSSFADE_SEC}s từ ${from.toFixed(1)}s`);
+      log?.(`crossfade ${CROSSFADE_SEC}s from ${from.toFixed(1)}s`);
       xT0 = Date.now();
       xMs = Math.max(1000, (duration - from) * 1000);
       xTimer = setInterval(stepFade, 120);

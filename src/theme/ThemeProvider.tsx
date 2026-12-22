@@ -30,7 +30,7 @@ const POSITIONS: Position[] = [
 ];
 const EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
 const TABS: TabId[] = ['home', 'search', 'library', 'live'];
-const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'topArtists', 'recommended', 'playlistPicks']; // Seas: no 'trending' (it needed the server) // saved 'feed' is dropped: it is Home's Community tab now
+const SECTIONS: HomeSection[] = ['myPlaylists', 'recent', 'moments', 'trending', 'topArtists', 'recommended', 'playlistPicks']; // Seas: 'trending' is now "Your top songs", from this phone's plays // saved 'feed' is dropped: it is Home's Community tab now
 const RANGES: TrendingRange[] = ['week', 'month', 'year'];
 const LANGS = ['en'] as const; // a theme saved with another language falls back to English
 const BG_TYPES = ['preset', 'image', 'video'] as const;
@@ -339,7 +339,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Nhật ký: theme đang dùng lúc mở app (để biết theme nào khi dò giật lag)
   useEffect(() => {
-    if (ready) appLog('ui', `theme: ${theme.style === 'pop' ? `pop ${theme.pop.theme} · ` : ''}${theme.preset}${theme.background.type !== 'preset' ? ` + nền ${theme.background.type}` : ''}`);
+    if (ready) appLog('ui', `theme: ${theme.style === 'pop' ? `pop ${theme.pop.theme} · ` : ''}${theme.preset}${theme.background.type !== 'preset' ? ` + background ${theme.background.type}` : ''}`);
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lưu lại mỗi khi theme đổi (chờ 300ms để không ghi liên tục)
@@ -376,7 +376,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [theme.glass.lens, theme.glass.material]);
   useEffect(() => {
     setAutoLensHandler(() => {
-      appLog('ui', 'khúc xạ: tự tắt vì máy giật nhiều (20 lần khựng ≥250ms trong 1 phút)');
+      appLog('ui', 'refraction: turned off by itself, the phone lagged a lot (20 stalls ≥250ms in 1 min)');
       setThemeState((t) => ({ ...t, glass: { ...t.glass, lens: false } }));
       try {
         (require('../components/toastBridge') as typeof import('../components/toastBridge')).showToast('studio.lensAutoOff');
@@ -425,7 +425,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setLanguage: (language) => setThemeState((t) => ({ ...t, language })),
       // Chọn một bộ màu cụ thể thì thôi theo hệ thống; chọn "Theo hệ thống" thì followSystem = true
       setPreset: (preset, followSystem = false) => {
-        appLog('ui', `đổi theme → ${preset}${followSystem ? ' (theo hệ thống)' : ''}`);
+        appLog('ui', `theme → ${preset}${followSystem ? ' (follows system)' : ''}`);
         setThemeState((t) => derive({ ...t, preset, followSystem }));
       },
       setBackground: (patch) => setThemeState((t) => derive({ ...t, background: { ...t.background, ...patch } })),

@@ -48,7 +48,7 @@ import type { Track } from '../data/mock';
 import { useT } from '../i18n';
 import { SmartImage } from '../components/Cover';
 import { checkNetwork, useOffline } from '../data/net';
-import { cacheGet, cacheSet, createPlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
+import { cacheGet, cacheSet, createPlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, getTopTracks, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
 import { useDisplayFont } from '../theme/fonts';
 import { useOpenContext } from './openContext';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -574,42 +574,33 @@ function useOpenArtist() {
   };
 }
 
+// Seas: the Trending slot shows the songs played most on this phone this month (Trending came from ZYX's server)
 function Trending() {
   const { theme } = useTheme();
   const t = useT();
   const openArtist = useOpenArtist();
   const { track, playTrack } = usePlayerPick('track', 'playTrack');
   const songMenu = useSongMenu();
-  const { push } = useNav();
-  const range = theme.home.trendingRange;
-  const region = theme.home.trendingRegion;
-  const key = `trending:${region}:${range}`;
-  const r = useRemote(key, () => once(key, () => loadTrending(range, region)), true, 6 * 60 * 60 * 1000);
-  const data = r.data;
-  const chartTitle = data ? data.title || t(range === 'month' ? 'home.topMonthSongs' : range === 'year' ? 'home.topYearSongs' : 'home.topWeekSongs') : '';
-  const ctx = data ? { kind: 'chart' as const, id: data.playlistId ?? 'chart', title: chartTitle } : null;
+  const dbv = useDbVersion();
+  const top = useMemo(() => getTopTracks(30, 10), [dbv]);
+  const list = useMemo(() => top.map((x) => x.track), [top]);
+  const ctx = { kind: 'chart' as const, id: 'chart', title: t('home.topSongsTitle') };
   return (
     <View>
-      <SectionTitle title={t('home.section.trending')} onPress={() => push({ type: 'section', section: 'trending' })} />
-      {r.status === 'loading' && <Skeleton />}
-      {r.status === 'error' && <Failed onRetry={r.retry} />}
-      {r.status === 'done' && !data && (
-        <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>
-          {t('home.trendingNone', { range: t(range === 'month' ? 'home.rangeWord.month' : 'home.rangeWord.year'), region: regionLabel(t, region) })}
-        </Text>
-      )}
-      {data && (
+      <SectionTitle title={t('home.section.trending')} />
+      {!top.length && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.topSongsEmpty')}</Text>}
+      {top.length > 0 && (
         <HRow>
-          {data.songs.slice(0, 10).map((s, i) => (
+          {top.map(({ track: s }, i) => (
             <MediaCard
-              key={`${s.id}:${i}:${region}:${range}`}
-              testID={`trending-${i}`}
+              key={s.id}
+              testID={`top-${i}`}
               title={s.title}
               top={s.artist}
               playing={s.id === track.id}
               count={`#${i + 1}`}
               thumb={s.thumb}
-              onPress={() => playTrack(s, data.songs, ctx!)}
+              onPress={() => playTrack(s, list, ctx)}
               onTop={() => openArtist(s.artist)}
               onLongPress={() => songMenu(s)}
             />
@@ -953,7 +944,7 @@ export function HomeScreen() {
   useEffect(
     () =>
       onHomeReselect(() => {
-        log('ui', 'bấm Home lần nữa: cuộn về đầu');
+        log('ui', 'tapped Home again: scrolled to the top');
         listRef.current?.scrollToOffset?.({ offset: 0, animated: true });
         setDockCollapsed(false);
       }),

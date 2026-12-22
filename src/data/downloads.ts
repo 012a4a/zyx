@@ -5,6 +5,7 @@ import { getDownloads, kvGet, kvSet, setDownload } from './db';
 import { ytmusic } from '../music/lazy';
 import { log } from './applog';
 import { rangeDownload } from './rangeDownload';
+import { readFileTags } from './fileTags';
 
 // Tải bài về máy để nghe không cần mạng.
 // File lưu trong thư mục Documents/downloads của app (iOS không tự xoá như thư mục cache).
@@ -69,7 +70,7 @@ export async function download(t: Track): Promise<boolean> {
     // Tải từng khúc (xem rangeDownload.ts).
     // Lần 1: bản CHỈ ÂM THANH (nhẹ hơn 3–4 lần). YouTube hay chặn tải loại này (403) dù vẫn cho phát.
     // Lần 2: đúng bản trình phát đang dùng (mp4 360p có cả hình + tiếng) — nghe online được thì tải loại này được
-    let kind = 'âm thanh';
+    let kind = 'audio';
     for (let attempt = 0; ; attempt++) {
       const muxed = attempt > 0;
       const info = await ytmusic().getAudio(t.id, undefined, muxed);
@@ -83,20 +84,20 @@ export async function download(t: Track): Promise<boolean> {
           progress.set(t.id, f);
           emit();
         });
-        kind = muxed ? 'bản trình phát (mp4 360p)' : 'âm thanh';
+        kind = muxed ? 'video file (mp4 360p)' : 'audio';
         break;
       } catch (e) {
         if (attempt >= 1 || !(e as { status?: number })?.status) throw e;
-        log('music', `tải bài: bản chỉ âm thanh bị chặn (${(e as Error).message}), tải bản trình phát — ${t.title}`);
+        log('music', `download: the audio-only file was blocked (${(e as Error).message}), downloading the video file — ${t.title}`);
       }
     }
     known().set(t.id, name);
     setDownload(t, name);
-    log('music', `đã tải xong: ${t.title} (${kind}, ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} giây)`);
+    log('music', `downloaded: ${t.title} (${kind}, ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     return true;
   } catch (e) {
     console.warn('[download]', t.title, e);
-    log('error', `tải bài lỗi: ${t.title} — ${e instanceof Error ? e.message : String(e)}`);
+    log('error', `download failed: ${t.title} — ${e instanceof Error ? e.message : String(e)}`);
     return false;
   } finally {
     busy.delete(t.id);
@@ -185,7 +186,7 @@ export async function downloadAll(key: string, tracks: Track[], label: string) {
   const b: Batch = { done: 0, failed: 0, total: todo.length, cancelled: false };
   batches.set(key, b);
   emit();
-  log('music', `tải cả "${label}": bắt đầu ${todo.length} bài`);
+  log('music', `download all "${label}": starting ${todo.length} songs`);
   const t0 = Date.now();
   let next = 0;
   const worker = async () => {
@@ -201,8 +202,8 @@ export async function downloadAll(key: string, tracks: Track[], label: string) {
   emit();
   log(
     'music',
-    `tải cả "${label}": ${b.cancelled ? 'đã dừng giữa chừng' : 'xong'} — tải được ${b.done}/${b.total} bài` +
-      `${b.failed ? `, ${b.failed} bài lỗi` : ''} (${Math.round((Date.now() - t0) / 1000)} giây)`
+    `download all "${label}": ${b.cancelled ? 'stopped' : 'done'} — ${b.done}/${b.total} songs` +
+      `${b.failed ? `, ${b.failed} failed` : ''} (${Math.round((Date.now() - t0) / 1000)} s)`
   );
 }
 // Dừng lượt tải: bài đang tải dở vẫn tải nốt, các bài sau thì thôi
@@ -219,14 +220,15 @@ export function removeAll(tracks: Track[]) {
     removeDownload(t);
     n++;
   }
-  if (n) log('music', `xoá bản tải: ${n} bài`);
+  if (n) log('music', `removed downloads: ${n} songs`);
 }
 
 // ---------- Your own music files (Seas) ----------
 // A file picked from the phone (Files app, iCloud Drive...) is copied into the same folder as downloads and recorded
 // like a downloaded song, under an id starting with "file-". Everything that plays a downloaded song then plays it
 // too, fully offline: the queue, playlists, likes, the lock screen, and the speed / bass / 8D effects.
-// Title and artist come from the file name ("Artist - Title.mp3"); there is no cover art.
+// Title, artist, album and cover come from the file's own tags (MP3, M4A, FLAC: data/fileTags.ts); a file without
+// tags falls back to its name ("Artist - Title.mp3"). The cover is saved next to the song as <id>.jpg / .png.
 export const isMyFile = (id: string) => id.startsWith('file-');
 const MY_FILES_COLORS = ['#3B6FD8', '#1FA3A3', '#5B4FD9', '#2A8CC4', '#3C9D7A'];
 
@@ -270,8 +272,25 @@ export async function addMusicFiles(): Promise<AddFilesResult> {
       const name = `${id}.${ext}`;
       const target = new File(dir(), name);
       new File(a.uri).copy(target);
-      const { title, artist } = nameToTrack(a.name);
-      const t: Track = { id, title, artist, color: MY_FILES_COLORS[added.length % MY_FILES_COLORS.length], duration: await fileDuration(target.uri) };
+      const named = nameToTrack(a.name);
+      const tags = await readFileTags(target);
+      let thumb: string | undefined;
+      if (tags?.cover) {
+        try {
+          const pic = new File(dir(), `${id}.${tags.cover.mime === 'image/png' ? 'png' : 'jpg'}`);
+          pic.write(tags.cover.bytes);
+          thumb = pic.uri;
+        } catch {}
+      }
+      const t: Track = {
+        id,
+        title: tags?.title || named.title,
+        artist: tags?.artist || (tags?.title ? 'My files' : named.artist),
+        album: tags?.album,
+        thumb,
+        color: MY_FILES_COLORS[added.length % MY_FILES_COLORS.length],
+        duration: await fileDuration(target.uri),
+      };
       setDownload(t, name);
       known().set(id, name);
       added.push(t);

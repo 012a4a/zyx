@@ -248,20 +248,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // Bài mới: đồng hồ "đứng im" tính lại từ đầu (trước đây còn giữ mốc từ lúc mở app → vừa bấm bài đã báo đứng im 12s)
     stallRef.current = { t: -1, at: t0 };
     loadAtRef.current = 0;
-    flog(`tải bài: ${t.title}${t.artist ? ` — ${t.artist}` : ''}`, 'music');
+    flog(`loading: ${t.title}${t.artist ? ` — ${t.artist}` : ''}`, 'music');
     loadStartedAt.current = Date.now();
     try {
       // First song while the YouTube player is not analysed yet: the analysis can block the app for 10-15 s on Android.
       // Tell the user first and give the toast a moment to show before the JS thread gets busy (30/11)
       if (!localUri(t.id) && !ytmusic().hasSession() && !cachedUrl(t.id)) {
         showToast('player.firstPrepare');
-        flog('chuẩn bị trình phát lần đầu (phân tích player YouTube trên máy)', 'music');
+        flog('preparing the player for the first time (reading YouTube\'s player on the phone)', 'music');
         await new Promise((r) => setTimeout(r, 120));
         if (id !== reqId.current) return;
       }
       const uri = await resolveUrl(t.id);
       if (id !== reqId.current) return; // đã bấm bài khác
-      flog(`có link sau ${Date.now() - t0}ms${uri.startsWith('file:') ? ' (bài đã tải)' : ''}`, 'music');
+      flog(`got link after ${Date.now() - t0}ms${uri.startsWith('file:') ? ' (downloaded song)' : ''}`, 'music');
       // Bài ngay trước trong hàng đợi (nếu đã có link) cũng được xếp vào trình phát, để nút Bài trước ở màn hình khoá dùng được
       const q = queueRef.current;
       const k = q.findIndex((x) => x.qid === t.qid);
@@ -279,14 +279,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (id === reqId.current) recordPlay({ ...t, duration: t.duration }, t.ctx);
       }, 4000);
     } catch (e) {
-      console.warn('Không phát được', t.title, e);
+      console.warn('Could not play', t.title, e);
       // Bài đã bị xoá / riêng tư trên YouTube: báo rõ và tự sang bài kế trong hàng đợi (tối đa bằng độ dài hàng đợi, tránh
       // lặp mãi khi cả danh sách đều hỏng)
       if (id === reqId.current && (e as { unavailable?: boolean })?.unavailable) {
         const q = queueRef.current;
         const k = q.findIndex((x) => x.qid === t.qid);
         skipStreak.current += 1;
-        flog(`bài không còn trên YouTube (đã xoá / riêng tư): ${t.title}`, 'music');
+        flog(`song no longer on YouTube (removed / private): ${t.title}`, 'music');
         if (q.length > 1 && k >= 0 && skipStreak.current < q.length) {
           showToast('player.unavailableSkip');
           loadingRef.current = false;
@@ -559,24 +559,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           uri = await resolveUrl(it.id);
         } catch (e) {
           // Not fatal: when the song ends the app fetches the link again. But a lock-screen Next before that does nothing
-          flog(`chưa xếp bài sau (${it.title}): lỗi lấy link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
+          flog(`next song not queued (${it.title}): could not get link (${String((e as Error)?.message ?? e).slice(0, 80)})`, 'music');
           giveUp();
           break;
         }
         if (queueRef.current[indexRef.current]?.qid !== forQid) {
-          flog(`chưa xếp bài sau (${it.title}): đã đổi bài`, 'music');
+          flog(`next song not queued (${it.title}): the song changed`, 'music');
           giveUp();
           return;
         }
         if (loadingRef.current) {
-          flog(`chưa xếp bài sau (${it.title}): bài hiện tại còn đang nạp`, 'music'); // the effect runs again when loading ends
+          flog(`next song not queued (${it.title}): the current song is still loading`, 'music'); // the effect runs again when loading ends
           giveUp();
           return;
         }
         ready.push({ key: it.qid, uri });
         audio().setNext(ready);
       }
-      if (ready.length) flog(`đã xếp ${ready.length} bài sau (${why}): ${items.slice(0, ready.length).map((x) => x.title).join(' · ')} · ${Date.now() - t0}ms`, 'music');
+      if (ready.length) flog(`queued ${ready.length} next songs (${why}): ${items.slice(0, ready.length).map((x) => x.title).join(' · ')} · ${Date.now() - t0}ms`, 'music');
     })();
   };
   useEffect(() => {
@@ -591,14 +591,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // App ở nền (màn hình khoá): lấy ngay, để nút Bài sau ở màn hình khoá dùng được
     const run = (why: string) => queueUpcomingRef.current(curQid, items, why);
     if (AppState.currentState !== 'active') {
-      run('app ở nền');
+      run('app in background');
       return;
     }
     const timer = setTimeout(() => run('sau 1,5s'), 1500);
     const bg = AppState.addEventListener('change', (st) => {
       if (st === 'background') {
         clearTimeout(timer);
-        run('app xuống nền');
+        run('app went to background');
       }
     });
     return () => {
@@ -643,7 +643,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
   advanceRef.current = advance;
   const next = useCallback(() => {
-    flog('bấm Bài sau', 'music');
+    flog('tapped Next', 'music');
     advance(false);
   }, [advance]);
 
@@ -674,7 +674,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const prev = useCallback(() => {
     if (!musicSupported || queueRef.current.length === 0) return;
     const p = audio().getPlayer();
-    flog('bấm Bài trước', 'music');
+    flog('tapped Previous', 'music');
     pausedAt.current = null; // back to the start on purpose
     if (p.currentTime > 3) p.seekTo(0);
     else goTo(indexRef.current - 1);
@@ -682,7 +682,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const togglePlay = useCallback(() => {
     if (!musicSupported || queueRef.current.length === 0) return;
-    flog('người dùng bấm phát / dừng trong app', 'music');
+    flog('tapped play / pause in the app', 'music');
     userToggleAt.current = Date.now();
     // Hàng đợi khôi phục từ lần mở app trước: nạp bài rồi tua tới chỗ đang nghe dở
     if (needsLoad.current) {
@@ -743,21 +743,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!cur) return;
     let why = '';
     if (!s.isLoaded) {
-      if (loadAtRef.current && now - loadAtRef.current > 25000) why = 'nạp bài quá 25s';
+      if (loadAtRef.current && now - loadAtRef.current > 25000) why = 'loading took over 25s';
     } else if (!(s.playing || s.isBuffering) || Math.abs(s.currentTime - st.t) > 0.05) {
       st.t = s.currentTime;
       st.at = now;
     } else if (now - st.at > 12000) {
-      why = `đứng im ${Math.round((now - st.at) / 1000)}s ở ${s.currentTime.toFixed(1)}s`;
+      why = `stuck ${Math.round((now - st.at) / 1000)}s at ${s.currentTime.toFixed(1)}s`;
     }
     if (!why) return;
     st.at = now;
     loadAtRef.current = 0;
     if (localUri(cur.id)) {
-      flog(`trình phát ${why} (bài đã tải, không tải lại link)`, 'music');
+      flog(`player ${why} (downloaded song, no new link)`, 'music');
       return;
     }
-    flog(`trình phát ${why} → tải lại link (${cur.title})`, 'music');
+    flog(`player ${why} → getting a new link (${cur.title})`, 'music');
     urlCache.delete(cur.id);
     if (s.isLoaded) {
       // Only keep the position when the status really belongs to this song. A status from the song before would make the
@@ -765,7 +765,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (s.qid === cur.qid) pendingSeek.current = { qid: cur.qid, at: s.currentTime };
       else {
         pendingSeek.current = null;
-        flog(`trạng thái trình phát thuộc bài khác (${s.qid ?? '?'} ≠ ${cur.qid}) → tải lại từ đầu, không tua`, 'music');
+        flog(`player status is for another song (${s.qid ?? '?'} ≠ ${cur.qid}) → reloading from the start, no seek`, 'music');
       }
     } // chưa nạp thì giữ chỗ nghe dở cũ (nếu có)
     load(cur);
@@ -803,14 +803,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         // Lần trước nghe gần hết bài (còn < 8s) thì nghe lại từ đầu, không tua tới sát cuối rồi hết bài ngay
         if (ps.at > 0.5 && ps.at < s.duration - 8) {
           const curTitle = queueRef.current[indexRef.current]?.title ?? '?';
-          flog(`tự tua (nghe tiếp / tải lại link) ${curTitle} [${ps.qid}]: ${s.currentTime.toFixed(1)} → ${ps.at.toFixed(1)}s`, 'music');
+          flog(`auto seek (resume / new link) ${curTitle} [${ps.qid}]: ${s.currentTime.toFixed(1)} → ${ps.at.toFixed(1)}s`, 'music');
           p.seekTo(ps.at).catch(() => {});
-        } else if (ps.at >= s.duration - 8) flog(`nghe dở ở ${ps.at.toFixed(1)}s (gần hết bài) → phát lại từ đầu`, 'music');
+        } else if (ps.at >= s.duration - 8) flog(`stopped at ${ps.at.toFixed(1)}s (near the end) → playing from the start`, 'music');
       }
       // Nhật ký (dò lỗi "nhạc tự dừng"): ghi mỗi lần đổi giữa phát / dừng / đang chờ tải
-      const pst = `${s.playing ? 'phát' : 'dừng'}${s.isBuffering ? '+chờ tải' : ''}${s.isLoaded ? '' : '+chưa tải'}`;
+      const pst = `${s.playing ? 'playing' : 'paused'}${s.isBuffering ? '+buffering' : ''}${s.isLoaded ? '' : '+not loaded'}`;
       if (pst !== lastPst.current) {
-        flog(`trình phát: ${lastPst.current || '-'} → ${pst} ở ${s.currentTime.toFixed(1)}/${(s.duration ?? 0).toFixed(1)}s (${queueRef.current[indexRef.current]?.title ?? '?'})`, 'music');
+        flog(`player: ${lastPst.current || '-'} → ${pst} at ${s.currentTime.toFixed(1)}/${(s.duration ?? 0).toFixed(1)}s (${queueRef.current[indexRef.current]?.title ?? '?'})`, 'music');
         lastPst.current = pst;
       }
       bgStats.status++;
@@ -825,7 +825,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       playClock.playing = s.playing;
       if (AppState.currentState === 'active' && !loadingRef.current) {
         setProgress(s.currentTime);
-        checkFrameLoop('trình phát (báo giờ)');
+        checkFrameLoop('player (time updates)');
       }
       // The song stopped and the app didn't ask for it: iOS / Android paused it (call, notification sound, Siri, alarm,
       // headphones or Bluetooth disconnected, or pause pressed on the lock screen / headphones). Logged so we can tell
@@ -835,7 +835,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // or in the background counted as "stuck" and the first check after play reloaded the link for nothing
       if (s.playing && (!prev || !prev.playing || !prev.isLoaded)) stallRef.current = { t: s.currentTime, at: Date.now() };
       if (prev?.playing && !s.playing && !s.isBuffering && s.isLoaded && !loadingRef.current && Date.now() - userToggleAt.current > 1500 && !(s.duration > 0 && s.currentTime >= s.duration - 1)) {
-        flog(`dừng không phải do app (cuộc gọi / thông báo / Siri, tai nghe hoặc Bluetooth ngắt, hay bấm dừng ở màn hình khoá / tai nghe) · ${AppState.currentState === 'active' ? 'đang mở app' : 'app ở nền'}`, 'music');
+        flog(`paused from outside the app (call / notification / Siri, headphones or Bluetooth disconnected, or pause on the lock screen / headphones) · ${AppState.currentState === 'active' ? 'app open' : 'app in background'}`, 'music');
       }
       // Paused, left the app (another app, Control Center), came back and pressed play: on iOS the same song sometimes
       // starts again from 0 (logs 28/11: paused at 9.7 s → play at 0.0 s; user report from TikTok 30/11). Remember where
@@ -847,7 +847,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const pa = pausedAt.current;
         pausedAt.current = null;
         if (pa && pa.qid === qidNow && s.currentTime < 1 && !loadingRef.current) {
-          flog(`tự tua (phát lại bị về đầu bài) ${queueRef.current[indexRef.current]?.title ?? '?'} [${pa.qid}]: ${s.currentTime.toFixed(1)} → ${pa.t.toFixed(1)}s`, 'music');
+          flog(`auto seek (playback jumped back to the start) ${queueRef.current[indexRef.current]?.title ?? '?'} [${pa.qid}]: ${s.currentTime.toFixed(1)} → ${pa.t.toFixed(1)}s`, 'music');
           p.seekTo(pa.t).catch(() => {});
         }
       }
@@ -891,13 +891,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // Length unknown (0.0/0.0s, seen right after a new song loads on Android, log 23/11): only trust "finished" once the
       // song has had time to really play, otherwise the app skipped 2-3 songs after one tap (user report 27/11)
       const nearEnd = s.duration > 0 ? s.currentTime >= s.duration - 2 : Date.now() - loadStartedAt.current > 10000;
-      if (s.didJustFinish && !nearEnd) flog(`báo hết sai (ở ${s.currentTime.toFixed(1)}/${(s.duration ?? 0).toFixed(1)}s) → bỏ qua`, 'music');
+      if (s.didJustFinish && !nearEnd) flog(`false song-end report (at ${s.currentTime.toFixed(1)}/${(s.duration ?? 0).toFixed(1)}s) → ignored`, 'music');
       const ended =
         (s.didJustFinish && nearEnd) ||
         (!audio().hasNext() && s.isLoaded && s.duration > 0 && !s.playing && s.currentTime >= s.duration - 0.3);
       if (ended && !loadingRef.current && endedFor.current !== reqId.current) {
         endedFor.current = reqId.current;
-        flog(`hết bài (${s.didJustFinish ? 'báo hết' : 'tự tính'}) → bài kế`, 'music');
+        flog(`song ended (${s.didJustFinish ? 'reported' : 'worked out'}) → next song`, 'music');
         advanceRef.current(true);
       }
     });
@@ -909,7 +909,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!musicSupported) return;
     audio().onTrackChange((key) => {
-      flog('trình phát tự sang bài khác', 'music');
+      flog('the player moved to another song by itself', 'music');
       const q = queueRef.current;
       const k = q.findIndex((x) => x.qid === key);
       if (k < 0) return;
@@ -933,7 +933,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (repeatRef.current !== 'one' && !shuffleRef.current && !offlineRef.current && q.length > 1) {
         const after = (j: number) => (j < q.length ? q[j] : repeatRef.current === 'all' ? q[j % q.length] : null);
         const ups = [after(k + 1), after(k + 2)].filter((x, i, a): x is QueueItem => !!x && x.qid !== t.qid && a.findIndex((y) => y?.qid === x.qid) === i);
-        queueUpcomingRef.current(t.qid, ups, 'vừa đổi bài từ trình phát');
+        queueUpcomingRef.current(t.qid, ups, 'song just changed in the player');
       }
     });
     return () => audio().onTrackChange(null);

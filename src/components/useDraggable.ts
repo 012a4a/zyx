@@ -159,7 +159,7 @@ export function useDraggable(kind: 'dock' | 'player', live?: LiveAnchor) {
         // Fly straight into the dock's last cell (where the Player item appears), shrinking and fading at the end,
         // then the dock widens smoothly and the Player item fades in right where the bubble landed
         const { x: cx, y: cy } = mergeSlot(r, latest.current.dockPos, latest.current.dockLabels);
-        log('ui', 'thả mini player vào dock');
+        log('ui', 'mini player dropped on the dock');
         const ease = Easing.inOut(Easing.cubic);
         tx.value = withTiming(cx - start.current.cx, { duration: 280, easing: ease });
         ty.value = withTiming(cy - start.current.cy, { duration: 280, easing: ease });

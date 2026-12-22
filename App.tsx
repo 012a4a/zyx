@@ -407,15 +407,15 @@ function Root() {
     const from = prevTab.current;
     prevTab.current = tab;
     if (from === tab || tab === 'player' || from === 'player') return;
-    beginMotion('đổi tab', `${from} → ${tab}`);
+    beginMotion('switch tab', `${from} → ${tab}`);
     const id = setTimeout(() => endMotion(), 600);
     return () => clearTimeout(id);
   }, [tab]);
   // Thông tin kèm theo mỗi dòng "Hiệu năng" trong Nhật ký: theme, hiệu ứng nền, kính, kiểu player, hướng màn hình
   useEffect(() => {
-    const fx = theme.background.type !== 'preset' ? `nền ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'hiệu ứng bật' : 'hiệu ứng tắt';
+    const fx = theme.background.type !== 'preset' ? `background ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'effect on' : 'effect off';
     setPerfInfo(
-      `theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', đang tạm dừng' : ''}) · kính ${theme.glass.material} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'ngang' : 'dọc'}`
+      `theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', paused' : ''}) · glass ${theme.glass.material} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'landscape' : 'portrait'}`
     );
   }, [theme, ambientOff, landscape]);
   const shown = tab === 'player' ? lastTab : tab; // đang mở player thì vẫn vẽ tab phía sau
@@ -453,12 +453,12 @@ function Root() {
       if (off) return;
       const id = TAB_ORDER.find((t) => !visited.has(t));
       if (!id) {
-        log('ui', 'dựng sẵn tab: xong, đóng băng lại');
+        log('ui', 'tabs prebuilt, frozen');
         setPreTab(null);
         return;
       }
       visited.add(id);
-      log('ui', `dựng sẵn tab: ${id}`);
+      log('ui', `prebuilding tab: ${id}`);
       startTransition(() => setPreTab(id));
       timer = setTimeout(() => ric(step), 1000);
     };
@@ -593,7 +593,7 @@ function DeepLinks() {
       if (!url) return;
       const page = pageForLink(url);
       if (!page) return;
-      log('ui', `mở link: ${url}`);
+      log('ui', `open link: ${url}`);
       pushRef.current(page);
     };
     Linking.getInitialURL().then(open).catch(() => {});
@@ -694,26 +694,26 @@ function Boot({ children }: { children: React.ReactNode }) {
               .warmSessionIfReady()
               .then((h) => (how = h))
               .catch((e) => (how = `failed: ${String(e?.message ?? e).slice(0, 80)}`))
-              .finally(() => log('ui', `khởi động: ${parts.join(', ')}; vào app sau ${shownAt}ms (${why}); phiên phát nhạc ${how} ${Date.now() - s0}ms (chạy nền sau khi vào app) · bộ nhớ JS ${h0 || '?'} → ${heapMB() || '?'}`));
+              .finally(() => log('ui', `startup: ${parts.join(', ')}; app shown after ${shownAt}ms (${why}); music session ${how} ${Date.now() - s0}ms (in the background after the app opened) · JS memory ${h0 || '?'} → ${heapMB() || '?'}`));
           } catch {}
         });
       }, 1200);
     };
-    const cap = setTimeout(() => finish('hết giờ chờ'), BOOT_MAX_MS);
+    const cap = setTimeout(() => finish('timed out'), BOOT_MAX_MS);
     // Chờ một khung hình để màn hình chờ hiện ra trước, rồi mới nạp
     const id = setTimeout(() => {
       try {
         const r0 = Date.now();
         const yt = ytmusic();
-        parts.push(`nạp youtubei ${Date.now() - r0}ms`);
+        parts.push(`load youtubei ${Date.now() - r0}ms`);
         const b0 = Date.now();
         yt.getBrowseSession()
-          .then(() => parts.push(`phiên duyệt ${Date.now() - b0}ms`))
-          .catch(() => parts.push('phiên duyệt lỗi'))
-          .finally(() => finish('đủ để hiện Home'));
+          .then(() => parts.push(`browse session ${Date.now() - b0}ms`))
+          .catch(() => parts.push('browse session failed'))
+          .finally(() => finish('enough to show Home'));
       } catch (e) {
         console.warn('[boot] preload', e);
-        finish('lỗi nạp');
+        finish('load failed');
       }
     }, 16);
     return () => {

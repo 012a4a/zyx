@@ -104,7 +104,7 @@ function SoundSheetBody({ close, colors }: { close: () => void; dark: boolean; c
           subtitle={t('fx.logTileSub')}
           onPress={() => {
             close();
-            setTimeout(() => Share.share({ message: fxLogText() || '(trống)' }).catch(() => {}), 300);
+            setTimeout(() => Share.share({ message: fxLogText() || '(empty)' }).catch(() => {}), 300);
           }}
         />
       </View>

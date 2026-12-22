@@ -12,7 +12,7 @@ const listeners = new Set<() => void>();
 function set(v: boolean) {
   if (offline === v) return;
   offline = v;
-  log('ui', v ? 'mất mạng → chế độ offline (chỉ phát bài đã tải)' : 'có mạng lại');
+  log('ui', v ? 'no internet → offline mode (downloaded songs only)' : 'back online');
   listeners.forEach((l) => l());
   schedule();
 }

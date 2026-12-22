@@ -40,7 +40,7 @@ export function bumpLiquid(reason: string, delayMs = 0, scope: 'all' | 'screen' 
         tabEpoch[activeTab] = (tabEpoch[activeTab] ?? 0) + 1; // only the tab on screen, never the hidden ones
       }
       // in the app's own Log (Settings → Log) too, so a report of black glass can be matched to the last rebuild
-      log('ui', `kính iOS: dựng lại #${epoch}.${screenEpoch} (${reason}${scope === 'screen' ? ', trong trang' : ''})`);
+      log('ui', `iOS glass: rebuilt #${epoch}.${screenEpoch} (${reason}${scope === 'screen' ? ', in page' : ''})`);
       subs.forEach((f) => f());
     }, delayMs)
   );

@@ -123,13 +123,13 @@ export async function updateCoverTint(url: string | undefined | null) {
     const tCalc = Date.now() - tCalc0;
     // Same colours (e.g. the next song of the same album): keep the old object so nothing re-renders
     if (tint && JSON.stringify(tint) === JSON.stringify(next)) {
-      log('ui', `màu ảnh bìa: ${next.accent} (như bài trước, không vẽ lại · tải ${tDl}ms, tính ${tCalc}ms)`);
+      log('ui', `cover color: ${next.accent} (same as the last song, no redraw · load ${tDl}ms, work ${tCalc}ms)`);
       return;
     }
     tint = next;
     const t1 = Date.now();
     subs.forEach((f) => f());
-    log('ui', `màu ảnh bìa: ${tint.accent} (tải ${tDl}ms, tính ${tCalc}ms, vẽ lại app ${Date.now() - t1}ms)`);
+    log('ui', `cover color: ${tint.accent} (load ${tDl}ms, work ${tCalc}ms, app redraw ${Date.now() - t1}ms)`);
   } catch (e) {
     console.warn('[coverTint]', e);
   }

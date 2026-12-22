@@ -219,6 +219,21 @@ export function getRecent(limit = 12): RecentItem[] {
   });
 }
 
+// Seas: the songs played most on this phone in the last `days` days (Home's "Your top songs" row)
+export function getTopTracks(days = 30, limit = 10): { track: Track; plays: number }[] {
+  return safe([], (d) => {
+    const since = Date.now() - days * 86400000;
+    const rows = d.getAllSync<TrackRow & { plays: number; last: number }>(
+      `SELECT t.*, COUNT(*) AS plays, MAX(h.played_at) AS last
+       FROM play_history h JOIN tracks t ON t.id = h.track_id
+       WHERE h.played_at >= ?
+       GROUP BY h.track_id ORDER BY plays DESC, last DESC LIMIT ?`,
+      [since, limit]
+    );
+    return rows.map((r) => ({ track: rowToTrack(r), plays: r.plays }));
+  });
+}
+
 // Nghệ sĩ nghe nhiều nhất trong `days` ngày gần đây, kèm bài nghe nhiều nhất của họ (làm hạt giống cho mix)
 export function getTopArtists(days = 30, limit = 4): { artist: string; plays: number; seed: Track }[] {
   return safe([], (d) => {
@@ -461,13 +476,13 @@ export function getPlaylist(id: string): LocalPlaylist | null {
 export function createPlaylist(title: string): string {
   const id = newId();
   const now = Date.now();
-  safe(undefined, (d) => d.runSync('INSERT INTO playlists (id, title, is_public, created_at, updated_at) VALUES (?, ?, 1, ?, ?)', [id, title.trim() || 'Playlist mới', now, now]));
+  safe(undefined, (d) => d.runSync('INSERT INTO playlists (id, title, is_public, created_at, updated_at) VALUES (?, ?, 1, ?, ?)', [id, title.trim() || 'New playlist', now, now]));
   changed();
   return id;
 }
 
 export function renamePlaylist(id: string, title: string) {
-  safe(undefined, (d) => d.runSync('UPDATE playlists SET title = ?, updated_at = ? WHERE id = ?', [title.trim() || 'Playlist mới', Date.now(), id]));
+  safe(undefined, (d) => d.runSync('UPDATE playlists SET title = ?, updated_at = ? WHERE id = ?', [title.trim() || 'New playlist', Date.now(), id]));
   changed();
 }
 

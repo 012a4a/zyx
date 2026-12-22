@@ -91,7 +91,7 @@ async function check(): Promise<void> {
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) {
-      log('ui', `khoá app: kênh ${channel} chưa có dòng nào trong app_gate, không khoá`);
+      log('ui', `app lock: channel ${channel} has no app_gate row, not locked`);
       setState(OPEN);
       kvSet(KEY, { ...OPEN, build } satisfies Saved);
       return;
@@ -103,12 +103,12 @@ async function check(): Promise<void> {
       messageVi: data.message_vi ?? null,
       url: data.download_url ?? null,
     };
-    log('ui', `khoá app: kênh ${channel}, build ${build}, tối thiểu ${data.min_build} → ${locked ? 'BỊ KHOÁ' : 'cho vào'}`);
+    log('ui', `app lock: channel ${channel}, build ${build}, minimum ${data.min_build} → ${locked ? 'LOCKED' : 'allowed'}`);
     kvSet(KEY, { ...next, build } satisfies Saved);
     setState(next);
   } catch (e) {
     // Offline or server problem: keep whatever the saved result says (strict mode)
-    log('ui', `khoá app: không kiểm tra được (${String((e as Error)?.message ?? e)}), giữ kết quả lần trước: ${state.locked ? 'đang khoá' : 'cho vào'}`);
+    log('ui', `app lock: could not check (${String((e as Error)?.message ?? e)}), keeping the last result: ${state.locked ? 'locked' : 'allowed'}`);
   }
 }
 

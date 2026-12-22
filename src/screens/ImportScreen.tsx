@@ -47,13 +47,13 @@ export function ImportScreen() {
   const gone = useRef(false);
   useEffect(() => {
     // Keyboard and page lifetime go to the log too: the Library felt frozen after leaving this page (28/11)
-    const a = Keyboard.addListener('keyboardDidShow', () => log('ui', 'import: bàn phím hiện'));
-    const b = Keyboard.addListener('keyboardDidHide', () => log('ui', 'import: bàn phím ẩn'));
+    const a = Keyboard.addListener('keyboardDidShow', () => log('ui', 'import: keyboard shown'));
+    const b = Keyboard.addListener('keyboardDidHide', () => log('ui', 'import: keyboard hidden'));
     return () => {
       gone.current = true;
       a.remove();
       b.remove();
-      log('ui', `import: đóng trang (bàn phím ${Keyboard.isVisible() ? 'còn hiện' : 'đã ẩn'})`);
+      log('ui', `import: page closed (keyboard ${Keyboard.isVisible() ? 'still shown' : 'hidden'})`);
     };
   }, []);
   const busy = step.s === 'reading' || step.s === 'matching';
