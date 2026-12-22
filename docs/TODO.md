@@ -25,6 +25,9 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] **Bass boost**: more levels and a fuller, cleaner sound that does not distort on loud songs
 - [x] **Clear vocals** and **Loudness** next to Bass boost in the sound menu
 
+## Next: Last.fm
+- [ ] **Last.fm logging (scrobbling)**, with an on / off switch in Settings: sends "now playing" when a song starts and "played" after half of it (or 4 minutes); plays made offline are sent later. For Discord: add the .fmbot app to your Discord account ("Add to my apps"), `/login` once, then `/fm` shows what you play
+
 ## Ideas
 - [ ] **Discord status ("Listening to Seas")**: iPhone apps cannot set a Discord status (Discord only allows that from a computer). Possible way: Seas scrobbles to Last.fm, and a Last.fm-to-Discord tool shows the song (needs a computer running, or a Discord bot)
 

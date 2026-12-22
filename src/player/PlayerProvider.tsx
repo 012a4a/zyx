@@ -12,6 +12,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
 import { engineOn, flog, fxPrefetch, fxTick, getLiveRate, setFxResolver } from './fxEngine';
+import { lastfmTick } from '../music/lastfm';
 import './crossfade'; // nạp cài đặt Chuyển bài mượt
 import { bgStats, checkFrameLoop } from '../data/applog';
 import { noteListen, suggestNext, type SuggestReason } from '../music/recommend';
@@ -856,6 +857,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       checkStallRef.current();
       // Chế độ âm thanh (8D / Phòng hoà nhạc) bám theo trình phát chính
       fxTick(queueRef.current[indexRef.current]?.id ?? null, s.playing, s.currentTime, s.duration ?? 0, s.isBuffering);
+      // Last.fm logging (Seas, off unless turned on in Settings)
+      lastfmTick(queueRef.current[indexRef.current], s.playing && !s.isBuffering, s.currentTime, s.duration ?? 0);
       // Chuyển bài mượt (crossfade 6 giây) — chỉ khi không bật bộ hiệu ứng
       if (s.isLoaded) audio().crossfadeTick(s.currentTime, s.duration ?? 0, s.playing, !engineOn() && !sleepBlocksCrossfade(), (m) => flog(m, 'music'));
       // Sleep timer (fade out, then pause; or pause at the end of this song). Counted as an app pause, not "stopped by the system"
