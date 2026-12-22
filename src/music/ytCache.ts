@@ -17,7 +17,7 @@ function cacheLog(msg: string) {
 }
 
 // Where the GitHub Action publishes ready-made players (public repo, branch player-cache)
-const REMOTE_BASE = 'https://raw.githubusercontent.com/henrywizzrd/zyx/player-cache';
+const REMOTE_BASE = 'https://raw.githubusercontent.com/012a4a/zyx/player-cache';
 
 export class FileCache implements ICache {
   cache_dir = 'youtubei';
