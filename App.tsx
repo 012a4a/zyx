@@ -482,7 +482,6 @@ function Root() {
       <AppBackground />
       {/* Hiệu ứng nền (tuyết, lá, cá, hạt cà phê): chạy liên tục sau mọi trang, chỉ dừng khi mở Player */}
       {perf.ambient && <AmbientEffect paused={ambientOff} />}
-      {Platform.OS !== 'web' && <JankMonitor />}
       <CoverTintSync />
       <RoomSync />
       <UpdateNotice />

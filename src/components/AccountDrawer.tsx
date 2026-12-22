@@ -36,7 +36,6 @@ import { RingAvatar } from './StreakAvatar';
 import { CountryPicker } from './CountryPicker';
 import { useCountry } from '../data/country';
 import { useStreak } from '../data/streak';
-import { useFrame } from '../data/frames';
 import { CAPACITY, useCollection } from '../data/collection';
 import { DockGlyph } from './DockIcons';
 
@@ -66,7 +65,6 @@ export function AccountDrawer() {
   // larger-text display) the left column was too narrow for its controls and they ran over the tiles
   const W = land ? Math.min(660, Math.round(width * 0.74)) : Math.min(320, Math.round(width * 0.82));
   const streak = useStreak();
-  const frame = useFrame();
   const dark = theme.colors.glassTint === 'dark';
   const text = dark ? '#F2F3F5' : '#15171B';
   const soft = dark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.55)';
@@ -177,7 +175,7 @@ export function AccountDrawer() {
   if (!open) return null;
   const meEl = (
               <Tap kind="card" radius={22} onPress={go(() => requestTab('library'))} accessibilityLabel={profile.name} style={styles.me}>
-                <RingAvatar size={small ? 68 : 84} ring={streak.border} frame={frame} animated uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
+                <RingAvatar size={small ? 68 : 84} ring={null} uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
                 <Text numberOfLines={1} style={{ color: text, fontSize: 21, fontWeight: '800', marginTop: small ? 14 : 22, maxWidth: W - 48 }}>
                   {profile.name}
                   {profile.tag ? <Text style={{ color: soft, fontSize: 15, fontWeight: '600' }}>{`  #${profile.tag}`}</Text> : null}

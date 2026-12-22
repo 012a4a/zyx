@@ -191,7 +191,10 @@ function crumbsWithin(ms: number) {
   return list.length ? ` · việc vừa chạy: ${list.map((c) => `${c.s} (${Math.round(now - c.t)}ms trước)`).join(', ')}` : ' · không có dấu vết việc nào';
 }
 
+const SILENT_TAGS = new Set<LogTag>(['jank', 'perf', 'motion']);
 export function log(tag: LogTag, msg: string) {
+  // Seas: no speed measuring in the log (see components/JankMonitor.tsx)
+  if (SILENT_TAGS.has(tag)) return;
   crumb(`[${tag}] ${msg.length > 48 ? `${msg.slice(0, 48)}…` : msg}`);
   bgStats.logs++;
   const arr = load();
@@ -384,6 +387,8 @@ export function installAppLog() {
     requestAnimationFrame(loop);
   };
   const startRaf = () => {
+    // Seas: the frame-gap watcher (a callback on every frame while the app is open) is off; it only wrote [jank] lines
+    if (!WATCH_FRAMES) return;
     if (rafOn) return;
     rafOn = true;
     last = 0;
@@ -438,6 +443,7 @@ let activeAt = Date.now();
 AppState.addEventListener('change', (st) => {
   if (st === 'active') activeAt = Date.now();
 });
+const WATCH_FRAMES = false;
 export const justResumed = () => Date.now() - activeAt < 1200;
 
 // Đang ở đâu (tab / trang) — gắn kèm dòng khựng để biết khựng ở màn hình nào

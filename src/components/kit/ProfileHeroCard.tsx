@@ -9,9 +9,6 @@ import { usePerfFlags } from '../../debug/perfFlags';
 import { FrostFill } from './FrostFill';
 import { CookieAvatar } from './Cookie';
 import { skinMode } from '../../theme/skin';
-import { AvatarFrame } from '../AvatarFrame';
-import { CardFrameOverlay } from '../CardFrame';
-import { CARD_FRAMES, hasCardFrame, isPremiumFrame, LAYERED_CARDS, type FrameId } from '../../data/frames';
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from '../T';
@@ -41,7 +38,7 @@ export function ProfileHeroCard({
   // under the name, and the card frame's ornaments are left out (the avatar frame stays). The card fits a short screen
   compact?: boolean;
   sub?: string; // one small line under the name ("31.3 hours this month")
-  frame?: FrameId | null; // avatar frame worn (own profile only for now); a premium set also frames the whole card
+  frame?: null; // Seas: profile frames are gone
   cover?: string;
   wall: string;
   avatar?: string;
@@ -60,23 +57,16 @@ export function ProfileHeroCard({
   const pop = popMode.on;
   const ink = popMode.ink;
   const { accent, onAccent, text, textSecondary } = theme.colors;
-  // a premium avatar frame spills further below the avatar, so the name sits lower; a card frame has ornaments on the
-  // bottom corners, so the buttons move in and up a little
-  const premium = isPremiumFrame(frame);
-  const cardFrame = !compact && hasCardFrame(frame);
-  // a card frame with a spray of flowers on the top-right corner would sit on the change-cover button: it moves to the top-left
-  const coverLeft = !!frame && !!LAYERED_CARDS[frame];
+  const premium = false;
+  const cardFrame = false;
+  const coverLeft = false;
   const [box, setBox] = useState({ w: 0, h: 0 });
   const perf = usePerfFlags();
-  const notch = !pop && !compact && perf.heroMask; // Lab fps hunt: off = plain rounded card, no mask
-  // a card frame lays ornaments along the bottom edge (a garland, a spray): the notch is taller and the pill sits above them
-  // …unless the frame's own art steps round the notch (Christmas): then the notch is cut to the frame's measure, scaled to
-  // this card's width like the frame itself, so rail and notch meet on any phone
-  const art = frame ? CARD_FRAMES[frame] : undefined;
-  const ak = art?.notch && box.w > 0 ? box.w / art.cardW : 0;
-  const cutW = ak ? art!.notch!.w * ak : CUT_W;
-  const nr = ak ? art!.notch!.r * ak : NR;
-  const cut = ak ? art!.notch!.h * ak : cardFrame ? 78 : 60;
+  const notch = !pop && !compact && perf.heroMask && stats.length > 0; // Seas: no followers, so no notch either. // Lab fps hunt: off = plain rounded card, no mask
+  const ak = 0;
+  const cutW = CUT_W;
+  const nr = NR;
+  const cut = 60;
   const hasBtns = !!main || rounds.length > 0;
   const shown = box.w > 0 && box.h > 0;
   const avatarEl = skinMode.id === 'material' ? (
@@ -90,12 +80,6 @@ export function ProfileHeroCard({
         {avatar ? <Image source={{ uri: avatar }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '800' }}>{name.slice(0, 1).toUpperCase()}</Text>}
       </View>
       {online && <View style={[styles.dot, { borderColor: pop ? ink : '#FFFFFF' }]} />}
-      {/* avatar frame (data/frames.ts): laid over the avatar, spilling outside it; offset by the border width */}
-      {frame && (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 96, height: 96 }}>
-          <AvatarFrame id={frame} size={96} animated />
-        </View>
-      )}
     </View>
   );
   return (
@@ -150,7 +134,7 @@ export function ProfileHeroCard({
             {stats.map((x) => `${x.value} ${x.label}`).join('  ·  ')}
           </Text>
         )}
-        {!notch && (pop || !compact) && (
+        {!notch && (pop || !compact) && stats.length > 0 && (
           <View style={[styles.stats, { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: ink }]}>
             {stats.map((s) => (
               <View key={s.label} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
@@ -204,7 +188,6 @@ export function ProfileHeroCard({
           ))}
         </View>
       )}
-      {cardFrame && frame && <CardFrameOverlay id={frame} width={box.w} height={box.h} radius={pop ? 29.5 : 32} notch={notch ? { cutW, cut, nr } : undefined} />}
     </View>
   );
 }

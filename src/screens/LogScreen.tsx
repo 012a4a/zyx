@@ -25,7 +25,7 @@ import { Tap } from '../components/Tap';
 
 type Filter = 'all' | LogTag;
 const EMPTY: LogLine[] = [];
-const FILTERS: Filter[] = ['all', 'perf', 'motion', 'music', 'fx', 'error', 'jank', 'swipe', 'ui'];
+const FILTERS: Filter[] = ['all', 'music', 'fx', 'error', 'swipe', 'ui'];
 const TAG_COLOR: Record<LogTag, string> = {
   motion: '#F5A524',
   perf: '#2DD4BF',

@@ -28,7 +28,6 @@ import { sheet } from '../components/useSongMenu';
 import { useFrame } from '../components/layout';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
-import { ProfileFeed } from '../components/ProfileFeed';
 import { StretchyBg } from '../components/Stretchy';
 import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
@@ -36,8 +35,6 @@ import { useDockCollapse } from '../components/dockCollapse';
 import { useRenderProbe } from '../components/JankMonitor';
 import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
 import { FrostFill } from '../components/kit/FrostFill';
-import { FeedIcon } from '../components/ZyxIcons';
-import { BoldIcon, PLANE_D, RepostIcon } from '../components/feed/LoopPost';
 import { Tap } from '../components/Tap';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
@@ -45,17 +42,13 @@ import { PopButton, PopCard, PopInput } from '../components/PopKit';
 import { currentAccount } from '../data/auth';
 import { ProfileHeroCard } from '../components/kit/ProfileHeroCard';
 import { CenterMenu } from '../components/CenterMenu';
-import { getMyFollowingCount, useShowListening } from '../data/presence';
-import { getMyFollowers } from '../data/community';
+import { useShowListening } from '../data/presence';
 import { userLink } from '../data/shareLink';
 import { getHoursThisMonth, useDbVersion } from '../data/db';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { Share } from 'react-native';
-import { SegmentSwitch } from '../components/kit/LibrarySwitch';
 import { CLUSTER_H } from '../components/TopCluster';
 import { HEADER_GAP, HEADER_H, HeaderCircle, TabHeader } from '../components/TabHeader';
-import { useFrame as useAvatarFrame } from '../data/frames';
-import type { ProfileTab } from '../components/ProfileFeed';
 
 const H_PAD = 16;
 const NEW_ID = '__new_playlist';
@@ -78,8 +71,7 @@ const LAYOUT_ICON: Record<LibraryLayout, keyof typeof Ionicons.glyphMap> = {
   covers3: 'apps-outline',
 };
 
-// 'profile': phần Profile kiểu Threads (bài đăng, đăng lại, share) thay cho danh sách thư viện
-type Filter = 'all' | 'profile' | 'playlist' | 'album' | 'artist';
+type Filter = 'all' | 'playlist' | 'album' | 'artist'; // Seas: the social 'profile' section is gone
 type Item = LibraryEntry & { id: string }; // Reorderable cần trường id: dùng key của mục
 type Sort = 'recents' | 'alpha';
 type ViewMode = 'custom' | 'az' | 'album' | 'artist';
@@ -159,7 +151,6 @@ export function LibraryScreen() {
   };
   const pad = useContentInsets();
   const { width, height } = useFrame();
-  const avatarFrame = useAvatarFrame(); // avatar frame worn (data/frames.ts)
   const scrollY = useSharedValue(0); // để ảnh bìa giãn ra khi kéo quá đầu trang
   useDockCollapse(scrollY); // dock Apple Music: cuộn xuống thì thu dock
 
@@ -168,15 +159,8 @@ export function LibraryScreen() {
   const library = useLibrary();
   const { push } = useNav();
   const actions = useActionSheet();
-  // Profile card numbers (redesign 07/12): followers / following from the server, hours this month from this phone
-  const [myFollowers, setMyFollowers] = useState<number | null>(null);
-  const [myFollowing, setMyFollowing] = useState<number | null>(null);
   const libDbv = useDbVersion();
   const hoursMonth = useMemo(() => getHoursThisMonth(), [libDbv]);
-  useEffect(() => {
-    getMyFollowers(1).then((r) => setMyFollowers(r?.total ?? null)).catch(() => {});
-    getMyFollowingCount().then(setMyFollowing).catch(() => {});
-  }, []);
   const { track: nowTrack, isPlaying: nowPlaying } = usePlayerPick('track', 'isPlaying');
   const showListening = useShowListening();
   const myListening = showListening && nowPlaying && nowTrack.id !== 'none' ? nowTrack : null;
@@ -320,23 +304,8 @@ export function LibraryScreen() {
     setLibraryOrder(full.map((id) => (shown.has(id) ? ids[k++] : id)));
   };
   const toggleFilter = (f: Exclude<Filter, 'all'>) => setFilter((cur) => (cur === f ? 'all' : f));
-  // Profile / Playlists switch (07/12): Playlists comes back to the filter that was on before (All, Albums...)
-  const lastListFilter = useRef<Exclude<Filter, 'profile'>>('playlist');
-  if (filter !== 'profile') lastListFilter.current = filter;
-  const showSection = (i: number) => setFilter(i === 0 ? 'profile' : lastListFilter.current);
-  // Three lines in the floating capsule. Playlists: what the list shows. Profile: Posts / Reposts / Share (the tab row
-  // under the switch is gone, 07/12)
-  const [profileTab, setProfileTab] = useState<ProfileTab>('home');
   const openFilterMenu = () =>
-    filter === 'profile'
-      ? actions.openActions({ title: t('lib.filter') }, (
-          [
-            ['home', t('social.tabHome'), 'chatbubbles-outline'],
-            ['reposts', t('social.tabReposts'), 'repeat'],
-            ['share', t('social.tabShare'), 'share-social-outline'],
-          ] as const
-        ).map(([k, label, icon]) => ({ label, icon, on: profileTab === k, run: () => setProfileTab(k) })))
-      : actions.openActions({ title: t('lib.filter') }, (
+    actions.openActions({ title: t('lib.filter') }, (
           [
             ['all', t('lib.all'), 'apps-outline'],
             ['playlist', t('lib.playlists'), 'list-outline'],
@@ -354,20 +323,7 @@ export function LibraryScreen() {
             ],
           },
         ]));
-  // 11/12 (Tyson): Profile's Posts / Reposts / Share moved from the header's filter button to a frosted icon bar under
-  // the Profile / Playlists switch: the Feed icon, then the Feed's own repost and share icons
-  const PROFILE_TABS: ProfileTab[] = ['home', 'reposts', 'share'];
-  const profileBar = (
-    <View style={{ marginBottom: 12 }}>
-      <SegmentSwitch
-        options={[t('social.tabHome'), t('social.tabReposts'), t('social.tabShare')]}
-        icons={[(c) => <FeedIcon size={22} color={c} />, (c) => <RepostIcon size={22} color={c} />, (c) => <BoldIcon d={PLANE_D} size={21} color={c} />]}
-        index={PROFILE_TABS.indexOf(profileTab)}
-        onChange={(i) => setProfileTab(PROFILE_TABS[i])}
-      />
-    </View>
-  );
-  const filtered = filter === 'profile' ? profileTab !== 'home' : (filter !== 'all' && filter !== 'playlist') || sort !== 'recents';
+  const filtered = (filter !== 'all' && filter !== 'playlist') || sort !== 'recents';
   // 11/12 (Tyson): the list's view is one round button between "downloaded only" and the layout button. Each tap moves
   // on: your own order (top to bottom) → A–Z → albums → artists → back. The button keeps its size, only its icon changes
   const viewMode: ViewMode = filter === 'album' ? 'album' : filter === 'artist' ? 'artist' : sort === 'alpha' ? 'az' : 'custom';
@@ -788,37 +744,21 @@ export function LibraryScreen() {
               tag={profile.tag}
               status={myListening ? t('profile.listeningNow', { title: myListening.title, artist: myListening.artist }) : undefined}
               online={!!myListening}
-              stats={[
-                { value: myFollowers == null ? '–' : String(myFollowers), label: t('community.followers') },
-                { value: myFollowing == null ? '–' : String(myFollowing), label: t('community.followingCount') },
-              ]}
+              stats={[]}
               sub={t('profile.hoursMonthLine', { n: String(hoursMonth) })}
               rounds={[]}
               onAvatar={() => setMeOpen(true)}
-              frame={avatarFrame}
               compact
             />
-            <View style={{ marginTop: 14 }}>
-              <SegmentSwitch options={[t('lib.profile'), t('lib.playlists')]} index={filter === 'profile' ? 0 : 1} onChange={showSection} />
-            </View>
           </Animated.View>
         </ScrollView>
         <Animated.View entering={enter(1, 'right')} style={{ flex: 1 }}>
           <ReorderableScrollView bounces contentContainerStyle={{ paddingTop: pad.top + 4 + CLUSTER_H + 8, paddingBottom: pad.bottom + pad.endPadding }}>
-            {filter === 'profile' ? (
-              <View style={{ paddingHorizontal: H_PAD, marginTop: 8 }}>
-                <>
-                {profileBar}
-                <ProfileFeed tab={profileTab} hideTabs />
-                </>
-              </View>
-            ) : (
-              <>
+            <>
                 {listControls}
                 <View style={{ paddingHorizontal: H_PAD, marginTop: 16 }}>{renderItems()}</View>
                 {!withNewTile && addRow}
-              </>
-            )}
+            </>
           </ReorderableScrollView>
         </Animated.View>
         {overlays}
@@ -848,10 +788,7 @@ export function LibraryScreen() {
               tag={profile.tag}
               status={myListening ? t('profile.listeningNow', { title: myListening.title, artist: myListening.artist }) : undefined}
               online={!!myListening}
-              stats={[
-                { value: myFollowers == null ? '–' : String(myFollowers), label: t('community.followers') },
-                { value: myFollowing == null ? '–' : String(myFollowing), label: t('community.followingCount') },
-              ]}
+              stats={[]}
               sub={t('profile.hoursMonthLine', { n: String(hoursMonth) })}
               // 09/12: Edit profile left the card — tapping the avatar offers it (and the photo); it is in Settings too.
               // My QR and Share are in Home's side panel (AccountDrawer)
@@ -859,25 +796,11 @@ export function LibraryScreen() {
               // 09/12: the avatar opens a small menu in the middle of the screen (Edit profile / Share / Scan QR); the
               // camera button on the cover is gone — pictures change on the Edit profile page
               onAvatar={() => setMeOpen(true)}
-              frame={avatarFrame}
             />
           </View>
         </View>
 
-        {/* Profile / Playlists switch (07/12); Albums and Artists moved into the filter menu of the corner pill */}
-        <View style={{ paddingHorizontal: H_PAD, marginTop: 28 }}>
-          <SegmentSwitch options={[t('lib.profile'), t('lib.playlists')]} index={filter === 'profile' ? 0 : 1} onChange={showSection} />
-        </View>
-
-        {/* Mục Profile: bài đăng / đăng lại / share thay cho danh sách thư viện */}
-        {filter === 'profile' ? (
-          <View style={{ paddingHorizontal: H_PAD, marginTop: 12 }}>
-            <>
-                {profileBar}
-                <ProfileFeed tab={profileTab} hideTabs />
-                </>
-          </View>
-        ) : (
+        <View style={{ height: 12 }} />
         <>
         {listControls}
         {/* Danh sách */}
@@ -886,7 +809,6 @@ export function LibraryScreen() {
         </View>
         {!withNewTile && addRow}
         </>
-        )}
       </Animated.View>
       {overlays}
     </ReorderableScrollView>
