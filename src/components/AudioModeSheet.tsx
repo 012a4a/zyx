@@ -19,7 +19,7 @@ import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
-import { FxSpeed, setFxMode, setFxSpeed, useFxMode, useFxSpeed } from '../player/fxEngine';
+import { FxBass, FxSpeed, setFxBass, setFxMode, setFxSpeed, useFxBass, useFxMode, useFxSpeed } from '../player/fxEngine';
 import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet } from './ActionSheet';
 import { DetentSlider } from './DetentSlider';
@@ -100,9 +100,15 @@ function Stack() {
 
   const pop = popMode.on;
   const eight = mode === '8d';
+  // Bass boost: one tap steps Off → Light → Strong → Off
+  const bass = useFxBass();
+  const bassOn = bass !== 'off';
+  const bassLevel = bass === 'strong' ? 2 : bass === 'light' ? 1 : 0;
+  const bassName = bass === 'strong' ? t('am.bassStrong') : bass === 'light' ? t('am.bassLight') : t('am.off');
+  const nextBass: FxBass = bass === 'off' ? 'light' : bass === 'light' ? 'strong' : 'off';
   const index = Math.max(0, STOPS.indexOf(speed));
   const stopLabel = (i: number) => t(`fx.speed.${STOPS[i]}` as const);
-  const summary = [eight ? t('am.8dOn') : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
+  const summary = [eight ? t('am.8dOn') : '', bassOn ? `${t('am.bass')} ${bassName}` : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
   const { accent, onAccent } = theme.colors;
   // Glass looks: dark see-through tiles with white text whatever the app's light / dark mode (Tyson 07/12: white
   // tiles over the player looked wrong in light mode). Pop: white tiles with ink, as before
@@ -282,6 +288,24 @@ function Stack() {
             </Piece>
           </View>
           <Piece i={4} drag={drag} out={out} reduced={reduced}>
+            <Tap kind="card" radius={28} haptic="select" onPress={() => setFxBass(nextBass)} accessibilityLabel={t('am.bass')} accessibilityValue={{ text: bassName }} style={[styles.tile, styles.bassTile, bassOn ? onSkin : offSkin]}>
+              {!bassOn && !pop && !sk && <DarkGlass radius={28} />}
+              <View style={[styles.icon, bassOn ? icOn : icBase]}>
+                <Ionicons name="volume-high-outline" size={20} color={bassOn ? icOnFg : icFg} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={{ color: bassOn ? onText : text, fontSize: 17, fontWeight: '700' }}>{t('am.bass')}</Text>
+                <Text style={{ color: bassOn ? onText : textSecondary, fontSize: 13, marginTop: 2, opacity: bassOn ? 0.75 : 1 }}>{bassName}</Text>
+              </View>
+              {/* two bars: how strong the boost is */}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
+                {[1, 2].map((n) => (
+                  <View key={n} style={{ width: 8, height: 10 + n * 8, borderRadius: 4, backgroundColor: bassOn ? onText : textSecondary, opacity: bassLevel >= n ? 1 : 0.3 }} />
+                ))}
+              </View>
+            </Tap>
+          </Piece>
+          <Piece i={5} drag={drag} out={out} reduced={reduced}>
             <View style={[styles.tile, styles.speedTile, offSkin]}>
               {!pop && !sk && <DarkGlass radius={28} />}
               <View style={[styles.tileTop, { alignItems: 'center' }]}>
@@ -354,6 +378,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   tile: { height: 170, borderRadius: 28, padding: 14, justifyContent: 'space-between', borderCurve: 'continuous' },
   speedTile: { height: 166 },
+  bassTile: { height: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   sw: { width: 58, height: 32, borderRadius: 16, padding: 3 },

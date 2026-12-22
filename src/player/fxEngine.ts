@@ -60,8 +60,18 @@ const SPEED_KEY = 'zyx:fxSpeed';
 let speed: FxSpeed = 'normal';
 const rate = () => SPEED_RATE[speed];
 const reverbOn = () => speed === 'slowedReverb';
-// Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ
-export const engineOn = () => mode !== 'off' || speed !== 'normal';
+// ---------- Bass boost (Seas) ----------
+// A low-shelf filter on the effects output: everything under ~110 Hz louder. The main player has no EQ, so bass,
+// like the speeds, plays through the effects engine. The whole output is trimmed a little so the boost does not clip.
+export type FxBass = 'off' | 'light' | 'strong';
+export const FX_BASS: FxBass[] = ['off', 'light', 'strong'];
+const BASS_DB: Record<FxBass, number> = { off: 0, light: 6, strong: 10 };
+const BASS_TRIM: Record<FxBass, number> = { off: 1, light: 0.82, strong: 0.68 };
+const BASS_KEY = 'seas:fxBass';
+let bass: FxBass = 'off';
+let uiBass: FxBass = 'off';
+// Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ HOẶC bass boost
+export const engineOn = () => mode !== 'off' || speed !== 'normal' || bass !== 'off';
 AsyncStorage.getItem(SPEED_KEY)
   .then((v) => {
     if (v && v !== 'normal' && (FX_SPEEDS as string[]).includes(v) && fxSupported()) {
@@ -69,6 +79,15 @@ AsyncStorage.getItem(SPEED_KEY)
       uiSpeed = speed;
       liveRate = rate();
       audio().setRate(rate());
+      modeListeners.forEach((l) => l());
+    }
+  })
+  .catch(() => {});
+AsyncStorage.getItem(BASS_KEY)
+  .then((v) => {
+    if ((v === 'light' || v === 'strong') && fxSupported()) {
+      bass = v;
+      uiBass = v;
       modeListeners.forEach((l) => l());
     }
   })
@@ -96,6 +115,7 @@ function scheduleCommit() {
     }
     if (uiSpeed !== speed) engineSetSpeed(uiSpeed);
     if (uiMode !== mode) engineSetMode(uiMode);
+    if (uiBass !== bass) engineSetBass(uiBass);
   };
   settleTimer = setTimeout(run, SETTLE_MS);
 }
@@ -276,6 +296,61 @@ function engineSetMode(m: FxMode) {
   // 08/12: 8D on / off while a speed is running: dip the volume, swap, swell back (was an instant swap, it clicked)
   transition(() => applyMode());
 }
+export function getFxBass() {
+  return uiBass;
+}
+export function setFxBass(b: FxBass) {
+  if (b !== 'off' && !fxSupported()) {
+    showToast('fx.needBuild');
+    return;
+  }
+  if (b === uiBass) return;
+  uiBass = b;
+  AsyncStorage.setItem(BASS_KEY, b).catch(() => {});
+  modeListeners.forEach((l) => l());
+  scheduleCommit();
+}
+export function useFxBass(): FxBass {
+  return useSyncExternalStore(
+    (l) => {
+      modeListeners.add(l);
+      return () => {
+        modeListeners.delete(l);
+      };
+    },
+    () => uiBass
+  );
+}
+function applyBass(seconds = 0.4) {
+  const c = ctx;
+  if (!c || !bassShelf || !bassTrim) return;
+  const t0 = c.currentTime;
+  for (const [param, v] of [[bassShelf.gain, BASS_DB[bass]], [bassTrim.gain, BASS_TRIM[bass]]] as const) {
+    param.cancelScheduledValues(t0);
+    param.setValueAtTime(param.value, t0);
+    param.linearRampToValueAtTime(v, t0 + seconds);
+  }
+}
+function engineSetBass(b: FxBass) {
+  if (b === bass) return;
+  const wasOn = engineOn();
+  const live = wasOn && mix > 0.5 && !!source && source.id === curId;
+  bass = b;
+  flog(`bass → ${b}`);
+  applyBass();
+  if (!wasOn) {
+    // first effect turned on: the engine takes over the sound (same as turning on 8D)
+    swellNext = true;
+    transTok++;
+    if (duck !== 1) rampDuck(1, 0.5);
+    applyMode();
+  } else if (!engineOn()) {
+    // bass was the last effect: hand the sound back to the main player smoothly
+    if (live) transition(() => applyMode(true));
+    else applyMode();
+  }
+  // otherwise the engine keeps running and only the filter glides to its new level
+}
 export function useFxMode(): FxMode {
   return useSyncExternalStore(
     (l) => {
@@ -381,6 +456,8 @@ let ctx: Ctx | null = null;
 let input: Node | null = null; // nguồn → input → (chuỗi hiệu ứng) → master → duckNode → loa
 let master: Node | null = null;
 let duckNode: Node | null = null;
+let bassShelf: ReturnType<Ctx['createBiquadFilter']> | null = null; // bass boost (low shelf)
+let bassTrim: Node | null = null; // keeps the boosted output from clipping
 let chain: { key: string; exit: Node; stop: () => void } | null = null;
 const chainKey = () => `${mode}|${reverbOn() ? 'reverb' : ''}`;
 
@@ -397,7 +474,15 @@ function context(): Ctx | null {
     master.gain.value = 0;
     duckNode = ctx.createGain();
     duckNode.gain.value = duck;
-    master.connect(duckNode);
+    bassShelf = ctx.createBiquadFilter();
+    bassShelf.type = 'lowshelf';
+    bassShelf.frequency.value = 110;
+    bassShelf.gain.value = BASS_DB[bass];
+    bassTrim = ctx.createGain();
+    bassTrim.gain.value = BASS_TRIM[bass];
+    master.connect(bassShelf);
+    bassShelf.connect(bassTrim);
+    bassTrim.connect(duckNode);
     duckNode.connect(ctx.destination);
     audio().onUserVolume(() => setMix(mix, 0.05));
   } catch (e) {
