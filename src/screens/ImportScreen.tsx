@@ -12,7 +12,7 @@ import { useNav } from '../nav/Nav';
 import { Chevron, Group, GROUP_COLORS, PageHeader, Row } from '../components/SettingsUI';
 import { log } from '../data/applog';
 import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
-import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
+import { fetchSpotifyList, matchAll, wasLikedSongsLink, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
 import { fetchLikedSongs, forgetSpotifyClientId, getSpotifyClientId } from '../music/spotifyLiked';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { Tap } from '../components/Tap';
@@ -72,6 +72,12 @@ export function ImportScreen() {
       log('error', `spotify import: ${String(e)}`);
     }
     if (gone.current) return;
+    if (!list && wasLikedSongsLink()) {
+      // a Liked Songs link: private, so go straight to the Spotify sign-in (Import my Liked Songs)
+      log('music', 'spotify import: that link is your Liked Songs → Spotify sign-in');
+      setStep({ s: 'idle' });
+      return importLiked();
+    }
     if (!list) return setStep({ s: 'error', msg: t('import.badLink') });
     if (!list.tracks.length) return setStep({ s: 'error', msg: t('import.empty') });
     await importList(list);

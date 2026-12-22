@@ -26,7 +26,11 @@ function parseRef(text: string): { kind: SpotifyKind; id: string } | null {
 }
 
 // Share links (spotify.link/…, spotify.app.link/…) redirect to open.spotify.com: follow them
+// Seas: the link was your own Liked Songs (open.spotify.com/collection/tracks): private, so it needs the Spotify sign-in
+let likedLink = false;
+export const wasLikedSongsLink = () => likedLink;
 export async function resolveLink(text: string): Promise<{ kind: SpotifyKind; id: string } | null> {
+  likedLink = /open\.spotify\.com\/collection\/tracks/i.test(text);
   const direct = parseRef(text);
   if (direct) return direct;
   const url = text.match(/https?:\/\/\S+/)?.[0];
@@ -41,6 +45,7 @@ export async function resolveLink(text: string): Promise<{ kind: SpotifyKind; id
       decoded = decodeURIComponent(unescaped);
     } catch {}
     const found = parseRef(res.url) ?? parseRef(page) ?? parseRef(unescaped) ?? parseRef(decoded);
+    if (/\/collection\/tracks/i.test(res.url)) likedLink = true;
     log('music', `spotify import: short link → ${found ? `${found.kind} ${found.id}` : 'nothing found'}`);
     // Public page, nothing secret: keep its shape in the log so a new format can be read next time
     if (!found) log('music', `spotify import: short link ended on ${res.url} · page starts: ${page.slice(0, 200).replace(/\s+/g, ' ')}`);

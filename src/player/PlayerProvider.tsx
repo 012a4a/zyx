@@ -612,7 +612,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       run('app in background');
       return;
     }
-    const timer = setTimeout(() => run('sau 1,5s'), 1500);
+    const timer = setTimeout(() => run('after 1.5 s'), 1500);
     const bg = AppState.addEventListener('change', (st) => {
       if (st === 'background') {
         clearTimeout(timer);

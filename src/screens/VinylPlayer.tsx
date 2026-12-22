@@ -504,7 +504,13 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     const raw = (x: number, y: number, k: number) => {
       'worklet';
       const l = local(x, y, k);
-      return (Math.atan2(l.ly, l.lx) - l.s) / (l.e - l.s);
+      // Seas: keep the angle on the arc's side of the circle. The arc sits where the angle jumps from +180° to -180°, so
+      // dragging past that point used to read as 0% and jump the song back to 0:00 (log 22/12: touched at 88% → seek to 0.0)
+      const span = l.e - l.s;
+      let d = Math.atan2(l.ly, l.lx) - l.s;
+      while (d - span / 2 > Math.PI) d -= 2 * Math.PI;
+      while (d - span / 2 < -Math.PI) d += 2 * Math.PI;
+      return d / span;
     };
     const at = (x: number, y: number, k: number) => {
       'worklet';
