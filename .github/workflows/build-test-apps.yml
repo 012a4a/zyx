@@ -5,13 +5,17 @@ name: Build Seas for iPhone
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Mac to build on (macos-15 when macos-26 is busy)'
+        default: macos-26
   push:
     branches: [main]
 
 jobs:
   ios:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
