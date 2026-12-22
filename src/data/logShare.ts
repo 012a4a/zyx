@@ -61,7 +61,7 @@ export async function sendDayFile(day: string, lines?: LogLine[]) {
   if (Platform.OS !== 'ios') return void Share.share({ message: text }).catch(() => {});
   try {
     const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
-    const f = new File(Paths.cache, `zyx-log-${day}.txt`);
+    const f = new File(Paths.cache, `seas-log-${day}.txt`);
     if (f.exists) f.delete();
     f.create();
     f.write(text);

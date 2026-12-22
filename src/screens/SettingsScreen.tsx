@@ -1,4 +1,6 @@
 import { SplitPane } from '../components/SplitPane';
+import { ONLINE } from '../backend/online';
+import { exportBackupFile, importBackupFile } from '../data/fileBackup';
 import { SUPPORT_ON } from '../data/support';
 import { IS_LAB } from '../data/variant';
 import { useScreenSize } from '../components/ScreenSize';
@@ -216,7 +218,40 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   );
 
   const showListening = useShowListening();
-  const privacy = (
+  // Without a server: a Library group (back up to a file / restore) instead of the privacy switches, which were about
+  // sharing what you play and sending crash reports, neither of which Seas does
+  const backup = async () => {
+    try {
+      const r = await exportBackupFile();
+      if (!r) Alert.alert(t('backup.failed'));
+    } catch (e) {
+      Alert.alert(t('backup.failed'), String((e as Error)?.message ?? e));
+    }
+  };
+  const restore = () =>
+    Alert.alert(t('backup.restoreTitle'), t('backup.restoreAsk'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('backup.restorePick'),
+        onPress: async () => {
+          try {
+            const r = await importBackupFile();
+            if (r === 'cancelled') return;
+            if (r === 'notABackup') return Alert.alert(t('backup.notABackup'));
+            Alert.alert(t('backup.restored'), t('backup.restoredBody', { playlists: r.playlists, liked: r.liked }));
+          } catch (e) {
+            Alert.alert(t('backup.failed'), String((e as Error)?.message ?? e));
+          }
+        },
+      },
+    ]);
+  const library = (
+    <Group label={t('backup.group')} color={GROUP_COLORS.lime}>
+      <Row first left={<IconTile name="cloud-upload" />} title={t('backup.save')} hint={t('backup.saveHint')} onPress={backup} right={<Chevron />} />
+      <Row left={<IconTile name="cloud-download" />} title={t('backup.restore')} hint={t('backup.restoreHint')} onPress={restore} right={<Chevron />} />
+    </Group>
+  );
+  const privacy = !ONLINE ? library : (
     <Group label={t('settings.group.privacy')} color={GROUP_COLORS.lime}>
       {/* Profile: let others see the song I'm playing (on by default) */}
       <Row first left={<IconTile name="radio" />} title={t('settings.showListening')} hint={t('settings.showListeningHint')} right={<Toggle value={showListening} onChange={setShowListening} />} />
