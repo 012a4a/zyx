@@ -19,7 +19,7 @@ import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
-import { FxBass, FxSpeed, setFxBass, setFxMode, setFxSpeed, useFxBass, useFxMode, useFxSpeed } from '../player/fxEngine';
+import { FX_BASS, FxSpeed, setFxBass, setFxLoud, setFxMode, setFxSpeed, setFxVocals, useFxBass, useFxLoud, useFxMode, useFxSpeed, useFxVocals } from '../player/fxEngine';
 import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet } from './ActionSheet';
 import { DetentSlider } from './DetentSlider';
@@ -28,9 +28,10 @@ import { liveSleepTimer, sleepLeftMinutes } from './sleepTimerSheet';
 import { Tap } from './Tap';
 
 // Slowed + reverb is back on the slider (Seas), as its first stop
-const STOPS: FxSpeed[] = ['slowedReverb', 'slowed', 'normal', 'spedUp', 'nightcore'];
+const STOPS: FxSpeed[] = ['slowedReverb', 'slowed', 'bitSlower', 'normal', 'bitFaster', 'spedUp', 'nightcore'];
 // the names under the slider are narrow (64 pt): Slowed + reverb shows a short name there, its full name above
-const tickLabel = (t: (k: any) => string, i: number) => (STOPS[i] === 'slowedReverb' ? t('fx.speed.slowedReverbShort') : t(`fx.speed.${STOPS[i]}`));
+// the two small steps get a dot on the slider and no label underneath (seven labels do not fit)
+const tickLabel = (t: (k: any) => string, i: number) => (STOPS[i] === 'slowedReverb' ? t('fx.speed.slowedReverbShort') : STOPS[i] === 'bitSlower' || STOPS[i] === 'bitFaster' ? '' : t(`fx.speed.${STOPS[i]}`));
 const PRESETS = [15, 30, 45, 60];
 
 // open / close from anywhere (the player's headset button)
@@ -100,15 +101,17 @@ function Stack() {
 
   const pop = popMode.on;
   const eight = mode === '8d';
-  // Bass boost: one tap steps Off → Light → Strong → Off
+  // Bass boost: one tap steps Off → Light → Medium → Strong → Max → Off
   const bass = useFxBass();
   const bassOn = bass !== 'off';
-  const bassLevel = bass === 'strong' ? 2 : bass === 'light' ? 1 : 0;
-  const bassName = bass === 'strong' ? t('am.bassStrong') : bass === 'light' ? t('am.bassLight') : t('am.off');
-  const nextBass: FxBass = bass === 'off' ? 'light' : bass === 'light' ? 'strong' : 'off';
+  const bassLevel = FX_BASS.indexOf(bass);
+  const bassName = bassOn ? t(`am.bass${bass[0].toUpperCase()}${bass.slice(1)}` as 'am.bassLight') : t('am.off');
+  const nextBass = FX_BASS[(bassLevel + 1) % FX_BASS.length];
+  const vocals = useFxVocals();
+  const loud = useFxLoud();
   const index = Math.max(0, STOPS.indexOf(speed));
   const stopLabel = (i: number) => t(`fx.speed.${STOPS[i]}` as const);
-  const summary = [eight ? t('am.8dOn') : '', bassOn ? `${t('am.bass')} ${bassName}` : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
+  const summary = [eight ? t('am.8dOn') : '', bassOn ? `${t('am.bass')} ${bassName}` : '', vocals ? t('am.vocals') : '', loud ? t('am.loud') : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
   const { accent, onAccent } = theme.colors;
   // Glass looks: dark see-through tiles with white text whatever the app's light / dark mode (Tyson 07/12: white
   // tiles over the player looked wrong in light mode). Pop: white tiles with ink, as before
@@ -297,15 +300,34 @@ function Stack() {
                 <Text style={{ color: bassOn ? onText : text, fontSize: 17, fontWeight: '700' }}>{t('am.bass')}</Text>
                 <Text style={{ color: bassOn ? onText : textSecondary, fontSize: 13, marginTop: 2, opacity: bassOn ? 0.75 : 1 }}>{bassName}</Text>
               </View>
-              {/* two bars: how strong the boost is */}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
-                {[1, 2].map((n) => (
-                  <View key={n} style={{ width: 8, height: 10 + n * 8, borderRadius: 4, backgroundColor: bassOn ? onText : textSecondary, opacity: bassLevel >= n ? 1 : 0.3 }} />
+              {/* four bars: how strong the boost is */}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
+                {[1, 2, 3, 4].map((n) => (
+                  <View key={n} style={{ width: 7, height: 8 + n * 5, borderRadius: 4, backgroundColor: bassOn ? onText : textSecondary, opacity: bassLevel >= n ? 1 : 0.3 }} />
                 ))}
               </View>
             </Tap>
           </Piece>
-          <Piece i={5} drag={drag} out={out} reduced={reduced}>
+          <View style={styles.row}>
+            {([
+              ['vocals', vocals, () => setFxVocals(!vocals), 'mic-outline', t('am.vocals'), t('am.vocalsSub')],
+              ['loud', loud, () => setFxLoud(!loud), 'megaphone-outline', t('am.loud'), t('am.loudSub')],
+            ] as const).map(([k, on, toggle, icon, name, sub]) => (
+              <Piece key={k} i={5} drag={drag} out={out} reduced={reduced} style={{ flex: 1 }}>
+                <Tap kind="card" radius={28} haptic="select" onPress={toggle} accessibilityLabel={name} accessibilityState={{ checked: on }} style={[styles.tile, styles.bassTile, on ? onSkin : offSkin]}>
+                  {!on && !pop && !sk && <DarkGlass radius={28} />}
+                  <View style={[styles.icon, on ? icOn : icBase]}>
+                    <Ionicons name={icon} size={19} color={on ? icOnFg : icFg} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ color: on ? onText : text, fontSize: 15, fontWeight: '700' }}>{name}</Text>
+                    <Text numberOfLines={1} style={{ color: on ? onText : textSecondary, fontSize: 12, marginTop: 2, opacity: on ? 0.75 : 1 }}>{on ? sub : t('am.off')}</Text>
+                  </View>
+                </Tap>
+              </Piece>
+            ))}
+          </View>
+          <Piece i={6} drag={drag} out={out} reduced={reduced}>
             <View style={[styles.tile, styles.speedTile, offSkin]}>
               {!pop && !sk && <DarkGlass radius={28} />}
               <View style={[styles.tileTop, { alignItems: 'center' }]}>

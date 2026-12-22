@@ -8,19 +8,25 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [ ] **Test the new parts**: Bass boost (sound menu), Add music files (Library ›  +), Back up / Restore (Settings › Library), the Sea theme, the icon and splash
 
 ## Next: remove
-- [ ] **Performance monitor**: the `[jank]` / `[perf]` / `[motion]` measuring (ZYX's debugging tool) that fills the log and costs a little battery
-- [ ] **Library "Profile" section**: followers / following, posts, reposts, "What's new?", share to feed. Library opens on Playlists; your name, photo and listening time stay at the top
-- [ ] **Profile frames and streak borders**: decorations for a profile no one else sees
-- [ ] **The three start-up questions** (country, age group, occupation): suggestions come from what you play
+- [x] **Performance monitor**: the `[jank]` / `[perf]` / `[motion]` measuring (ZYX's debugging tool) that fills the log and costs a little battery
+- [x] **Library "Profile" section**: followers / following, posts, reposts, "What's new?", share to feed. Library opens on Playlists; your name, photo and listening time stay at the top
+- [x] **Profile frames and streak borders**: decorations for a profile no one else sees
+- [x] **The three start-up questions** (country, age group, occupation): suggestions come from what you play
+- [ ] **Repost**: the repost buttons and menu items (song, playlist, album)
+- [ ] **Share a playlist publicly**: the "Public" switch and sharing to the feed; playlists stay on the phone
+- [ ] **Profile card background**: drop the blue box behind your photo and name, so the theme background shows through
 
 ## Next: improve
-- [ ] **Log in English**: most app log lines are still in Vietnamese
-- [ ] **LRCLIB lyrics**: free, open, synced lyrics for English songs, tried first
-- [ ] **Your own files**: read title, artist and cover from the file's tags (MP3 ID3, M4A, FLAC) instead of the file name
-- [ ] **"Your top songs this month"** row on Home, from what you play (replaces Trending)
+- [x] **Log in English**: most app log lines are still in Vietnamese
+- [x] **LRCLIB lyrics**: already built in (YouTube, SimpMusic, LRCLIB, then Zing)
+- [x] **Your own files**: read title, artist and cover from the file's tags (MP3 ID3, M4A, FLAC) instead of the file name
+- [x] **"Your top songs this month"** row on Home, from what you play (replaces Trending)
 - [ ] **Speed**: smoother change when you move the slider, finer steps
 - [ ] **Bass boost**: more levels and a fuller, cleaner sound that does not distort on loud songs
 - [ ] **Clear vocals** and **Loudness** next to Bass boost in the sound menu
+
+## Ideas
+- [ ] **Discord status ("Listening to Seas")**: iPhone apps cannot set a Discord status (Discord only allows that from a computer). Possible way: Seas scrobbles to Last.fm, and a Last.fm-to-Discord tool shows the song (needs a computer running, or a Discord bot)
 
 ## Next: more music
 - [ ] **SoundCloud**: search and play SoundCloud songs (remixes, sped up / slowed edits, indie) next to YouTube. Unofficial access like YouTube's, so it can break when SoundCloud changes things
