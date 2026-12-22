@@ -16,6 +16,18 @@ export interface LogLine { t: number; tag: LogTag; msg: string; bg?: boolean }
 
 const KEY = 'applog:v1';
 const ALIVE = 'applog:alive';
+// Crash catcher (Seas, 22/12): what the app was doing at the last "alive" mark: the page and the JS memory
+const ALIVE_INFO = 'applog:aliveInfo';
+export type AliveInfo = { on: string; heapMb: number | null };
+export let previousAlive: AliveInfo | null = null;
+const jsHeapMb = (): number | null => {
+  try {
+    const s = (globalThis as any).HermesInternal?.getInstrumentedStats?.();
+    return s?.js_heapSize ? Math.round(s.js_heapSize / 1048576) : null;
+  } catch {
+    return null;
+  }
+};
 const MAX = 1000;
 let lines: LogLine[] | null = null;
 let ver = 0;
@@ -267,6 +279,7 @@ function blackBox(): typeof import('./blackbox') | null {
   }
 }
 
+let lastInfo: AliveInfo = { on: '', heapMb: null };
 // The previous run's log lines (everything after the previous "— mở app" marker), read before this run logs anything
 export let previousSession: LogLine[] = [];
 
@@ -288,6 +301,7 @@ export function installAppLog() {
   let lastAlive: number | null = null;
   try {
     lastAlive = cacheGet<number>(ALIVE)?.value ?? null;
+    previousAlive = cacheGet<AliveInfo>(ALIVE_INFO)?.value ?? null;
   } catch {}
   try {
     const prev = load();
@@ -314,6 +328,11 @@ export function installAppLog() {
     flushLog(); // every 3 s: the black box keeps at most ~3 s of ordinary lines unsaved when the app dies
     try {
       cacheSet(ALIVE, Date.now());
+      const info: AliveInfo = { on: ctx, heapMb: jsHeapMb() };
+      if (info.on !== lastInfo.on || info.heapMb !== lastInfo.heapMb) {
+        lastInfo = info;
+        cacheSet(ALIVE_INFO, info);
+      }
     } catch {}
   }, 3000);
 

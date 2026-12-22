@@ -44,6 +44,13 @@ const addHistory = (q: string) => {
   const list = (kvGet<string[]>(HISTORY) ?? []).filter((x) => x.toLowerCase() !== v.toLowerCase());
   kvSet(HISTORY, [v, ...list].slice(0, HISTORY_MAX));
 };
+// crash catcher: one log line when you start scrolling Search (at most every 5 s), so a crash while scrolling shows up
+let lastCrumb = 0;
+const scrollCrumb = () => {
+  if (Date.now() - lastCrumb < 5000) return;
+  lastCrumb = Date.now();
+  (require('../data/applog') as typeof import('../data/applog')).log('ui', 'scrolling Search');
+};
 const removeHistory = (q: string) => kvSet(HISTORY, (kvGet<string[]>(HISTORY) ?? []).filter((x) => x !== q));
 import { warmGenres } from '../music/genreCache';
 import { useFrame } from '../components/layout';
@@ -865,6 +872,7 @@ export function SearchScreen() {
   return (
     <RAnimated.ScrollView
       onScroll={dockScroll}
+      onScrollBeginDrag={scrollCrumb}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -896,6 +904,22 @@ export function SearchScreen() {
             entering={searchAnim.current ? FadeInUp.duration(300).delay(110).easing(EASE_OUT) : undefined}
             exiting={FadeOutDown.duration(200).easing(EASE_IN_OUT)}
           >
+            {/* Seas (22/12): your last searches as one row of chips, on the page itself (before, only when the box had focus) */}
+            {history.length > 0 && (
+              <View style={{ marginTop: 14 }}>
+                <Text style={{ color: text, fontSize: 15, fontWeight: '700', marginBottom: 8 }}>{tr('search.recent')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -H_PAD }}>
+                  <View style={{ width: H_PAD - 8 }} />
+                  {history.slice(0, 10).map((q) => (
+                    <Tap key={q} kind="button" radius={20} haptic="select" shadow="self" onPress={() => runSearch(q)} onLongPress={() => removeHistory(q)} accessibilityLabel={q} style={[styles.chip, { backgroundColor: theme.colors.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }, popEdge(true), matChip(false)]}>
+                      <Ionicons name="time-outline" size={14} color={textSecondary} />
+                      <Text numberOfLines={1} style={{ color: text, fontWeight: '600', fontSize: 13, maxWidth: 160 }}>{q}</Text>
+                    </Tap>
+                  ))}
+                  <View style={{ width: H_PAD - 8 }} />
+                </ScrollView>
+              </View>
+            )}
             {/* 08/12: the side-rail discover view (For you / Hot / Recent) replaces the genre tiles */}
             <SearchDiscover />
           </RAnimated.View>
@@ -909,6 +933,8 @@ export function SearchScreen() {
                 { id: 'album', label: tr('search.filter.album') },
                 { id: 'artist', label: tr('search.filter.artist') },
                 { id: 'youtube', label: tr('search.filter.youtube') },
+                { id: 'soundcloud', label: tr('search.filter.soundcloud') },
+                { id: 'free', label: tr('search.filter.free') },
               ]}
               value={userMode ? 'users' : kind}
               onChange={(k) => {

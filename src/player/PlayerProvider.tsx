@@ -6,8 +6,8 @@ import { MiniAnchor, Position } from '../theme/types';
 import { audio, musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { sleepBlocksCrossfade, sleepTick } from './sleepTimer';
 import { bigThumb } from '../components/Cover';
-import { getLikedIds, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
-import { isMyFile, localUri } from '../data/downloads';
+import { getLikedIds, inAnyPlaylist, lastPlayedMap, PlayContext, recordPlay, setLastPlaySecs, setLiked as saveLiked } from '../data/db';
+import { isMyFile, localUri, removeDownload } from '../data/downloads';
 import { Image as ExpoImage } from 'expo-image';
 import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
@@ -105,6 +105,39 @@ export type QueueItem = Track & { qid: string; auto?: boolean; why?: SuggestReas
 let qidSeq = 0;
 const single = (t: Track): PlayContext => ({ kind: 'search', id: t.id, title: t.title, thumb: t.thumb });
 const enqueue = (t: Track, ctx: PlayContext, auto = false): QueueItem => ({ ...t, qid: `q${++qidSeq}`, auto, ctx });
+
+// Smart shuffle (Seas, 22/12), instead of a plain random pick:
+//  - no song comes back until every song in the queue has played once
+//  - never the same artist twice in a row (when the queue has someone else)
+//  - songs you have not heard for a while come up more often: played today counts 0.3, a week ago 1, a month ago 3.3,
+//    never played 3
+const shuffledPlayed = new Set<string>(); // queue items already played while shuffle is on
+const mainArtist = (x: Track) => (x.artist ?? '').split(/,|&| x | feat\.? | ft\.? /i)[0].trim().toLowerCase();
+function smartPick(q: QueueItem[], cur: number): number {
+  const now = q[cur];
+  if (now) shuffledPlayed.add(now.qid);
+  const all = q.map((_, i) => i).filter((i) => i !== cur);
+  let pool = all.filter((i) => !shuffledPlayed.has(q[i].qid));
+  if (!pool.length) {
+    // the whole queue has played: start a new round
+    shuffledPlayed.clear();
+    if (now) shuffledPlayed.add(now.qid);
+    pool = all;
+  }
+  const a = now ? mainArtist(now) : '';
+  const other = a ? pool.filter((i) => mainArtist(q[i]) !== a) : pool;
+  if (other.length) pool = other;
+  if (pool.length === 1) return pool[0];
+  const last = lastPlayedMap(pool.map((i) => q[i].id));
+  const t = Date.now();
+  const w = pool.map((i) => {
+    const at = last.get(q[i].id);
+    return at ? 0.3 + Math.min((t - at) / 86_400_000, 30) / 10 : 3;
+  });
+  let r = Math.random() * w.reduce((s, x) => s + x, 0);
+  for (let k = 0; k < pool.length; k++) if ((r -= w[k]) <= 0) return pool[k];
+  return pool[pool.length - 1];
+}
 const AUTOPLAY_KEY = 'zyx:autoplay';
 // Phiên nghe gần nhất (hàng đợi, bài đang phát, đang nghe tới giây nào, trộn/lặp) để mở lại app nghe tiếp
 const SESSION_KEY = 'zyx:session';
@@ -548,8 +581,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (shuffle) {
       const pick = shuffleNext.current;
       if (pick && pick.from === index && pick.to < queue.length) return queue[pick.to];
-      let n = index;
-      while (n === index) n = Math.floor(Math.random() * queue.length);
+      const n = smartPick(queue, index);
       shuffleNext.current = { from: index, to: n };
       return queue[n];
     }
@@ -666,8 +698,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       if (shuffleRef.current && q.length > 1) {
         const pick = shuffleNext.current;
-        let n = pick && pick.from === cur && pick.to < q.length ? pick.to : cur;
-        while (n === cur) n = Math.floor(Math.random() * q.length);
+        shuffledPlayed.add(q[cur].qid);
+        const n = pick && pick.from === cur && pick.to < q.length && pick.to !== cur ? pick.to : smartPick(q, cur);
         shuffleNext.current = null;
         goTo(n);
         return;
@@ -694,6 +726,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const toggleShuffle = useCallback(() => {
     shuffleRef.current = !shuffleRef.current;
+    shuffledPlayed.clear(); // a new round each time shuffle is turned on
     setShuffle(shuffleRef.current);
   }, []);
   const cycleRepeat = useCallback(() => {
@@ -714,6 +747,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     likedRef.current = n;
     setLiked(n);
     if (t) saveLiked(t, on);
+    // Seas (22/12): unliking a song frees its download, after 8 s (liking it again in that time keeps it). Your own
+    // files and songs that are in one of your playlists keep theirs
+    if (!on && t && localUri(id) && !isMyFile(id)) {
+      setTimeout(() => {
+        if (likedRef.current.has(id) || !localUri(id)) return;
+        if (inAnyPlaylist(id)) return;
+        removeDownload(t);
+        flog(`unliked → removed the download of ${t.title}`, 'music');
+      }, 8000);
+    }
   }, []);
 
   const prev = useCallback(() => {

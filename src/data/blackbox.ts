@@ -87,6 +87,12 @@ export async function reportPreviousRun(previousSession: LogLine[]) {
     const L = require('./applog') as typeof import('./applog');
     L.markCrash(last.t); // shows a crash badge on that day in Settings › Log
     L.log('error', `previous run ${crashed ? 'crashed' : 'was closed by the system'} after ${L.fmtTime(last.t)}`);
+    // Crash catcher (Seas, 22/12): Sentry is off in Seas, so the clues go into this run's log, where Settings › Log
+    // shows them: where the app was, how much JS memory it used, and its last steps
+    const a = L.previousAlive;
+    if (a) L.log('error', `  it was on: ${a.on || '?'}${a.heapMb != null ? ` · JS memory ${a.heapMb} MB` : ''}`);
+    L.log('error', '  its last steps:');
+    for (const l of previousSession.slice(-20)) L.log('error', `  ↳ ${L.fmtTime(l.t)} [${l.tag}] ${scrubLog(l.msg).slice(0, 160)}`);
   } catch {}
   send(
     crashed ? 'crash' : 'killed',

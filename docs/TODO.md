@@ -35,6 +35,10 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] Listening stats kept on the phone ("Wrapped" style) — done: Your stats card on the Your Museum page (month / year / all time)
 
 ## Done (not yet tested on a phone)
+- [x] Unliking a song removes its download after 8 s (kept if it is in one of your playlists, or one of your own files)
+- [x] Smart shuffle: no repeats until the queue has played through, never the same artist twice in a row, songs not heard for a while come up more often
+- [x] Recent searches as chips on the Search page; SoundCloud and Free in the Search filter rail
+- [x] Crash catcher: after a crash the log shows the page, the JS memory and the last 20 steps before it
 - [x] Faster start: the YouTube session is made at launch (the first song no longer waits for it), and the first two search results get their links ahead
 - [x] Blocked network (VPN / Wi-Fi YouTube refuses): the same song plays from SoundCloud instead
 - [x] Speed names under the slider no longer overlap

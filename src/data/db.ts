@@ -492,6 +492,27 @@ export function setLiked(t: Track, on: boolean) {
   changed();
 }
 
+// When each song was last played (smart shuffle): track id → time; songs never played are left out
+export function lastPlayedMap(ids: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 400) {
+    const part = ids.slice(i, i + 400);
+    safe(undefined, (d) => {
+      const rows = d.getAllSync<{ track_id: string; at: number }>(
+        `SELECT track_id, MAX(played_at) AS at FROM play_history WHERE track_id IN (${part.map(() => '?').join(',')}) GROUP BY track_id`,
+        part
+      );
+      rows.forEach((r) => out.set(r.track_id, r.at));
+    });
+  }
+  return out;
+}
+
+// Is the song in any of your playlists (then unliking it keeps its download)
+export function inAnyPlaylist(id: string): boolean {
+  return safe(false, (d) => !!d.getFirstSync('SELECT 1 FROM playlist_tracks WHERE track_id = ? LIMIT 1', [id]));
+}
+
 export function getLikedTracks(): Track[] {
   return safe([], (d) =>
     d
