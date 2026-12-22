@@ -7,6 +7,11 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [ ] **Test the speed stutter fix**: Nightcore / Sped up / Slowed through several songs in a row, on Wi-Fi and on mobile data; listen mid-song and at every song change. If it still stutters: Settings › Audio log › share it
 - [ ] **Test the new parts**: Bass boost (sound menu), Add music files (Library ›  +), Back up / Restore (Settings › Library), the Sea theme, the icon and splash
 
+## Next: more music
+- [ ] **SoundCloud**: search and play SoundCloud songs (remixes, sped up / slowed edits, indie) next to YouTube. Unofficial access like YouTube's, so it can break when SoundCloud changes things
+- [ ] **Free music sources**: Internet Archive and Jamendo (free and legal, stable, mostly lesser-known artists), in Search
+- [ ] **Spotify Liked Songs**: playlists already import from a link (Library › Import). Liked Songs is private, so it needs a Spotify sign-in (a free Spotify developer app, one-time setup). Works today without that: on Spotify, select all Liked Songs, add them to a new playlist, import its link
+
 ## Later
 - [ ] Remove the online code for good (community, rooms, friends, server backup). It is switched off now (`ONLINE = false`) and kept in case you ever run your own server
 - [ ] Rename the "ZYX" dock style (still ZYX's own design) or replace it
