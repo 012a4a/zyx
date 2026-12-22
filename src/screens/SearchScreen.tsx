@@ -24,7 +24,7 @@ import { useGlass, GlassFill, glassShadow, squareRadius } from '../components/Gl
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
-import { usePlayerPick } from '../player/PlayerProvider';
+import { prefetchLink, usePlayerPick } from '../player/PlayerProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { genres, type Track } from '../data/mock';
 import { useLibrary, type LibraryEntry } from '../data/library';
@@ -274,6 +274,12 @@ export function SearchScreen() {
         setResults(r);
         setExtra(x ? { ...x, key } : null);
         setResultsFor(key);
+        // the first two songs are the likely taps: get their links now, so they start at once
+        setTimeout(() => {
+          if (latestSearch.current !== key) return;
+          const first = [r.top?.song, ...r.songs].filter(Boolean).slice(0, 2) as { id: string }[];
+          first.forEach((s) => prefetchLink(s.id));
+        }, 700);
       })
       .catch((e) => {
         if (latestSearch.current === key) setError((e as { noResults?: boolean })?.noResults ? tr('search.noResultsError') : String((e as Error)?.message ?? e));

@@ -5,7 +5,6 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 ## Now (needs the phone)
 - [ ] **Install the build**: download `Seas-unsigned.ipa` from the newest `seas-build-N` release on GitHub, sideload it (Sideloadly or AltStore)
 - [ ] **Test the speed stutter fix**: Nightcore / Sped up / Slowed through several songs in a row, on Wi-Fi and on mobile data; listen mid-song and at every song change. If it still stutters: Settings › Audio log › share it
-- [ ] **Test the new parts**: Bass boost (sound menu), Add music files (Library ›  +), Back up / Restore (Settings › Library), the Sea theme, the icon and splash
 
 ## Next: remove
 - [x] **Performance monitor**: the `[jank]` / `[perf]` / `[motion]` measuring (ZYX's debugging tool) that fills the log and costs a little battery
@@ -22,14 +21,8 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] **Your own files**: read title, artist and cover from the file's tags (MP3 ID3, M4A, FLAC) instead of the file name
 - [x] **"Your top songs this month"** row on Home, from what you play (replaces Trending)
 - [x] **Speed**: smoother glide (1.1 s), two gentle steps (Bit slower 0.93×, Bit faster 1.07×)
-- [x] **Bass boost**: more levels and a fuller, cleaner sound that does not distort on loud songs
-- [x] **Clear vocals** and **Loudness** next to Bass boost in the sound menu
-
-## Next: Last.fm
-- [x] **Last.fm logging (scrobbling)**, with an on / off switch in Settings: sends "now playing" when a song starts and "played" after half of it (or 4 minutes); plays made offline are sent later. For Discord: add the .fmbot app to your Discord account ("Add to my apps"), `/login` once, then `/fm` shows what you play — done: Settings › Last.fm (needs your own free Last.fm API account; key + secret typed once)
-
-## Ideas
-- [ ] **Discord status ("Listening to Seas")**: iPhone apps cannot set a Discord status (Discord only allows that from a computer). Possible way: Seas scrobbles to Last.fm, and a Last.fm-to-Discord tool shows the song (needs a computer running, or a Discord bot)
+- [x] **Bass boost, Clear vocals, Loudness, Equalizer**: removed again (22/12), the sound menu keeps 8D, sleep timer and speed
+- [x] **Last.fm / Discord**: removed (22/12), it needed an API account
 
 ## Next: more music
 - [x] **SoundCloud**: search and play SoundCloud songs (remixes, sped up / slowed edits, indie) next to YouTube. Unofficial access like YouTube's, so it can break when SoundCloud changes things — done: Search › SoundCloud
@@ -42,16 +35,17 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] Listening stats kept on the phone ("Wrapped" style) — done: Your stats card on the Your Museum page (month / year / all time)
 
 ## Done (not yet tested on a phone)
+- [x] Faster start: the YouTube session is made at launch (the first song no longer waits for it), and the first two search results get their links ahead
+- [x] Blocked network (VPN / Wi-Fi YouTube refuses): the same song plays from SoundCloud instead
+- [x] Speed names under the slider no longer overlap
 - [x] Download liked songs on Wi-Fi (Settings › Listening, on by default)
 - [x] Search › All shows SoundCloud and free music under the YouTube results
-- [x] Equalizer: bass / mid / treble, -6..+6 dB (sound menu › Equalizer)
 - [x] Renamed to Seas (name, app ID `com.seasplayer.app`, `seas://` links, README with credit to ZYX)
 - [x] Cut off from the original author's services: server, automatic updates, crash reports, donation links, the log upload
 - [x] Offline mode: no server, always a guest, no sign-in screen; Feed, Live, notifications, friend QR codes hidden
 - [x] English only: Vietnamese text, language pickers and Vietnamese Home searches removed
 - [x] Speed stutter fix: the music you hear no longer jumps to follow the silent timekeeping player; keeps playing through network hiccups; short silence and fade-in between songs instead of an out-of-step handoff
 - [x] Slowed + reverb back on the speed slider
-- [x] Bass boost: Off · Light · Strong, in the sound menu
 - [x] Your own music files: Library › Add music files (MP3, M4A, FLAC, WAV...), played offline, in a "My files" playlist
 - [x] Back up to a file / restore: Settings › Library
 - [x] Sea theme (deep water, aqua, bubbles and fish), the theme Seas opens with

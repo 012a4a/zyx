@@ -19,7 +19,7 @@ import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
 import { skinMode } from '../theme/skin';
-import { EQ_STEPS, FX_BASS, FxSpeed, resetFxEq, setFxBass, setFxEq, setFxLoud, setFxMode, setFxSpeed, setFxVocals, useFxBass, useFxEq, useFxLoud, useFxMode, useFxSpeed, useFxVocals } from '../player/fxEngine';
+import { FxSpeed, setFxMode, setFxSpeed, useFxMode, useFxSpeed } from '../player/fxEngine';
 import { cancelSleepTimer, sleepAtEndOfTrack, sleepMinutes, useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet } from './ActionSheet';
 import { DetentSlider } from './DetentSlider';
@@ -30,7 +30,8 @@ import { Tap } from './Tap';
 // Slowed + reverb is back on the slider (Seas), as its first stop
 const STOPS: FxSpeed[] = ['slowedReverb', 'slowed', 'bitSlower', 'normal', 'bitFaster', 'spedUp', 'nightcore'];
 // the names under the slider are narrow (64 pt): Slowed + reverb shows a short name there, its full name above
-// the two small steps get a dot on the slider and no label underneath (seven labels do not fit)
+// the two small steps get a dot on the slider and no label underneath (seven labels do not fit); Slowed and Sped up sit
+// one line lower than the end names, so the names never overlap
 const tickLabel = (t: (k: any) => string, i: number) => (STOPS[i] === 'slowedReverb' ? t('fx.speed.slowedReverbShort') : STOPS[i] === 'bitSlower' || STOPS[i] === 'bitFaster' ? '' : t(`fx.speed.${STOPS[i]}`));
 const PRESETS = [15, 30, 45, 60];
 
@@ -101,21 +102,9 @@ function Stack() {
 
   const pop = popMode.on;
   const eight = mode === '8d';
-  // Bass boost: one tap steps Off → Light → Medium → Strong → Max → Off
-  const bass = useFxBass();
-  const bassOn = bass !== 'off';
-  const bassLevel = FX_BASS.indexOf(bass);
-  const bassName = bassOn ? t(`am.bass${bass[0].toUpperCase()}${bass.slice(1)}` as 'am.bassLight') : t('am.off');
-  const nextBass = FX_BASS[(bassLevel + 1) % FX_BASS.length];
-  const vocals = useFxVocals();
-  const loud = useFxLoud();
-  // Equalizer (Seas): bass / mid / treble sliders, opened from the Equalizer tile
-  const eqv = useFxEq();
-  const eqOn = eqv.some((x) => x !== 0);
-  const [eqOpen, setEqOpen] = useState(false);
   const index = Math.max(0, STOPS.indexOf(speed));
   const stopLabel = (i: number) => t(`fx.speed.${STOPS[i]}` as const);
-  const summary = [eight ? t('am.8dOn') : '', bassOn ? `${t('am.bass')} ${bassName}` : '', vocals ? t('am.vocals') : '', loud ? t('am.loud') : '', eqOn ? t('am.eq') : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
+  const summary = [eight ? t('am.8dOn') : '', speed !== 'normal' ? (speed === 'slowedReverb' ? t('fx.speed.slowedReverb') : stopLabel(index)) : ''].filter(Boolean).join(' · ') || t('am.normal');
   const { accent, onAccent } = theme.colors;
   // Glass looks: dark see-through tiles with white text whatever the app's light / dark mode (Tyson 07/12: white
   // tiles over the player looked wrong in light mode). Pop: white tiles with ink, as before
@@ -294,92 +283,7 @@ function Stack() {
               )}
             </Piece>
           </View>
-          <View style={styles.row}>
-          <Piece i={4} drag={drag} out={out} reduced={reduced} style={{ flex: 1 }}>
-            <Tap kind="card" radius={28} haptic="select" onPress={() => setFxBass(nextBass)} accessibilityLabel={t('am.bass')} accessibilityValue={{ text: bassName }} style={[styles.tile, styles.bassTile, bassOn ? onSkin : offSkin]}>
-              {!bassOn && !pop && !sk && <DarkGlass radius={28} />}
-              <View style={[styles.icon, bassOn ? icOn : icBase]}>
-                <Ionicons name="volume-high-outline" size={20} color={bassOn ? icOnFg : icFg} />
-              </View>
-              <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ color: bassOn ? onText : text, fontSize: 15, fontWeight: '700' }}>{t('am.bass')}</Text>
-                <Text numberOfLines={1} style={{ color: bassOn ? onText : textSecondary, fontSize: 12, marginTop: 2, opacity: bassOn ? 0.75 : 1 }}>{bassName}</Text>
-              </View>
-              {/* four bars: how strong the boost is */}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3 }}>
-                {[1, 2, 3, 4].map((n) => (
-                  <View key={n} style={{ width: 5, height: 6 + n * 4, borderRadius: 4, backgroundColor: bassOn ? onText : textSecondary, opacity: bassLevel >= n ? 1 : 0.3 }} />
-                ))}
-              </View>
-            </Tap>
-          </Piece>
-          <Piece i={4} drag={drag} out={out} reduced={reduced} style={{ flex: 1 }}>
-            <Tap kind="card" radius={28} haptic="select" onPress={() => setEqOpen((o) => !o)} accessibilityLabel={t('am.eq')} accessibilityState={{ expanded: eqOpen }} style={[styles.tile, styles.bassTile, eqOn ? onSkin : offSkin]}>
-              {!eqOn && !pop && !sk && <DarkGlass radius={28} />}
-              <View style={[styles.icon, eqOn ? icOn : icBase]}>
-                <Ionicons name="options-outline" size={19} color={eqOn ? icOnFg : icFg} />
-              </View>
-              <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ color: eqOn ? onText : text, fontSize: 15, fontWeight: '700' }}>{t('am.eq')}</Text>
-                <Text numberOfLines={1} style={{ color: eqOn ? onText : textSecondary, fontSize: 12, marginTop: 2, opacity: eqOn ? 0.75 : 1 }}>{eqOn ? eqv.map((x) => (x > 0 ? `+${x}` : String(x))).join(' ') : t('am.eqFlat')}</Text>
-              </View>
-              <Ionicons name={eqOpen ? 'chevron-up' : 'chevron-down'} size={16} color={eqOn ? onText : textSecondary} />
-            </Tap>
-          </Piece>
-          </View>
-          {eqOpen && (
-            <Piece i={4} drag={drag} out={out} reduced={reduced}>
-              <View style={[styles.tile, styles.eqTile, offSkin]}>
-                {!pop && !sk && <DarkGlass radius={28} />}
-                {([0, 1, 2] as const).map((band) => (
-                  <View key={band} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 62 }}>
-                      <Text numberOfLines={1} style={{ color: text, fontSize: 14, fontWeight: '700' }}>{t((['am.eqBass', 'am.eqMid', 'am.eqTreble'] as const)[band])}</Text>
-                      <Text style={{ color: textSecondary, fontSize: 12 }}>{`${eqv[band] > 0 ? '+' : ''}${eqv[band]} dB`}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <DetentSlider
-                        count={EQ_STEPS.length}
-                        index={Math.max(0, EQ_STEPS.indexOf(eqv[band] as (typeof EQ_STEPS)[number]))}
-                        labels={EQ_STEPS.map((x) => `${x > 0 ? '+' : ''}${x} dB`)}
-                        onSelect={(i) => setFxEq(band, EQ_STEPS[i])}
-                        fill={pop ? ink : dotSk ? C.text : accent}
-                        thumb={dotSk ? L.knob : matSk ? accent : '#FFFFFF'}
-                        track={pop ? 'rgba(27,27,27,0.25)' : dotSk ? L.dn : matSk ? L.tonal : 'rgba(255,255,255,0.3)'}
-                        dot={pop ? 'rgba(27,27,27,0.4)' : sk ? C.textSecondary : 'rgba(255,255,255,0.6)'}
-                        skin={dotSk ? { kind: 'dot', grooveShadow: L.dnShadow, knobShadow: L.knobShadow } : matSk ? { kind: 'material', gap: tileBg } : undefined}
-                      />
-                    </View>
-                  </View>
-                ))}
-                {eqOn && (
-                  <Tap kind="button" radius={14} haptic="select" onPress={resetFxEq} style={{ alignSelf: 'flex-end', paddingHorizontal: 10, paddingVertical: 4 }}>
-                    <Text style={{ color: textSecondary, fontSize: 13, fontWeight: '600' }}>{t('am.eqReset')}</Text>
-                  </Tap>
-                )}
-              </View>
-            </Piece>
-          )}
-          <View style={styles.row}>
-            {([
-              ['vocals', vocals, () => setFxVocals(!vocals), 'mic-outline', t('am.vocals'), t('am.vocalsSub')],
-              ['loud', loud, () => setFxLoud(!loud), 'megaphone-outline', t('am.loud'), t('am.loudSub')],
-            ] as const).map(([k, on, toggle, icon, name, sub]) => (
-              <Piece key={k} i={5} drag={drag} out={out} reduced={reduced} style={{ flex: 1 }}>
-                <Tap kind="card" radius={28} haptic="select" onPress={toggle} accessibilityLabel={name} accessibilityState={{ checked: on }} style={[styles.tile, styles.bassTile, on ? onSkin : offSkin]}>
-                  {!on && !pop && !sk && <DarkGlass radius={28} />}
-                  <View style={[styles.icon, on ? icOn : icBase]}>
-                    <Ionicons name={icon} size={19} color={on ? icOnFg : icFg} />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ color: on ? onText : text, fontSize: 15, fontWeight: '700' }}>{name}</Text>
-                    <Text numberOfLines={1} style={{ color: on ? onText : textSecondary, fontSize: 12, marginTop: 2, opacity: on ? 0.75 : 1 }}>{on ? sub : t('am.off')}</Text>
-                  </View>
-                </Tap>
-              </Piece>
-            ))}
-          </View>
-          <Piece i={6} drag={drag} out={out} reduced={reduced}>
+          <Piece i={4} drag={drag} out={out} reduced={reduced}>
             <View style={[styles.tile, styles.speedTile, offSkin]}>
               {!pop && !sk && <DarkGlass radius={28} />}
               <View style={[styles.tileTop, { alignItems: 'center' }]}>
@@ -407,12 +311,12 @@ function Stack() {
                   dot={pop ? 'rgba(27,27,27,0.4)' : sk ? C.textSecondary : 'rgba(255,255,255,0.6)'}
                   skin={dotSk ? { kind: 'dot', grooveShadow: L.dnShadow, knobShadow: L.knobShadow } : matSk ? { kind: 'material', gap: tileBg } : undefined}
                 />
-                <View style={{ marginHorizontal: 12, height: 16 }}>
+                <View style={{ marginHorizontal: 12, height: 32 }}>
                   {STOPS.map((_, i) => {
                     const last = STOPS.length - 1;
                     const edge = i === 0 ? { left: -12, textAlign: 'left' as const } : i === last ? { right: -12, textAlign: 'right' as const } : { left: `${(i / last) * 100}%` as const, marginLeft: -32, textAlign: 'center' as const };
                     return (
-                      <Text key={STOPS[i]} numberOfLines={1} style={[{ position: 'absolute', top: 0, width: 64, fontSize: 12, fontWeight: '600', color: text, opacity: i === index ? 1 : 0.6 }, edge]}>
+                      <Text key={STOPS[i]} numberOfLines={1} style={[{ position: 'absolute', top: i === 1 || i === STOPS.length - 2 ? 16 : 0, width: 64, fontSize: 12, fontWeight: '600', color: text, opacity: i === index ? 1 : 0.6 }, edge]}>
                         {tickLabel(t, i)}
                       </Text>
                     );
@@ -451,9 +355,7 @@ const styles = StyleSheet.create({
   popEdge: { backgroundColor: '#FFFFFF', borderWidth: 2.5, borderColor: '#111111' },
   row: { flexDirection: 'row', gap: 10 },
   tile: { height: 170, borderRadius: 28, padding: 14, justifyContent: 'space-between', borderCurve: 'continuous' },
-  speedTile: { height: 166 },
-  eqTile: { height: undefined, gap: 2, paddingVertical: 10 },
-  bassTile: { height: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
+  speedTile: { height: 182 },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   sw: { width: 58, height: 32, borderRadius: 16, padding: 3 },

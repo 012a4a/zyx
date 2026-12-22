@@ -95,7 +95,7 @@ const eqKey = (e: FxEq) => e.join(',');
 const eqOn = () => eq.some((x) => x !== 0);
 // boosting a band turns the whole output down a bit, so a +6 dB band doesn't push into the limiter
 const eqTrim = () => Math.pow(10, (-Math.max(0, ...eq) * 0.6) / 20);
-const toneOn = () => bass !== 'off' || vocals || loud || eqOn();
+const toneOn = () => false; // tone settings were removed (always flat)
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ HOẶC bass / vocals / loudness
 export const engineOn = () => mode !== 'off' || speed !== 'normal' || toneOn();
 AsyncStorage.getItem(SPEED_KEY)
@@ -109,25 +109,9 @@ AsyncStorage.getItem(SPEED_KEY)
     }
   })
   .catch(() => {});
-AsyncStorage.getItem(BASS_KEY)
-  .then((v) => {
-    if (v && v !== 'off' && (FX_BASS as string[]).includes(v) && fxSupported()) {
-      bass = v as FxBass;
-      uiBass = bass;
-      modeListeners.forEach((l) => l());
-    }
-  })
-  .catch(() => {});
-AsyncStorage.multiGet([VOCALS_KEY, LOUD_KEY, EQ_KEY])
-  .then(([[, v], [, l], [, e]]) => {
-    if (!fxSupported()) return;
-    vocals = uiVocals = v === '1';
-    loud = uiLoud = l === '1';
-    const saved = e ? (JSON.parse(e) as number[]) : null;
-    if (saved?.length === 3 && saved.every((x) => typeof x === 'number' && Math.abs(x) <= 6)) eq = uiEq = [saved[0], saved[1], saved[2]];
-    if (vocals || loud || eqOn()) modeListeners.forEach((f) => f());
-  })
-  .catch(() => {});
+// Bass boost, Clear vocals, Loudness and the equalizer were removed from the app (Seas, 22/12): forget any saved
+// setting, so the sound is always the song as it is
+AsyncStorage.multiRemove([BASS_KEY, VOCALS_KEY, LOUD_KEY, EQ_KEY]).catch(() => {});
 // ---------- What the user picked vs what the engine runs ----------
 // Spamming 8D / Slowed / Sped up / Nightcore made the sound crackle (user report 05/12): every tap built a new effect chain
 // (reverb impulses computed on the JS thread, a few hundred ms each) and started a morph on top of the one still running.
@@ -331,82 +315,6 @@ function engineSetMode(m: FxMode) {
   }
   // 08/12: 8D on / off while a speed is running: dip the volume, swap, swell back (was an instant swap, it clicked)
   transition(() => applyMode());
-}
-export function getFxBass() {
-  return uiBass;
-}
-export function setFxBass(b: FxBass) {
-  if (b !== 'off' && !fxSupported()) {
-    showToast('fx.needBuild');
-    return;
-  }
-  if (b === uiBass) return;
-  uiBass = b;
-  AsyncStorage.setItem(BASS_KEY, b).catch(() => {});
-  modeListeners.forEach((l) => l());
-  scheduleCommit();
-}
-export function useFxBass(): FxBass {
-  return useSyncExternalStore(
-    (l) => {
-      modeListeners.add(l);
-      return () => {
-        modeListeners.delete(l);
-      };
-    },
-    () => uiBass
-  );
-}
-function setToneFlag(key: string, on: boolean, set: (v: boolean) => void, cur: boolean) {
-  if (on && !fxSupported()) {
-    showToast('fx.needBuild');
-    return;
-  }
-  if (on === cur) return;
-  set(on);
-  AsyncStorage.setItem(key, on ? '1' : '0').catch(() => {});
-  modeListeners.forEach((l) => l());
-  scheduleCommit();
-}
-export const getFxVocals = () => uiVocals;
-export const setFxVocals = (on: boolean) => setToneFlag(VOCALS_KEY, on, (v) => (uiVocals = v), uiVocals);
-export const getFxLoud = () => uiLoud;
-export const setFxLoud = (on: boolean) => setToneFlag(LOUD_KEY, on, (v) => (uiLoud = v), uiLoud);
-function useUi<T>(get: () => T): T {
-  return useSyncExternalStore(
-    (l) => {
-      modeListeners.add(l);
-      return () => {
-        modeListeners.delete(l);
-      };
-    },
-    get
-  );
-}
-export const useFxVocals = () => useUi(() => uiVocals);
-export const useFxLoud = () => useUi(() => uiLoud);
-export const getFxEq = () => uiEq;
-export const useFxEq = () => useUi(() => uiEq);
-// band: 0 bass, 1 mid, 2 treble
-export function setFxEq(band: 0 | 1 | 2, db: number) {
-  if (db !== 0 && !fxSupported()) {
-    showToast('fx.needBuild');
-    return;
-  }
-  if (uiEq[band] === db) return;
-  const next = [...uiEq] as [number, number, number];
-  next[band] = db;
-  uiEq = next;
-  AsyncStorage.setItem(EQ_KEY, JSON.stringify(uiEq)).catch(() => {});
-  modeListeners.forEach((l) => l());
-  scheduleCommit();
-}
-export function resetFxEq() {
-  if (!eqKey(uiEq).match(/[1-9]/)) return;
-  uiEq = FLAT;
-  AsyncStorage.setItem(EQ_KEY, JSON.stringify(uiEq)).catch(() => {});
-  modeListeners.forEach((l) => l());
-  scheduleCommit();
 }
 // Glide every tone filter to the current settings
 function applyTone(seconds = 0.4) {

@@ -23,7 +23,7 @@ import { useSongMenu } from '../components/useSongMenu';
 import { liveSleepTimer, sleepLeftMinutes, useSleepTimerSheet } from '../components/sleepTimerSheet';
 import { useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet, useSheetOpen } from '../components/ActionSheet';
-import { useFxBass, useFxEq, useFxLoud, useFxMode, useFxSpeed, useFxVocals } from '../player/fxEngine';
+import { useFxMode, useFxSpeed } from '../player/fxEngine';
 import { useSoundSheet } from '../components/SoundSheet';
 import { BlurView } from 'expo-blur';
 import RNMaskedView from '@react-native-masked-view/masked-view';
@@ -304,11 +304,7 @@ function playerSkin(theme: PlayerTheme) {
 function useFxPicker() {
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
-  const fxBass = useFxBass();
-  const fxVocals = useFxVocals();
-  const fxLoud = useFxLoud();
-  const fxEq = useFxEq();
-  const fxOn = fxMode !== 'off' || fxSpeed !== 'normal' || fxBass !== 'off' || fxVocals || fxLoud || fxEq.some((x) => x !== 0);
+  const fxOn = fxMode !== 'off' || fxSpeed !== 'normal';
   const pickFx = useSoundSheet();
   const ref = useRef(pickFx);
   ref.current = pickFx;

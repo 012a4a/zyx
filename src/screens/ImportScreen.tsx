@@ -117,7 +117,7 @@ export function ImportScreen() {
     if (!saved) {
       return Alert.prompt(t('import.likedIdTitle'), t('import.likedIdAsk'), [
         { text: t('common.cancel'), style: 'cancel' },
-        { text: t('lastfm.signIn'), onPress: (id?: string) => id?.trim() && runLiked(id) },
+        { text: t('import.likedSignIn'), onPress: (id?: string) => id?.trim() && runLiked(id) },
       ]);
     }
     runLiked(saved);

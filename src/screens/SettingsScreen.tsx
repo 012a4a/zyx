@@ -1,7 +1,6 @@
 import { SplitPane } from '../components/SplitPane';
 import { ONLINE } from '../backend/online';
 import { exportBackupFile, importBackupFile } from '../data/fileBackup';
-import { connectLastfm, disconnectLastfm, setLastfmOn, useLastfm } from '../music/lastfm';
 import { SUPPORT_ON } from '../data/support';
 import { IS_LAB } from '../data/variant';
 import { useScreenSize } from '../components/ScreenSize';
@@ -247,37 +246,8 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         },
       },
     ]);
-  // Last.fm (Seas): sign in once with your own Last.fm API account, then the switch turns logging on / off
-  const lastfm = useLastfm();
-  const askLastfm = () =>
-    Alert.prompt(t('lastfm.keyTitle'), t('lastfm.keyAsk'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('lastfm.next'),
-        onPress: (key?: string) =>
-          Alert.prompt(t('lastfm.secretTitle'), t('lastfm.secretAsk'), [
-            { text: t('common.cancel'), style: 'cancel' },
-            {
-              text: t('lastfm.signIn'),
-              onPress: async (secret?: string) => {
-                const r = await connectLastfm(key ?? '', secret ?? '');
-                Alert.alert(r.ok ? t('lastfm.connected', { user: r.user }) : t('lastfm.failed'), r.ok ? t('lastfm.connectedBody') : r.error);
-              },
-            },
-          ]),
-      },
-    ]);
-  const lastfmRow = lastfm.connected ? (
-    <>
-      <Row first left={<IconTile name="radio" />} title={t('lastfm.log')} hint={t('lastfm.as', { user: lastfm.user ?? '' }) + (lastfm.waiting ? ` · ${t('lastfm.waiting', { n: String(lastfm.waiting) })}` : '')} right={<Toggle value={lastfm.on} onChange={setLastfmOn} />} />
-      <Row left={<IconTile name="log-out" />} title={t('lastfm.signOut')} onPress={() => Alert.alert(t('lastfm.signOut'), t('lastfm.signOutAsk'), [{ text: t('common.cancel'), style: 'cancel' }, { text: t('lastfm.signOut'), style: 'destructive', onPress: disconnectLastfm }])} right={<Chevron />} />
-    </>
-  ) : (
-    <Row first left={<IconTile name="radio" />} title={t('lastfm.setUp')} hint={t('lastfm.setUpHint')} onPress={askLastfm} right={<Chevron />} />
-  );
   const library = (
     <>
-    <Group label="Last.fm" color={GROUP_COLORS.sky}>{lastfmRow}</Group>
     <Group label={t('backup.group')} color={GROUP_COLORS.lime}>
       <Row first left={<IconTile name="cloud-upload" />} title={t('backup.save')} hint={t('backup.saveHint')} onPress={backup} right={<Chevron />} />
       <Row left={<IconTile name="cloud-download" />} title={t('backup.restore')} hint={t('backup.restoreHint')} onPress={restore} right={<Chevron />} />

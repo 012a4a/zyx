@@ -12,9 +12,8 @@ import { Image as ExpoImage } from 'expo-image';
 import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
 import { engineOn, flog, fxPrefetch, fxTick, getLiveRate, setFxResolver } from './fxEngine';
-import { lastfmTick } from '../music/lastfm';
 import { startAutoDownload } from '../data/autoDownload';
-import { isSoundcloud, soundcloudRelated, soundcloudStreamUrl } from '../music/soundcloud';
+import { isSoundcloud, searchSoundcloud, soundcloudRelated, soundcloudStreamUrl } from '../music/soundcloud';
 import { archiveRelated, archiveUrl, isArchive } from '../music/archive';
 import './crossfade'; // nạp cài đặt Chuyển bài mượt
 import { bgStats, checkFrameLoop } from '../data/applog';
@@ -63,6 +62,24 @@ function resolveUrl(id: string): Promise<string> {
     .finally(() => urlPending.delete(id));
   urlPending.set(id, job);
   return job;
+}
+// Get a song's link ahead of time (the top search results), so tapping it starts at once. Skips songs that already
+// have one, and keeps it to a few calls so YouTube does not see a burst
+export function prefetchLink(id: string) {
+  if (!musicSupported || !id || localUri(id) || isArchive(id) || isSoundcloud(id) || cachedUrl(id) || urlPending.has(id)) return;
+  resolveUrl(id).catch(() => {});
+}
+// Seas (22/12, "work on any VPN / Wi-Fi"): when YouTube refuses this network (some VPNs and public Wi-Fi are blocked
+// even with PO tokens), play the same song from SoundCloud instead. Only a SoundCloud song of about the same length
+// (within 6 s, or 4 % for long ones) counts as the same song; nothing found → the usual error
+async function soundcloudStandIn(t: { title: string; artist?: string; duration?: number }): Promise<string | null> {
+  const list = await searchSoundcloud(`${t.artist ?? ''} ${t.title}`.trim(), 10);
+  const len = t.duration ?? 0;
+  const hit = len > 0 ? list.find((x) => Math.abs((x.duration ?? 0) - len) <= Math.max(6, len * 0.04)) : list[0];
+  if (!hit) return null;
+  const s = await soundcloudStreamUrl(hit.id);
+  flog(`YouTube refused → playing "${hit.title}" from SoundCloud`, 'music');
+  return s.url;
 }
 // Link đã có sẵn chưa (không gọi mạng): dùng để xếp bài trước vào trình phát cho nút Bài trước ở màn hình khoá
 function cachedUrl(id: string): string | null {
@@ -277,7 +294,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         await new Promise((r) => setTimeout(r, 120));
         if (id !== reqId.current) return;
       }
-      const uri = await resolveUrl(t.id);
+      let uri: string;
+      try {
+        uri = await resolveUrl(t.id);
+      } catch (e) {
+        // YouTube refused (not a removed song, and we are online): try the same song on SoundCloud
+        if (id !== reqId.current || (e as { unavailable?: boolean })?.unavailable || localUri(t.id) || isSoundcloud(t.id) || isArchive(t.id) || !(await isOnline())) throw e;
+        const alt = await soundcloudStandIn(t).catch(() => null);
+        if (!alt) throw e;
+        if (id === reqId.current) showToast('player.scStandIn');
+        uri = alt;
+      }
       if (id !== reqId.current) return; // đã bấm bài khác
       flog(`got link after ${Date.now() - t0}ms${uri.startsWith('file:') ? ' (downloaded song)' : ''}`, 'music');
       // Bài ngay trước trong hàng đợi (nếu đã có link) cũng được xếp vào trình phát, để nút Bài trước ở màn hình khoá dùng được
@@ -812,6 +839,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!musicSupported) return;
     setFxResolver(resolveUrl);
+    // Seas (22/12, "songs are slow to start"): the play session was only made on the first tap, so the first song of
+    // every launch waited for it. The iPhone reads YouTube's player in a moment: make the session soon after start-up
+    const warm = setTimeout(() => {
+      if (!ytmusic().hasSession()) ytmusic().getSession().catch(() => {});
+    }, 2500);
     startAutoDownload(); // liked songs download on Wi-Fi (Settings › Listening)
     const p = audio().getPlayer();
     const sub = p.addListener('playlistStatusUpdate', (s) => {
@@ -876,7 +908,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // Chế độ âm thanh (8D / Phòng hoà nhạc) bám theo trình phát chính
       fxTick(queueRef.current[indexRef.current]?.id ?? null, s.playing, s.currentTime, s.duration ?? 0, s.isBuffering);
       // Last.fm logging (Seas, off unless turned on in Settings)
-      lastfmTick(queueRef.current[indexRef.current], s.playing && !s.isBuffering, s.currentTime, s.duration ?? 0);
       // Chuyển bài mượt (crossfade 6 giây) — chỉ khi không bật bộ hiệu ứng
       if (s.isLoaded) audio().crossfadeTick(s.currentTime, s.duration ?? 0, s.playing, !engineOn() && !sleepBlocksCrossfade(), (m) => flog(m, 'music'));
       // Sleep timer (fade out, then pause; or pause at the end of this song). Counted as an app pause, not "stopped by the system"
@@ -922,7 +953,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         advanceRef.current(true);
       }
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(warm);
+      sub.remove();
+    };
   }, []);
 
   // Trình phát tự đổi bài (hết bài thì sang bài đã xếp sẵn, hoặc bấm Bài trước / Bài sau ở màn hình khoá):
