@@ -13,6 +13,7 @@
 // Motion: the panel slides in on a no-bounce spring (~300 ms); the rows fade in one after another; Reduce Motion
 // turns it into a plain fade.
 import React, { useEffect, useState } from 'react';
+import { ONLINE } from '../backend/online';
 import { SUPPORT_ON } from '../data/support';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from './T';
@@ -192,10 +193,12 @@ export function AccountDrawer() {
     <>
               {/* 10/12, Tyson's order: Notifications | My QR, Import | Streak, the wide My Collection tile, History | Settings */}
               <View style={{ gap: GAP }}>
-                <View style={{ flexDirection: 'row', gap: GAP }}>
-                  {tile(T.noti, rowH)}
-                  {tile(T.qr, rowH)}
-                </View>
+                {ONLINE && (
+                  <View style={{ flexDirection: 'row', gap: GAP }}>
+                    {tile(T.noti, rowH)}
+                    {tile(T.qr, rowH)}
+                  </View>
+                )}
                 <View style={{ flexDirection: 'row', gap: GAP }}>
                   {tile(T.import, rowH)}
                   {tile(T.streak, rowH)}

@@ -1,4 +1,5 @@
 import { useRenderProbe } from '../components/JankMonitor';
+import { ONLINE } from '../backend/online';
 import { SUPPORT_ON } from '../data/support';
 import { registerBenchScroll } from '../debug/bench';
 import { EdgeFade } from '../components/kit/EdgeFade';
@@ -908,7 +909,7 @@ export function HomeScreen() {
   const t = useT();
   const pad = useContentInsets();
   const { push } = useNav();
-  const [tab, setTabState] = useState<HomeTab>(lastHomeTab === 'rooms' ? 'forYou' : lastHomeTab);
+  const [tab, setTabState] = useState<HomeTab>(!ONLINE || lastHomeTab === 'rooms' ? 'forYou' : lastHomeTab);
   const builtTabs = useRef(new Set<string>()); // Home tabs already built: kept and only hidden when another is open (07/12)
   const tabChanged = useRef(false); // false until the first tab change, so opening the app does not slide
   const tabDir = useRef<1 | -1>(1); // which way the last tab change went, so the new content slides in from that side
@@ -965,6 +966,7 @@ export function HomeScreen() {
     []
   );
   const offline = useOffline();
+  const social = ONLINE && !offline; // Community / Rooms need the server and a connection
   // Top row (07/12): Donate on the left, Live / Song / Feed in the middle, the filter + avatar capsule on the right.
   // The capsule and the bar stay at the top while the page scrolls; the bar shrinks to a pill next to the capsule.
   // The capsule's three lines open "Edit Home" (show / hide and reorder sections; it left Settings)
@@ -1065,15 +1067,15 @@ export function HomeScreen() {
       <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} onDonate={SUPPORT_ON ? openSupport : undefined} fontStyle={df} />
       {/* room for Alex's speech bubble, which floats over this spot (AlexBubble below) */}
       {!landscape && <View style={{ height: bubbleH + 6 }} />}
-      {!offline && landscape && (
+      {social && landscape && (
         <View style={{ marginTop: 14 }}>
           <HomeSwitcher value={tab} onChange={setTab} floating={false} />
         </View>
       )}
     </Animated.View>
   );
-  const community = tab === 'community' && !offline;
-  const rooms = tab === 'rooms' && !offline;
+  const community = tab === 'community' && social;
+  const rooms = tab === 'rooms' && social;
   const blocks = (list: HomeSection[], from: 'up' | 'left' | 'right', first = 1) =>
     list.map((s, i) => (
       <Animated.View key={s} entering={enter(i + first, from)} style={{ marginTop: i === 0 ? 0 : 30 }}>
@@ -1113,7 +1115,7 @@ export function HomeScreen() {
 
   // The one Live / Song / Feed bar (portrait, online only): rides with the list, sticks under the status bar, shrinks to
   // a pill while scrolling down (HomeSwitcher.tsx)
-  const pill = offline ? null : (
+  const pill = !social ? null : (
     <HomeSwitcher
       value={tab}
       onChange={(v) => {

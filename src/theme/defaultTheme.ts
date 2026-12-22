@@ -1,4 +1,5 @@
 import { Theme } from './types';
+import { ONLINE } from '../backend/online';
 import { PRESETS } from './presets';
 
 export const defaultTheme: Theme = {
@@ -20,7 +21,7 @@ export const defaultTheme: Theme = {
   effects: { ambient: { snow: true, green: true, ocean: true, latte: true, sakura: true, meteor: true, starry: true, aurora: true, smoke: true }, meteorLevel: 1, smokeTone: 'coffee', smokeSpeed: 1 },
   dock: {
     position: 'bottom',
-    items: ['home', 'search', 'library', 'live'],
+    items: ONLINE ? ['home', 'search', 'library', 'live'] : ['home', 'search', 'library', 'settings'],
     labels: true,
     rimLight: true,
     mode: 'bar',
