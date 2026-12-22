@@ -12,6 +12,7 @@ import { log } from './applog';
 // seasonal ones in calendar order. Names are shown as plain English text on purpose (they are brand-like names).
 // `labelKey` is only used by the default entry, so it still follows the app language.
 // by: who drew it (partner icons), shown under the name
+const SEAS_ONE_ICON = true;
 export type AppIcon = { id: string | null; label: string; labelKey?: StringKey; preview: ImageSourcePropType; by?: string };
 export const APP_ICONS: AppIcon[] = [
   { id: null, label: 'Default', labelKey: 'appIcon.default', preview: require('../../assets/app-icons/previews/default.png') },
@@ -102,7 +103,9 @@ type NativeIcons = {
 // crash. There the App icon row is simply hidden.
 const native = requireOptionalNativeModule<NativeIcons>('ExpoAlternateAppIcons');
 
+// Seas: one icon (its own art). The collection here is ZYX's "Z" logo icons, no longer built into the app (app.json)
 export function appIconsAvailable(): boolean {
+  if (SEAS_ONE_ICON) return false;
   return !!native?.supportsAlternateIcons;
 }
 
