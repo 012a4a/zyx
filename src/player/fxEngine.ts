@@ -84,7 +84,18 @@ let vocals = false;
 let uiVocals = false;
 let loud = false;
 let uiLoud = false;
-const toneOn = () => bass !== 'off' || vocals || loud;
+// Equalizer (Seas): bass / mid / treble, each -6..+6 dB in steps of 2
+export type FxEq = readonly [number, number, number];
+export const EQ_STEPS = [-6, -4, -2, 0, 2, 4, 6] as const;
+const EQ_KEY = 'seas:fxEq';
+const FLAT: FxEq = [0, 0, 0];
+let eq: FxEq = FLAT;
+let uiEq: FxEq = FLAT;
+const eqKey = (e: FxEq) => e.join(',');
+const eqOn = () => eq.some((x) => x !== 0);
+// boosting a band turns the whole output down a bit, so a +6 dB band doesn't push into the limiter
+const eqTrim = () => Math.pow(10, (-Math.max(0, ...eq) * 0.6) / 20);
+const toneOn = () => bass !== 'off' || vocals || loud || eqOn();
 // Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ HOẶC bass / vocals / loudness
 export const engineOn = () => mode !== 'off' || speed !== 'normal' || toneOn();
 AsyncStorage.getItem(SPEED_KEY)
@@ -107,12 +118,14 @@ AsyncStorage.getItem(BASS_KEY)
     }
   })
   .catch(() => {});
-AsyncStorage.multiGet([VOCALS_KEY, LOUD_KEY])
-  .then(([[, v], [, l]]) => {
+AsyncStorage.multiGet([VOCALS_KEY, LOUD_KEY, EQ_KEY])
+  .then(([[, v], [, l], [, e]]) => {
     if (!fxSupported()) return;
     vocals = uiVocals = v === '1';
     loud = uiLoud = l === '1';
-    if (vocals || loud) modeListeners.forEach((f) => f());
+    const saved = e ? (JSON.parse(e) as number[]) : null;
+    if (saved?.length === 3 && saved.every((x) => typeof x === 'number' && Math.abs(x) <= 6)) eq = uiEq = [saved[0], saved[1], saved[2]];
+    if (vocals || loud || eqOn()) modeListeners.forEach((f) => f());
   })
   .catch(() => {});
 // ---------- What the user picked vs what the engine runs ----------
@@ -138,7 +151,7 @@ function scheduleCommit() {
     }
     if (uiSpeed !== speed) engineSetSpeed(uiSpeed);
     if (uiMode !== mode) engineSetMode(uiMode);
-    if (uiBass !== bass || uiVocals !== vocals || uiLoud !== loud) engineSetTone();
+    if (uiBass !== bass || uiVocals !== vocals || uiLoud !== loud || eqKey(uiEq) !== eqKey(eq)) engineSetTone();
   };
   settleTimer = setTimeout(run, SETTLE_MS);
 }
@@ -372,17 +385,43 @@ function useUi<T>(get: () => T): T {
 }
 export const useFxVocals = () => useUi(() => uiVocals);
 export const useFxLoud = () => useUi(() => uiLoud);
+export const getFxEq = () => uiEq;
+export const useFxEq = () => useUi(() => uiEq);
+// band: 0 bass, 1 mid, 2 treble
+export function setFxEq(band: 0 | 1 | 2, db: number) {
+  if (db !== 0 && !fxSupported()) {
+    showToast('fx.needBuild');
+    return;
+  }
+  if (uiEq[band] === db) return;
+  const next = [...uiEq] as [number, number, number];
+  next[band] = db;
+  uiEq = next;
+  AsyncStorage.setItem(EQ_KEY, JSON.stringify(uiEq)).catch(() => {});
+  modeListeners.forEach((l) => l());
+  scheduleCommit();
+}
+export function resetFxEq() {
+  if (!eqKey(uiEq).match(/[1-9]/)) return;
+  uiEq = FLAT;
+  AsyncStorage.setItem(EQ_KEY, JSON.stringify(uiEq)).catch(() => {});
+  modeListeners.forEach((l) => l());
+  scheduleCommit();
+}
 // Glide every tone filter to the current settings
 function applyTone(seconds = 0.4) {
   const c = ctx;
-  if (!c || !bassShelf || !bassPunch || !vocalMud || !vocalPresence || !bassTrim) return;
+  if (!c || !bassShelf || !bassPunch || !vocalMud || !vocalPresence || !bassTrim || !eqLow || !eqMid || !eqHigh) return;
   const t0 = c.currentTime;
   const targets = [
     [bassShelf.gain, BASS_SHELF_DB[bass]],
     [bassPunch.gain, BASS_PUNCH_DB[bass]],
     [vocalMud.gain, vocals ? -2.5 : 0],
     [vocalPresence.gain, vocals ? 4 : 0],
-    [bassTrim.gain, BASS_TRIM[bass] * (vocals ? 0.9 : 1) * (loud ? LOUD_GAIN : 1)],
+    [eqLow.gain, eq[0]],
+    [eqMid.gain, eq[1]],
+    [eqHigh.gain, eq[2]],
+    [bassTrim.gain, outGain()],
   ] as const;
   for (const [param, v] of targets) {
     param.cancelScheduledValues(t0);
@@ -391,13 +430,14 @@ function applyTone(seconds = 0.4) {
   }
 }
 function engineSetTone() {
-  if (uiBass === bass && uiVocals === vocals && uiLoud === loud) return;
+  if (uiBass === bass && uiVocals === vocals && uiLoud === loud && eqKey(uiEq) === eqKey(eq)) return;
   const wasOn = engineOn();
   const live = wasOn && mix > 0.5 && !!source && source.id === curId;
   bass = uiBass;
   vocals = uiVocals;
   loud = uiLoud;
-  flog(`tone → bass ${bass}, clear vocals ${vocals ? 'on' : 'off'}, loudness ${loud ? 'on' : 'off'}`);
+  eq = uiEq;
+  flog(`tone → bass ${bass}, clear vocals ${vocals ? 'on' : 'off'}, loudness ${loud ? 'on' : 'off'}, eq ${eqKey(eq)}`);
   applyTone();
   if (!wasOn) {
     // first effect turned on: the engine takes over the sound (same as turning on 8D)
@@ -526,7 +566,11 @@ let bassShelf: Biquad | null = null; // bass boost (low shelf)
 let bassPunch: Biquad | null = null; // bass boost: the 55 Hz bump
 let vocalMud: Biquad | null = null; // clear vocals: 250 Hz cut
 let vocalPresence: Biquad | null = null; // clear vocals: 3 kHz lift
+let eqLow: Biquad | null = null; // equalizer: bass (low shelf 200 Hz)
+let eqMid: Biquad | null = null; // equalizer: mid (1 kHz)
+let eqHigh: Biquad | null = null; // equalizer: treble (high shelf 5 kHz)
 let bassTrim: Node | null = null; // output level: keeps the boosts from clipping, and Loudness
+const outGain = () => BASS_TRIM[bass] * (vocals ? 0.9 : 1) * (loud ? LOUD_GAIN : 1) * eqTrim();
 // A soft limiter: straight line up to 0.8, then rounds off smoothly to 1 (a peak is squashed, not cut off with a crackle)
 function limiterCurve() {
   const n = 2048;
@@ -575,6 +619,16 @@ function context(): Ctx | null {
     vocalPresence.type = 'peaking';
     vocalPresence.frequency.value = 3000;
     vocalPresence.Q.value = 0.9;
+    eqLow = ctx.createBiquadFilter();
+    eqLow.type = 'lowshelf';
+    eqLow.frequency.value = 200;
+    eqMid = ctx.createBiquadFilter();
+    eqMid.type = 'peaking';
+    eqMid.frequency.value = 1000;
+    eqMid.Q.value = 0.7;
+    eqHigh = ctx.createBiquadFilter();
+    eqHigh.type = 'highshelf';
+    eqHigh.frequency.value = 5000;
     bassTrim = ctx.createGain();
     const limiter = ctx.createWaveShaper();
     limiter.curve = limiterCurve();
@@ -584,7 +638,10 @@ function context(): Ctx | null {
     bassShelf.connect(bassPunch);
     bassPunch.connect(vocalMud);
     vocalMud.connect(vocalPresence);
-    vocalPresence.connect(bassTrim);
+    vocalPresence.connect(eqLow);
+    eqLow.connect(eqMid);
+    eqMid.connect(eqHigh);
+    eqHigh.connect(bassTrim);
     bassTrim.connect(limiter);
     limiter.connect(duckNode);
     // start at the saved settings (no glide)
@@ -592,7 +649,10 @@ function context(): Ctx | null {
     bassPunch.gain.value = BASS_PUNCH_DB[bass];
     vocalMud.gain.value = vocals ? -2.5 : 0;
     vocalPresence.gain.value = vocals ? 4 : 0;
-    bassTrim.gain.value = BASS_TRIM[bass] * (vocals ? 0.9 : 1) * (loud ? LOUD_GAIN : 1);
+    eqLow.gain.value = eq[0];
+    eqMid.gain.value = eq[1];
+    eqHigh.gain.value = eq[2];
+    bassTrim.gain.value = outGain();
     duckNode.connect(ctx.destination);
     audio().onUserVolume(() => setMix(mix, 0.05));
   } catch (e) {

@@ -107,6 +107,16 @@ function useGenres() {
 // Lưu Promise thay vì kết quả: gõ lại đúng chữ đang chờ thì dùng chung request, không gửi thêm.
 const suggestCache = new Map<string, Promise<Suggestions>>();
 const searchCache = new Map<string, Promise<SearchResults>>();
+// All (Seas): SoundCloud and free music too, loaded next to YouTube's results and shown under them when they arrive
+type Extra = { sc: Track[]; free: Track[] };
+const extraCache = new Map<string, Promise<Extra>>();
+const getExtra = (q: string) =>
+  cached(extraCache, norm(q), () =>
+    Promise.all([
+      (require('../music/soundcloud') as typeof import('../music/soundcloud')).searchSoundcloud(q.trim(), 12).catch(() => [] as Track[]),
+      (require('../music/archive') as typeof import('../music/archive')).searchArchive(q.trim(), 3).catch(() => [] as Track[]),
+    ]).then(([sc, free]) => ({ sc, free }))
+  );
 
 function cached<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
@@ -186,6 +196,7 @@ export function SearchScreen() {
   const [suggestBusy, setSuggestBusy] = useState(false);
   const [kind, setKind] = useState<SearchKind>('all'); // đang lọc theo loại nào
   const [results, setResults] = useState<SearchResults | null>(null);
+  const [extra, setExtra] = useState<(Extra & { key: string }) | null>(null);
   const [resultsFor, setResultsFor] = useState<string | null>(null); // kết quả đang hiện là của từ khoá + loại nào ("all:abc")
   const [resultsBusy, setResultsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -253,6 +264,10 @@ export function SearchScreen() {
     setMode('results');
     setError(null);
     setResultsBusy(true);
+    if (k === 'all')
+      getExtra(q).then((x) => {
+        if (latestSearch.current === key) setExtra({ ...x, key });
+      });
     getResults(q, k)
       .then((r) => {
         if (latestSearch.current !== key) return;
@@ -694,8 +709,11 @@ export function SearchScreen() {
               const albums = kind === 'all' || kind === 'album' ? results.albums.slice(0, all ? 6 : 40) : [];
               const libs = all ? libResults : [];
               const top = all ? results.top : undefined;
-              const playable = [...songs, ...videos];
-              if (!top && !artists.length && !songs.length && !videos.length && !albums.length && !libs.length) {
+              const ex = all && extra?.key === `all:${query.trim()}` ? extra : null;
+              const scSongs = ex?.sc.slice(0, 5) ?? [];
+              const freeSongs = ex?.free.slice(0, 4) ?? [];
+              const playable = [...songs, ...videos, ...scSongs, ...freeSongs];
+              if (!top && !artists.length && !songs.length && !videos.length && !albums.length && !libs.length && !scSongs.length && !freeSongs.length) {
                 return <Text style={{ color: textSecondary }}>{tr('search.nothing', { q: query.trim() })}</Text>;
               }
               // Tiêu đề nhóm: ở Tất cả thì nhóm nào cũng có; ở Bài hát chỉ cần tiêu đề "Video" để tách khỏi bài hát
@@ -752,6 +770,10 @@ export function SearchScreen() {
                   ))}
                   {videos.length > 0 && head(tr('search.fromYoutube'), true)}
                   {videos.map((t) => songRow(t, 'YouTube'))}
+                  {scSongs.length > 0 && head(tr('search.fromSoundcloud'), true)}
+                  {scSongs.map((t) => songRow(t, 'SoundCloud'))}
+                  {freeSongs.length > 0 && head(tr('search.fromFree'), true)}
+                  {freeSongs.map((t) => songRow(t, tr('search.filter.free')))}
                   {albums.length > 0 && head(tr('search.filter.album'))}
                   {albums.map(cardRow)}
                   {libs.length > 0 && head(tr('search.inLibrary'))}

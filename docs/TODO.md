@@ -42,6 +42,9 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] Listening stats kept on the phone ("Wrapped" style) — done: Your stats card on the Your Museum page (month / year / all time)
 
 ## Done (not yet tested on a phone)
+- [x] Download liked songs on Wi-Fi (Settings › Listening, on by default)
+- [x] Search › All shows SoundCloud and free music under the YouTube results
+- [x] Equalizer: bass / mid / treble, -6..+6 dB (sound menu › Equalizer)
 - [x] Renamed to Seas (name, app ID `com.seasplayer.app`, `seas://` links, README with credit to ZYX)
 - [x] Cut off from the original author's services: server, automatic updates, crash reports, donation links, the log upload
 - [x] Offline mode: no server, always a guest, no sign-in screen; Feed, Live, notifications, friend QR codes hidden

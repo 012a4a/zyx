@@ -13,6 +13,7 @@ import { showToast } from '../components/toastBridge';
 import { isOnline, useOffline as useOfflineState } from '../data/net';
 import { engineOn, flog, fxPrefetch, fxTick, getLiveRate, setFxResolver } from './fxEngine';
 import { lastfmTick } from '../music/lastfm';
+import { startAutoDownload } from '../data/autoDownload';
 import { isSoundcloud, soundcloudRelated, soundcloudStreamUrl } from '../music/soundcloud';
 import { archiveRelated, archiveUrl, isArchive } from '../music/archive';
 import './crossfade'; // nạp cài đặt Chuyển bài mượt
@@ -811,6 +812,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!musicSupported) return;
     setFxResolver(resolveUrl);
+    startAutoDownload(); // liked songs download on Wi-Fi (Settings › Listening)
     const p = audio().getPlayer();
     const sub = p.addListener('playlistStatusUpdate', (s) => {
       // Nghe tiếp từ lần trước: bài đã nạp xong thì tua tới chỗ đang nghe dở
