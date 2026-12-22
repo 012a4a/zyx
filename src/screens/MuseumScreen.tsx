@@ -31,6 +31,7 @@ import { pickSquareImage } from '../data/images';
 import { getListeningStreak, getMuseumDay, getMuseumMonth, kvGet, kvSet, useDbVersion } from '../data/db';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useOpenContext } from './openContext';
+import { YourStats } from '../components/YourStats';
 
 const PAD = 16;
 const pickKey = (day: string) => `museum:pick:${day}`;
@@ -237,6 +238,7 @@ export function MuseumScreen() {
             <Text style={{ color: textSecondary, fontSize: 14, marginTop: 12 }}>{t('museum.nothingToday')}</Text>
           )}
         </View>
+        <YourStats />
     </>
   );
 

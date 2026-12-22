@@ -2,7 +2,7 @@
 // builds a new playlist in the same order. Songs it can't find are listed so the user can look for them by hand.
 // Opened from the + button on the profile (Library) and from Settings
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -13,6 +13,7 @@ import { Chevron, Group, GROUP_COLORS, PageHeader, Row } from '../components/Set
 import { log } from '../data/applog';
 import { addToPlaylist, createPlaylist, setPlaylistDescription } from '../data/db';
 import { fetchSpotifyList, matchAll, type SpotifyList, type SpotifyTrack } from '../music/spotifyImport';
+import { fetchLikedSongs, forgetSpotifyClientId, getSpotifyClientId } from '../music/spotifyLiked';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import { Tap } from '../components/Tap';
 
@@ -73,6 +74,11 @@ export function ImportScreen() {
     if (gone.current) return;
     if (!list) return setStep({ s: 'error', msg: t('import.badLink') });
     if (!list.tracks.length) return setStep({ s: 'error', msg: t('import.empty') });
+    await importList(list);
+  };
+
+  // Match a Spotify list's songs in Seas and save them as a new playlist (a playlist / album link, or Liked Songs)
+  const importList = async (list: SpotifyList) => {
     setStep({ s: 'matching', list, done: 0, found: 0 });
     const t0 = Date.now();
     const got = await matchAll(list.tracks, (done, found) => !gone.current && setStep({ s: 'matching', list: list!, done, found }), () => gone.current);
@@ -95,6 +101,37 @@ export function ImportScreen() {
     });
     log('music', `spotify import: "${list.name}" added ${added}/${got.length} (${added - repeats.length} new, ${repeats.length} repeats, ${missing.length} not found)${list.cut ? ` · Spotify stopped at ${list.cut.at}, wait ${list.cut.waitSec ?? '?'}s` : ''} in ${Math.round((Date.now() - t0) / 1000)}s`);
     setStep({ s: 'done', list, playlistId: id, added, repeats, missing });
+  };
+
+  // Spotify Liked Songs (Seas): sign in to Spotify with your own free developer app's Client ID (asked once)
+  const importLiked = async (askId = false) => {
+    if (busy) return;
+    if (!musicSupported) return setStep({ s: 'error', msg: t('import.unsupported') });
+    const saved = askId ? null : await getSpotifyClientId();
+    if (!saved) {
+      return Alert.prompt(t('import.likedIdTitle'), t('import.likedIdAsk'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('lastfm.signIn'), onPress: (id?: string) => id?.trim() && runLiked(id) },
+      ]);
+    }
+    runLiked(saved);
+  };
+  const runLiked = async (clientId: string) => {
+    setStep({ s: 'reading' });
+    let r: Awaited<ReturnType<typeof fetchLikedSongs>>;
+    try {
+      r = await fetchLikedSongs(clientId);
+    } catch (e) {
+      r = { ok: false, error: String((e as Error)?.message ?? e) };
+    }
+    if (gone.current) return;
+    if (!r.ok) {
+      log('error', `spotify liked: ${r.error}`);
+      return setStep({ s: 'error', msg: r.error });
+    }
+    if (!r.list.tracks.length) return setStep({ s: 'error', msg: t('import.empty') });
+    log('music', `spotify liked: read ${r.list.tracks.length} of ${r.list.total} songs`);
+    await importList(r.list);
   };
 
   // YouTube Music (05/12): the songs are already in Seas' catalogue, so no matching: copy them in order (up to 1000)
@@ -160,6 +197,11 @@ export function ImportScreen() {
               <Text style={{ color: onAccent, fontWeight: '800', fontSize: 15 }}>{t('import.go')}</Text>
             </Tap>
           </View>
+        </Group>
+
+        <Group label={t('import.likedGroup')} color={GROUP_COLORS.pink}>
+          <Row first left={<Ionicons name="heart" size={20} color={accent} />} title={t('import.liked')} hint={t('import.likedHint')} onPress={() => importLiked()} right={<Chevron />} />
+          <Row title={t('import.likedNewId')} onPress={() => (forgetSpotifyClientId(), importLiked(true))} right={<Chevron />} />
         </Group>
 
         {step.s === 'reading' && <Text style={{ color: textSecondary, marginTop: 16 }}>{t('import.reading')}</Text>}

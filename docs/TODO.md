@@ -26,20 +26,20 @@ Seas is a personal, offline fork of ZYX for iPhone: English only, no server, mus
 - [x] **Clear vocals** and **Loudness** next to Bass boost in the sound menu
 
 ## Next: Last.fm
-- [ ] **Last.fm logging (scrobbling)**, with an on / off switch in Settings: sends "now playing" when a song starts and "played" after half of it (or 4 minutes); plays made offline are sent later. For Discord: add the .fmbot app to your Discord account ("Add to my apps"), `/login` once, then `/fm` shows what you play
+- [x] **Last.fm logging (scrobbling)**, with an on / off switch in Settings: sends "now playing" when a song starts and "played" after half of it (or 4 minutes); plays made offline are sent later. For Discord: add the .fmbot app to your Discord account ("Add to my apps"), `/login` once, then `/fm` shows what you play — done: Settings › Last.fm (needs your own free Last.fm API account; key + secret typed once)
 
 ## Ideas
 - [ ] **Discord status ("Listening to Seas")**: iPhone apps cannot set a Discord status (Discord only allows that from a computer). Possible way: Seas scrobbles to Last.fm, and a Last.fm-to-Discord tool shows the song (needs a computer running, or a Discord bot)
 
 ## Next: more music
-- [ ] **SoundCloud**: search and play SoundCloud songs (remixes, sped up / slowed edits, indie) next to YouTube. Unofficial access like YouTube's, so it can break when SoundCloud changes things
-- [ ] **Free music sources**: Internet Archive and Jamendo (free and legal, stable, mostly lesser-known artists), in Search
-- [ ] **Spotify Liked Songs**: playlists already import from a link (Library › Import). Liked Songs is private, so it needs a Spotify sign-in (a free Spotify developer app, one-time setup). Works today without that: on Spotify, select all Liked Songs, add them to a new playlist, import its link
+- [x] **SoundCloud**: search and play SoundCloud songs (remixes, sped up / slowed edits, indie) next to YouTube. Unofficial access like YouTube's, so it can break when SoundCloud changes things — done: Search › SoundCloud
+- [x] **Free music sources**: Internet Archive and Jamendo (free and legal, stable, mostly lesser-known artists), in Search — done: Search › Free (Internet Archive). Jamendo skipped: it needs a developer key
+- [x] **Spotify Liked Songs**: playlists already import from a link (Library › Import). Liked Songs is private, so it needs a Spotify sign-in (a free Spotify developer app, one-time setup). Works today without that: on Spotify, select all Liked Songs, add them to a new playlist, import its link — done: Library › Import › Import my Liked Songs (needs your own free Spotify developer app)
 
 ## Later
-- [ ] Rename the "ZYX" dock style (still ZYX's own design) or replace it
-- [ ] Home-screen widget (what's playing, skip): needs native code, test on the phone
-- [ ] Listening stats kept on the phone ("Wrapped" style)
+- [x] Rename the "ZYX" dock style (still ZYX's own design) or replace it — done: it is called Seas
+- [ ] Home-screen widget (what's playing, skip): needs a native widget extension. Apps run inside LiveContainer cannot show home-screen widgets, so this only makes sense with a normal sideload (SideStore / AltStore)
+- [x] Listening stats kept on the phone ("Wrapped" style) — done: Your stats card on the Your Museum page (month / year / all time)
 
 ## Done (not yet tested on a phone)
 - [x] Renamed to Seas (name, app ID `com.seasplayer.app`, `seas://` links, README with credit to ZYX)

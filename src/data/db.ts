@@ -234,6 +234,70 @@ export function getTopTracks(days = 30, limit = 10): { track: Track; plays: numb
   });
 }
 
+// Your stats (Seas, "Wrapped" style), for plays since `since` (ms; 0 = all time). Minutes count each play as the
+// song's length, like the Museum calendar. An artist is the first name of a track's artist line ("A, B" counts for A)
+export type ListeningSummary = {
+  minutes: number;
+  plays: number;
+  songs: number;
+  artists: number;
+  days: number;
+  topTracks: { track: Track; plays: number }[];
+  topArtists: { artist: string; plays: number; minutes: number; seed: Track }[];
+  hour: number | null; // the hour of the day you play most (0-23)
+};
+export function getListeningSummary(since: number): ListeningSummary {
+  const empty: ListeningSummary = { minutes: 0, plays: 0, songs: 0, artists: 0, days: 0, topTracks: [], topArtists: [], hour: null };
+  return safe(empty, (d) => {
+    const main = "TRIM(CASE WHEN instr(t.artist, ',') > 0 THEN substr(t.artist, 1, instr(t.artist, ',') - 1) ELSE t.artist END)";
+    const tot = d.getFirstSync<{ secs: number | null; plays: number; songs: number; days: number }>(
+      `SELECT SUM(t.duration) AS secs, COUNT(*) AS plays, COUNT(DISTINCT h.track_id) AS songs, COUNT(DISTINCT ${dayExpr}) AS days
+       FROM play_history h JOIN tracks t ON t.id = h.track_id WHERE h.played_at >= ?`,
+      [since]
+    );
+    if (!tot?.plays) return empty;
+    const nArtists = d.getFirstSync<{ n: number }>(
+      `SELECT COUNT(DISTINCT ${main}) AS n FROM play_history h JOIN tracks t ON t.id = h.track_id WHERE h.played_at >= ? AND t.artist <> '' AND t.artist <> 'My files'`,
+      [since]
+    );
+    const tracks = d.getAllSync<TrackRow & { plays: number; last: number }>(
+      `SELECT t.*, COUNT(*) AS plays, MAX(h.played_at) AS last FROM play_history h JOIN tracks t ON t.id = h.track_id
+       WHERE h.played_at >= ? GROUP BY h.track_id ORDER BY plays DESC, last DESC LIMIT 5`,
+      [since]
+    );
+    const arts = d.getAllSync<{ who: string; plays: number; secs: number | null }>(
+      `SELECT ${main} AS who, COUNT(*) AS plays, SUM(t.duration) AS secs FROM play_history h JOIN tracks t ON t.id = h.track_id
+       WHERE h.played_at >= ? AND t.artist <> '' AND t.artist <> 'My files' GROUP BY who ORDER BY plays DESC LIMIT 5`,
+      [since]
+    );
+    const topArtists = arts
+      .map((a) => {
+        const seed = d.getFirstSync<TrackRow>(
+          `SELECT t.* FROM play_history h JOIN tracks t ON t.id = h.track_id
+           WHERE h.played_at >= ? AND ${main} = ? GROUP BY h.track_id ORDER BY COUNT(*) DESC LIMIT 1`,
+          [since, a.who]
+        );
+        return seed ? { artist: a.who, plays: a.plays, minutes: Math.round((a.secs ?? 0) / 60), seed: rowToTrack(seed) } : null;
+      })
+      .filter((x): x is ListeningSummary['topArtists'][number] => !!x);
+    const hr = d.getFirstSync<{ hour: string }>(
+      `SELECT strftime('%H', h.played_at / 1000, 'unixepoch', 'localtime') AS hour FROM play_history h WHERE h.played_at >= ?
+       GROUP BY hour ORDER BY COUNT(*) DESC LIMIT 1`,
+      [since]
+    );
+    return {
+      minutes: Math.round((tot.secs ?? 0) / 60),
+      plays: tot.plays,
+      songs: tot.songs,
+      artists: nArtists?.n ?? 0,
+      days: tot.days,
+      topTracks: tracks.map((r) => ({ track: rowToTrack(r), plays: r.plays })),
+      topArtists,
+      hour: hr ? Number(hr.hour) : null,
+    };
+  });
+}
+
 // Nghệ sĩ nghe nhiều nhất trong `days` ngày gần đây, kèm bài nghe nhiều nhất của họ (làm hạt giống cho mix)
 export function getTopArtists(days = 30, limit = 4): { artist: string; plays: number; seed: Track }[] {
   return safe([], (d) => {
