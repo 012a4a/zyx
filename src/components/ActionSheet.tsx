@@ -217,14 +217,6 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
         },
       },
       {
-        // Mở màn soạn bài, bài hát đã được đính kèm sẵn
-        label: t('sheet.postToProfile'),
-        icon: 'create-outline',
-        run: () => {
-          setTimeout(() => openComposer({ kind: 'song', id: track.id, title: track.title, subtitle: track.artist, thumb: track.thumb, source: 'yt', track }), 250);
-        },
-      },
-      {
         label: t(isLiked ? 'sheet.removeLibrary' : 'sheet.addLibrary'),
         icon: isLiked ? 'checkmark-circle' : 'add-circle-outline',
         on: isLiked,

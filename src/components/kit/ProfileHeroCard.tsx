@@ -32,11 +32,12 @@ export type ProfileStat = { value: string; label: string };
 export type ProfileRound = { icon: Icon; label: string; onPress: () => void };
 
 export function ProfileHeroCard({
-  cover, wall, avatar, avatarColor, name, tag, status, online, sub, stats, main, rounds, onAvatar, onCover, frame, compact,
+  cover, wall, avatar, avatarColor, name, tag, status, online, sub, stats, main, rounds, onAvatar, onCover, frame, compact, bare,
 }: {
   // compact (Library sideways, 10/12): no tall cover strip on top and no notch; followers / following become one line
   // under the name, and the card frame's ornaments are left out (the avatar frame stays). The card fits a short screen
   compact?: boolean;
+  bare?: boolean; // Seas: no card behind the profile, the theme background shows through; text in the theme's colour
   sub?: string; // one small line under the name ("31.3 hours this month")
   frame?: null; // Seas: profile frames are gone
   cover?: string;
@@ -58,6 +59,7 @@ export function ProfileHeroCard({
   const ink = popMode.ink;
   const { accent, onAccent, text, textSecondary } = theme.colors;
   const premium = false;
+  const fg = bare ? text : '#FFFFFF';
   const cardFrame = false;
   const coverLeft = false;
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -86,9 +88,9 @@ export function ProfileHeroCard({
     <View
       onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; if (Math.abs(w - box.w) > 0.5 || Math.abs(h - box.h) > 0.5) setBox({ w, h }); }}
       // with the notch the card has no fill or shadow of its own: both would fill the notch (a box-shadow is a plain rectangle)
-      style={[styles.card, pop ? { backgroundColor: wall, borderWidth: 2.5, borderColor: ink, boxShadow: `4px 4px 0px ${ink}` } : null]}
+      style={[styles.card, pop && !bare ? { backgroundColor: wall, borderWidth: 2.5, borderColor: ink, boxShadow: `4px 4px 0px ${ink}` } : null]}
     >
-      {(() => {
+      {!bare && (() => {
         const face = (
           <View style={[StyleSheet.absoluteFill, { borderRadius: pop ? 29.5 : RO, overflow: 'hidden', backgroundColor: wall }]}>
             {!!cover && <Image source={{ uri: cover }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
@@ -103,7 +105,7 @@ export function ProfileHeroCard({
           </MaskView>
         );
       })()}
-      <View style={{ height: compact ? 26 : 110 }}>
+      <View style={{ height: compact || bare ? 12 : 110 }}>
         {onCover && (
           <Tap kind="button" radius={18} onPress={onCover} hitSlop={8} accessibilityLabel="Cover" style={[styles.coverBtn, onImagePill(), coverLeft && { right: undefined, left: 12 }]}>
             <Ionicons name="camera-outline" size={17} color={onImageText()} />
@@ -118,17 +120,17 @@ export function ProfileHeroCard({
         ) : (
           avatarEl
         )}
-        <Text numberOfLines={1} style={[styles.name, premium && { marginTop: 34 }]}>
+        <Text numberOfLines={1} style={[styles.name, { color: fg }, premium && { marginTop: 34 }]}>
           {name}
           {!!tag && <Text style={{ opacity: 0.45, fontWeight: '600' }}>{` #${tag}`}</Text>}
         </Text>
         {!!status && (
           <View style={styles.status}>
-            <Ionicons name="stats-chart" size={11} color="#FFFFFF" />
-            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 13, flexShrink: 1 }}>{status}</Text>
+            <Ionicons name="stats-chart" size={11} color={fg} />
+            <Text numberOfLines={1} style={{ color: fg, fontSize: 13, flexShrink: 1 }}>{status}</Text>
           </View>
         )}
-        {!!sub && <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 13, opacity: 0.75, marginTop: 4 }}>{sub}</Text>}
+        {!!sub && <Text numberOfLines={1} style={{ color: bare ? textSecondary : fg, fontSize: 13, opacity: bare ? 1 : 0.75, marginTop: 4 }}>{sub}</Text>}
         {compact && !pop && stats.length > 0 && (
           <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 13, opacity: 0.85, marginTop: 6 }}>
             {stats.map((x) => `${x.value} ${x.label}`).join('  ·  ')}

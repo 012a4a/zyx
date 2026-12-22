@@ -57,13 +57,6 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   const openMore = () =>
     sheet.openActions({ title: page.name, subtitle: t('kind.artist'), thumb: page.thumb, round: true }, [
       {
-        label: t('sheet.postToProfile'),
-        icon: 'create-outline',
-        run: () => {
-          setTimeout(() => openComposer({ kind: 'artist', id: page.id, title: page.name, subtitle: '', thumb: page.thumb, source: 'yt' }), 250);
-        },
-      },
-      {
         label: t('sheet.share'),
         icon: 'share-outline',
         run: () => void Share.share({ message: `${page.name}\nhttps://music.youtube.com/channel/${page.id}` }).catch(() => {}),

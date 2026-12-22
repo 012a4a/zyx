@@ -192,7 +192,7 @@ export function LibraryScreen() {
     Share.share({ message: t('profile.shareText', { name: profile.name, link: userLink(acc.id!) }) }).catch(() => {});
   };
   const [roomOpen, setRoomOpen] = useState(false);
-  const [publicNote, setPublicNote] = useState(() => publicSwitchNotice());
+  const [publicNote, setPublicNote] = useState(0); // Seas: no public playlists, so no notice about them
   const [query, setQuery] = useState('');
 
   const layout = theme.library.layout;
@@ -736,6 +736,7 @@ export function LibraryScreen() {
         >
           <Animated.View entering={enter(0, 'left')}>
             <ProfileHeroCard
+              bare
               cover={profile.cover}
               wall={profile.wallColor}
               avatar={profile.avatar}
@@ -780,6 +781,7 @@ export function LibraryScreen() {
           <View style={{ height: HEADER_H }} />
           <View style={{ marginTop: 14 }}>
             <ProfileHeroCard
+              bare
               cover={profile.cover}
               wall={profile.wallColor}
               avatar={profile.avatar}

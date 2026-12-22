@@ -180,7 +180,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       const p = getPlaylist(page.id);
       if (!p) return pop(); // playlist đã bị xoá
       setRows(getPlaylistTracks(page.id));
-      setInfo({ title: p.title, subtitle: t(p.isPublic ? 'col.public' : 'col.private'), thumb: p.thumb, description: p.description, cover: p.cover });
+      setInfo({ title: p.title, subtitle: '', thumb: p.thumb, description: p.description, cover: p.cover });
       setIsPublic(p.isPublic);
       setStatus('done');
     }
@@ -273,28 +273,6 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         },
       });
     }
-    // Đăng lên hồ sơ: mở màn soạn bài, playlist / album này được đính kèm sẵn
-    if (page.source !== 'shared' && page.source !== 'trending') {
-      actions.push({
-        label: t('sheet.postToProfile'),
-        icon: 'create-outline',
-        run: () => {
-          setTimeout(
-            () =>
-              openComposer({
-                kind: page.kind,
-                id: page.id,
-                title: info.title,
-                subtitle: info.owner?.name || (page.source === 'yt' ? info.subtitle : '') || '',
-                thumb: info.thumb,
-                source: page.source as Exclude<typeof page.source, 'trending'>,
-                ownerId: page.source === 'local' ? currentAccount()?.id : undefined,
-              }),
-            250
-          );
-        },
-      });
-    }
     if (yt) {
       const url = page.kind === 'album' ? `https://music.youtube.com/browse/${page.id}` : `https://music.youtube.com/playlist?list=${page.id}`;
       actions.push({ label: t('sheet.share'), icon: 'share-outline', run: () => void Share.share({ message: `${info.title}\n${url}\n${t('share.inZyx')} ${ytLink(page.kind, page.id)}` }).catch(() => {}) });
@@ -304,26 +282,10 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       actions.push({ label: t('sheet.share'), icon: 'share-outline', run: () => void Share.share({ message: `${info.title}\n${sharedLink(page.id)}` }).catch(() => {}) });
     }
     if (local) {
-      // Share link (05/12): the receiver opens the public copy, so the playlist becomes public first (said in a toast)
-      actions.push({
-        label: t('sheet.share'),
-        icon: 'share-outline',
-        run: async () => {
-          const r = await linkForMyPlaylist(page.id);
-          if ('error' in r) return sheet.toast(t(r.error === 'signin' ? 'share.signin' : 'share.failed'));
-          if (r.madePublic) sheet.toast(t('share.madePublic'));
-          Share.share({ message: `${info.title}\n${r.url}` }).catch(() => {});
-        },
-      });
       actions.push({ label: t('col.rename'), icon: 'pencil-outline', keepOpen: true, run: rename });
       actions.push({ label: t('col.changeCover'), icon: 'image-outline', run: changeCover });
       if (info.cover) actions.push({ label: t('col.removeCover'), icon: 'close-circle-outline', run: removeCover });
       actions.push({ label: t(info.description ? 'col.editDesc' : 'col.addDesc'), icon: 'document-text-outline', keepOpen: true, run: editDescription });
-      actions.push({
-        label: t(isPublic ? 'col.makePrivate' : 'col.makePublic'),
-        icon: isPublic ? 'lock-closed-outline' : 'globe-outline',
-        run: () => setPlaylistPublic(page.id, !isPublic),
-      });
       actions.push({ label: t('col.deleteAction'), icon: 'trash-outline', destructive: true, keepOpen: true, run: confirmDelete });
     }
     sheet.openActions(
