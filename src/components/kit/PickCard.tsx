@@ -6,7 +6,7 @@ import { Tap } from '../Tap';
 import { useTheme } from '../../theme/ThemeProvider';
 import { coverEdge } from './pill';
 
-export const PICK_W = 170;
+const PICK_W = 170;
 const R = 24;
 
 export function PickCard({ title, subtitle, pill, thumb, onPress, width = PICK_W }: { title: string; subtitle?: string; pill?: string; thumb?: string; onPress: () => void; width?: number }) {

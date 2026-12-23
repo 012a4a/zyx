@@ -112,7 +112,7 @@ export function solidShadow(lift = 1, light = false) {
 }
 
 // Góc bo liền mạch kiểu icon iPhone (squircle) cho mọi tấm kính
-export const SQUIRCLE = { borderCurve: 'continuous' as const };
+const SQUIRCLE = { borderCurve: 'continuous' as const };
 // The self-drawn glass itself has plain circular corners (09/12, "the glass edge is jagged / not one continuous line"):
 // its edge light is an inset box-shadow and its refraction is a Skia shape, and React Native draws both with circular
 // corners whatever borderCurve says (RCTBoxShadow builds its paths with RCTPathCreateWithRoundedRect) — while the view
@@ -134,17 +134,6 @@ export const popShadowOffset = (radius: number) => Math.max(3, Math.round(popMod
 // Theme Studio → Button shape: 'round' makes the same buttons fully round (shapeMode lives in theme/pop.ts, set by ThemeProvider next to setPopMode)
 export { shapeMode };
 export const squareRadius = (size: number) => (shapeMode.round ? Math.round(size / 2) : Math.round(size * 0.3));
-// Press look for those buttons. Pop: the button drops by its shadow offset onto its hard shadow — pass the same `pressed`
-// to its GlassFill so the shadow is hidden while pressed. Glass (or a button without a Pop shadow): a small shrink.
-// Use with Pressable's style/children callbacks: style={({ pressed }) => [..., pressLook(pressed, radius)]}
-export function pressLook(pressed: boolean, radius: number, popShadow = true) {
-  if (!pressed) return null;
-  if (popMode.on && popShadow && popMode.offset) {
-    const o = popShadowOffset(radius);
-    return { transform: [{ translateX: o }, { translateY: o }] };
-  }
-  return { transform: [{ scale: 0.93 }] };
-}
 
 // Pop fill whose hard shadow follows a Tap press: the parent slides by o·p, the shadow offset shrinks to o·(1−p),
 // so on screen the shadow never moves and the face lands on it

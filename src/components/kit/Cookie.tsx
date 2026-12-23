@@ -1,7 +1,7 @@
 
 import Svg, { ClipPath, Defs, Image as SvgImage, Path, Text as SvgText } from 'react-native-svg';
 
-export function cookiePath(size: number, lobes = 9): string {
+function cookiePath(size: number, lobes = 9): string {
   const c = size / 2;
   const amp = size * 0.04;
   const r = c - amp - 1;

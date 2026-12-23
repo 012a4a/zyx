@@ -9,12 +9,11 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { useT } from '../i18n';
-import { useSession } from '../data/auth';
 import { popShadowOffset, squareRadius } from './Glass';
 import { EASE, PopButton } from './PopKit';
 import { FeedIcon, ForYouIcon, RoomIcon } from './ZyxIcons';
 
-export type HomeTabId = 'forYou' | 'community' | 'rooms';
+type HomeTabId = 'forYou' | 'community' | 'rooms';
 
 // Row 3 of the bento, lined up under row 2: Music rooms is wide like Donate (its label is long), For You and Community
 // are icon-only squares like stats / edit (Tyson 04/12)
@@ -23,7 +22,7 @@ const TABS: { id: HomeTabId; flex: number; showLabel: boolean; key: 'home.tab.fo
   { id: 'forYou', flex: 1, showLabel: false, key: 'home.tab.forYou' },
   { id: 'community', flex: 1, showLabel: false, key: 'home.tab.community' },
 ];
-export const HOME_TAB_ORDER: HomeTabId[] = TABS.map((x) => x.id);
+const HOME_TAB_ORDER: HomeTabId[] = TABS.map((x) => x.id);
 
 function TabIcon({ id, size, color }: { id: HomeTabId; size: number; color: string }) {
   if (id === 'community') return <FeedIcon size={size} color={color} />;
@@ -70,7 +69,7 @@ function TabTile({ id, label, showLabel, flex, on, height, compact, onPress }: {
 }
 
 // The three tab tiles alone. compact = the small sticky version (height 40).
-export function HomeTabTiles({ value, onChange, compact, height = 56, gap = 12 }: { value: HomeTabId; onChange: (v: HomeTabId) => void; compact?: boolean; height?: number; gap?: number }) {
+function HomeTabTiles({ value, onChange, compact, height = 56, gap = 12 }: { value: HomeTabId; onChange: (v: HomeTabId) => void; compact?: boolean; height?: number; gap?: number }) {
   const t = useT();
   const h = compact ? 40 : height;
   return (
@@ -106,12 +105,10 @@ export const HomeBento = React.memo(function HomeBento({
 }) {
   const { theme } = useTheme();
   const t = useT();
-  const session = useSession();
   const gap = landscape ? 10 : 12;
   const rowH = landscape ? 48 : 56;
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short' });
-  const name = session && session.mode === 'account' ? session.username : '';
-  const second = name ? `${name} · ${date}` : date;
+  const second = date;
   const lift = !popMode.on && theme.colors.glassTint === 'dark'; // dark glass themes only: a light theme would get a muddy halo
   const iconColor = (fill?: boolean) => (popMode.on && fill ? '#111111' : theme.colors.text);
   if (noGreeting) {

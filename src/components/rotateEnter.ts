@@ -14,7 +14,7 @@ export function noteOrientation(land: boolean) {
   lastLand = land;
 }
 
-export type EnterFrom = 'up' | 'left' | 'right';
+type EnterFrom = 'up' | 'left' | 'right';
 
 // Trả về hàm enter(i, from) để gắn vào `entering` của Animated.View; ngoài lúc vừa xoay thì trả undefined (không hiệu ứng)
 export function useRotateEnter() {

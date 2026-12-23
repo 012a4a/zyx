@@ -23,7 +23,7 @@ export function onTabShown(f: (t: string) => void) {
 }
 
 // A screen asks Root to switch the dock tab (e.g. Library's avatar menu → Settings)
-export type RequestableTab = 'home' | 'search' | 'library' | 'settings' | 'live';
+type RequestableTab = 'home' | 'search' | 'library' | 'settings' | 'live';
 const tabSubs = new Set<(t: RequestableTab) => void>();
 export function requestTab(t: RequestableTab) {
   tabSubs.forEach((f) => f(t));

@@ -28,7 +28,7 @@ import { ytmusic } from './lazy';
 import { log as appLog } from '../data/applog';
 
 export type SuggestReason = 'artist' | 'similar' | 'genre';
-export interface Suggestion {
+interface Suggestion {
   song: Song;
   reason: SuggestReason; // shown in the Queue: "You like" (known artist) or "Similar"
   seed: Track;

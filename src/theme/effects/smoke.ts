@@ -5,7 +5,7 @@
 // Đã thử bằng CanvasKit trên máy tính (4 khung hình cách nhau 4 giây) trước khi đưa vào app
 import { Skia, type SkRuntimeEffect } from '@shopify/react-native-skia';
 
-export const SMOKE_SKSL = `
+const SMOKE_SKSL = `
 uniform float2 res;
 uniform float time;
 uniform float3 c0;

@@ -63,7 +63,7 @@ async function getJson(url: string): Promise<any | null> {
 //  3. LRCLIB theo tên bài + nghệ sĩ + độ dài thật (chỉ nhận bản lệch độ dài ≤ 3 giây)
 //  4. Zing MP3 theo tên bài + nghệ sĩ (lệch độ dài ≤ 4 giây)
 //  5. Không có lời chạy theo thời gian thì hiện lời thường (ưu tiên lời của YouTube Music)
-export async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
+async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
   let plainFallback: Lyrics | null = null;
   const keepPlain = (l: Lyrics) => {
     if (!plainFallback && l.lines.some((x) => x.text)) plainFallback = { ...l, synced: false, lines: l.lines.map((x) => ({ t: null, text: x.text })) };

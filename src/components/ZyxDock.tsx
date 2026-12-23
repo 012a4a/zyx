@@ -32,7 +32,7 @@ import { playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition'
 // 11/12 (Tyson): the bar spans the screen and the mini player is a pill above it, as in the Apple Music dock
 // SH / SGAP now measure that pill and the gap under it (they used to be the small Search bar)
 export const ZX = { M: 14, H: 66, R: 33, B: 66, GAP: 10, SH: 54, SGAP: 8 };
-export const zxBottom = (insetBottom: number) => Math.max(14, insetBottom - 8);
+const zxBottom = (insetBottom: number) => Math.max(14, insetBottom - 8);
 // Phần cuối trang cần chừa để mục cuối kéo lên được khỏi dock + thanh Search
 export const zxEndPadding = (insetBottom: number) => zxBottom(insetBottom) + ZX.H + ZX.SGAP + ZX.SH + 12 - insetBottom;
 

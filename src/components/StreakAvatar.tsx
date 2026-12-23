@@ -1,9 +1,4 @@
-// The avatar at the top right of each tab (08/12 header, design D): the user's picture inside the profile border they
-// wear (streak rewards), a small 🔥 badge with the streak count, a red dot for unread notifications. Tap opens the
-// account drawer.
-import React from 'react';
-import { skinMode } from '../theme/skin';
-import { DOT_RED } from './kit/DotMark';
+
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,13 +6,12 @@ import { useT } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { useProfile } from '../data/profile';
 import { useStreak, type BorderId } from '../data/streak';
-import { startNotificationWatch, useUnreadCount } from '../data/notifications';
 import { openAccountDrawer } from './AccountDrawer';
 import { Tap } from './Tap';
 import { Count } from './Count';
 
 // Colours of each border, drawn as a gradient ring around the avatar
-export const BORDER_COLORS: Record<BorderId, string[]> = {
+const BORDER_COLORS: Record<BorderId, string[]> = {
   ice: ['#E0F7FF', '#7FD3FF', '#3A8DFF'],
   neon: ['#F0B8FF', '#B44CFF', '#6A2BFF'],
   rainbow: ['#FF5F6D', '#FFC371', '#5BE37D', '#3FA9FF', '#B44CFF'],
@@ -51,8 +45,6 @@ export function StreakAvatar({ size = 44, badge = true }: { size?: number; badge
   const { theme } = useTheme();
   const profile = useProfile();
   const s = useStreak();
-  const unread = useUnreadCount();
-  React.useEffect(() => startNotificationWatch(), []);
   return (
     <Tap kind="button" radius={size / 2} onPress={openAccountDrawer} hitSlop={6} accessibilityLabel={t('lib.account')} style={{ width: size, height: size }}>
       <RingAvatar size={size} ring={null} uri={profile.avatar} color={profile.avatarColor} initial={profile.name.slice(0, 1).toUpperCase()} />
@@ -61,7 +53,6 @@ export function StreakAvatar({ size = 44, badge = true }: { size?: number; badge
           <Count value={s.current} prefix="🔥" style={[styles.badgeText, { color: theme.colors.text, opacity: s.listenedToday ? 1 : 0.7 }]} />
         </View>
       )}
-      {unread > 0 && <View style={[styles.dot, { borderColor: theme.colors.bg }, skinMode.id === 'dot' && { backgroundColor: DOT_RED() }]} />}
     </Tap>
   );
 }

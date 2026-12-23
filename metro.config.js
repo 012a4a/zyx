@@ -1,4 +1,4 @@
-// Cấu hình Metro mặc định của Expo + Sentry (gắn mã nhận diện vào bản đóng gói để Sentry khớp đúng source map)
-const { getSentryExpoConfig } = require('@sentry/react-native/metro');
+// Expo's default Metro config
+const { getDefaultConfig } = require('expo/metro-config');
 
-module.exports = getSentryExpoConfig(__dirname);
+module.exports = getDefaultConfig(__dirname);

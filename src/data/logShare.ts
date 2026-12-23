@@ -1,49 +1,30 @@
-// Settings › Log: copy / send one day's log, or email it straight to the developer (Supabase Edge Function "send-log",
-// which mails it to the developer through Resend). Logs are scrubbed of IP addresses and stream tokens first.
+// Settings › Log: copy or share one day's log. Logs are scrubbed of IP addresses and stream tokens first.
 import { Platform, Share } from 'react-native';
-import { kvGet, kvSet } from './db';
 import { getDayLines, logToText, type LogLine } from './applog';
 import { scrubLog } from './blackbox';
 
-export interface DeviceInfo { model: string; os: string; appVersion: string; updateId: string }
+interface DeviceInfo { model: string; os: string; appVersion: string; updateId: string }
 
 let infoP: Promise<DeviceInfo> | null = null;
 export function deviceInfo(): Promise<DeviceInfo> {
   if (infoP) return infoP;
   infoP = (async () => {
-    let model = '';
     let appVersion = '';
     try {
-      // Sentry's native side already knows the device model and the installed app version (internal API, guarded)
-      const { NATIVE } = require('@sentry/react-native/dist/js/wrapper');
-      const ctx = await NATIVE.fetchNativeDeviceContexts();
-      const dev = ctx?.contexts?.device ?? {};
-      model = [dev.manufacturer, dev.model].filter(Boolean).join(' ') || dev.family || '';
-      appVersion = (await NATIVE.fetchNativeRelease())?.version ?? '';
+      const A = require('expo-application') as typeof import('expo-application');
+      appVersion = [A.nativeApplicationVersion, A.nativeBuildVersion && `(${A.nativeBuildVersion})`].filter(Boolean).join(' ');
     } catch {}
-    if (!model && Platform.OS === 'android') {
-      const c = Platform.constants as { Brand?: string; Model?: string };
-      model = [c.Brand, c.Model].filter(Boolean).join(' ');
-    }
+    const model = (Platform.constants as { interfaceIdiom?: string }).interfaceIdiom === 'pad' ? 'iPad' : Platform.OS === 'ios' ? 'iPhone' : Platform.OS;
     let updateId = '';
     try {
       updateId = (require('expo-updates') as typeof import('expo-updates')).updateId ?? 'embedded';
     } catch {}
-    return { model: model || 'unknown device', os: `${Platform.OS} ${Platform.Version}`, appVersion, updateId };
+    return { model, os: `${Platform.OS} ${Platform.Version}`, appVersion, updateId };
   })();
   return infoP;
 }
 
-export function deviceId(): string {
-  let id = kvGet<string>('zyx.deviceId');
-  if (!id) {
-    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    kvSet('zyx.deviceId', id);
-  }
-  return id;
-}
-
-export async function dayText(day: string, lines?: LogLine[]): Promise<string> {
+async function dayText(day: string, lines?: LogLine[]): Promise<string> {
   const info = await deviceInfo();
   const body = logToText(lines ?? getDayLines(day));
   const head = `Seas log · ${day}\nDevice: ${info.model} · ${info.os} · Seas ${info.appVersion} · update ${info.updateId.slice(0, 8)}\n\n`;

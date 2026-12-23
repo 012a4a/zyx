@@ -6,7 +6,7 @@ import { EASE_OUT } from '../theme/motion';
 import { SplitPane } from '../components/SplitPane';
 import { HEADER_GAP, HEADER_H, TabHeader } from '../components/TabHeader';
 import { useRotateEnter } from '../components/rotateEnter';
-import { onSearchFocusRequest, takePeopleRequest } from './searchFocus';
+import { onSearchFocusRequest } from './searchFocus';
 import { useRenderProbe } from '../components/JankMonitor';
 import { Tap } from '../components/Tap';
 import { Stagger } from '../components/Stagger';
@@ -30,7 +30,6 @@ import { useLibrary, type LibraryEntry } from '../data/library';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { Card, GenreGroup, SearchKind, SearchResults, SuggestItem, Suggestions } from '../music/ytmusic';
 import { cacheGet, cacheSet, kvGet, kvSet, useDbVersion } from '../data/db';
-import { searchUsers, UserRow } from '../data/community';
 
 // Lịch sử tìm kiếm: các từ khoá gần đây (mới nhất trước), hiện khi bấm vào ô tìm kiếm còn trống
 // the library's types do not match React 19 yet, so it is cast to use it as a normal component
@@ -169,7 +168,6 @@ export function SearchScreen() {
   useEffect(
     () =>
       onSearchFocusRequest(() => {
-        if (takePeopleRequest()) setUserMode(true); // Find friends: pressing Search looks for people
         inputRef.current?.focus();
       }),
     []
@@ -207,16 +205,12 @@ export function SearchScreen() {
   const [resultsBusy, setResultsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Mục "Người dùng": chỉ tìm người dùng khi bấm vào mục này
-  const [userMode, setUserMode] = useState(false);
-  const [users, setUsers] = useState<UserRow[] | null>(null);
-  const [usersFor, setUsersFor] = useState<string | null>(null);
-  const [usersFailed, setUsersFailed] = useState(false);
   const [focused, setFocused] = useState(false);
   const searchAnim = useRef(false);
   const dbv = useDbVersion();
   const history = useMemo(() => kvGet<string[]>(HISTORY) ?? [], [dbv]); // eslint-disable-line react-hooks/exhaustive-deps
   // đo thời gian vẽ lại (vào trang + bật bàn phím từng làm luồng JS đứng 2,5 giây)
-  useRenderProbe('Tìm kiếm', { focused, query, mode, suggest, results, users, track, dbv, kind });
+  useRenderProbe('Search', { focused, query, mode, suggest, results, track, dbv, kind });
 
   // Từ khoá mới nhất: kết quả về muộn của từ khoá cũ thì bỏ qua.
   // Tách riêng cho gợi ý (lúc gõ) và kết quả (sau khi bấm Search): trước đây dùng chung một biến,
@@ -252,16 +246,13 @@ export function SearchScreen() {
     };
   }, [query, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // music = true: luôn tìm nhạc (bấm một mục nhạc khi đang ở mục Người dùng)
-  const runSearch = (raw: string, k0: SearchKind = kind, music = false) => {
+  const runSearch = (raw: string, k0: SearchKind = kind) => {
     const q = raw.trim();
     // Dán link YouTube: tìm thẳng video đó ở thẻ YouTube
     const k: SearchKind = musicSupported && ytmusic().youtubeId(q) ? 'youtube' : k0;
     const key = `${k}:${q}`;
     if (!q) return;
-    if (userMode && !music) return runUsers(q); // đang ở mục Người dùng: bấm Tìm là tìm người dùng
     if (!musicSupported) return;
-    setUserMode(false);
     addHistory(q);
     Keyboard.dismiss(); // đã chọn xong từ khoá thì cất bàn phím đi để thấy hết danh sách
     latestSearch.current = key;
@@ -295,27 +286,6 @@ export function SearchScreen() {
       });
   };
 
-  const runUsers = (raw: string) => {
-    const q = raw.trim();
-    if (!q) return;
-    Keyboard.dismiss();
-    addHistory(q);
-    setQuery(q);
-    setUserMode(true);
-    setMode('results');
-    setUsersFailed(false);
-    latestSearch.current = `users:${q}`;
-    searchUsers(q)
-      .then((l) => {
-        if (latestSearch.current !== `users:${q}`) return;
-        setUsers(l);
-        setUsersFor(q);
-      })
-      .catch(() => {
-        if (latestSearch.current === `users:${q}`) setUsersFailed(true);
-      });
-  };
-
   const onChangeText = (t: string) => {
     setQuery(t);
     setMode('typing');
@@ -332,9 +302,6 @@ export function SearchScreen() {
     setResultsFor(null);
     setKind('all');
     setError(null);
-    setUserMode(false);
-    setUsers(null);
-    setUsersFor(null);
   };
 
   // Bấm vào một gợi ý: bài hát thì phát luôn, album/playlist/nghệ sĩ thì mở trang của nó
@@ -483,7 +450,7 @@ export function SearchScreen() {
             ref={inputRef}
             value={query}
             onChangeText={onChangeText}
-            onSubmitEditing={() => (userMode ? runUsers(query) : runSearch(query))}
+            onSubmitEditing={() => runSearch(query)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             returnKeyType="search"
@@ -601,7 +568,7 @@ export function SearchScreen() {
   const chipRow = (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
               {KINDS.map((k) => {
-                const on = !userMode && k === kind;
+                const on = k === kind;
                 return (
                   <Tap
                     kind="button"
@@ -611,8 +578,7 @@ export function SearchScreen() {
                     key={k}
                     onPress={() => {
                       if (on) return;
-                      setUserMode(false);
-                      runSearch(query, k, true);
+                      runSearch(query, k);
                     }}
                     style={[styles.chip, { backgroundColor: on ? accent : theme.colors.surface }, popEdge(true), matChip(on)]}
                   >
@@ -623,39 +589,6 @@ export function SearchScreen() {
               })}
             </ScrollView>
   );
-  // Kết quả mục Người dùng: avatar, Tên#tag, số người theo dõi. Bấm vào để mở hồ sơ
-  const usersBody = (
-    <View style={{ marginTop: 6 }}>
-      <Text style={{ color: textSecondary, fontSize: 13, marginBottom: 6 }}>{tr('community.searchHint')}</Text>
-      {usersFailed ? (
-        <Tap kind="button" radius={12} onPress={() => runUsers(query)}>
-          <Text style={{ color: textSecondary }}>{tr('community.loadFailed')}</Text>
-        </Tap>
-      ) : usersFor !== query.trim() || !users ? (
-        <ActivityIndicator color={accentText} style={{ marginTop: 20 }} />
-      ) : users.length === 0 ? (
-        <Text style={{ color: textSecondary, marginTop: 10 }}>{tr('community.noUsers')}</Text>
-      ) : (
-        users.map((u) => (
-          <Tap kind="row" radius={12} key={u.id} style={[styles.row, matRow()]}>
-            <View style={[styles.cover, { borderRadius: 28, backgroundColor: u.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
-              {u.avatar ? <Image source={{ uri: u.avatar }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{u.name.slice(0, 1).toUpperCase()}</Text>}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ color: text, fontSize: 16, fontWeight: '700' }}>
-                {u.name}
-                <Text style={{ color: textSecondary, fontWeight: '500' }}>{u.tag ? ` #${u.tag}` : ''}</Text>
-              </Text>
-              <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>
-                {u.followers} {tr('community.followers')}
-              </Text>
-            </View>
-          </Tap>
-        ))
-      )}
-    </View>
-  );
-
   // Field focused and still empty (11/12): recent searches in a recessed tray, trending and the user's artists beside it
   const historyList = <SearchFocus history={history} onPick={(q) => runSearch(q)} onRemove={removeHistory} onClear={() => kvSet(HISTORY, [])} />;
   const showHistory = focused && !searching;
@@ -816,16 +749,16 @@ export function SearchScreen() {
     </>
   );
 
-  const resultsBody = userMode ? usersBody : musicBody;
+  const resultsBody = musicBody;
 
   // Màn hình ngang: trái = tiêu đề + ô tìm kiếm (+ các mục lọc Tất cả / Bài hát... và kết quả hàng đầu khi đã tìm),
   // phải = phần còn lại (thể loại, gợi ý khi đang gõ, danh sách kết quả). Mỗi bên cuộn riêng
   if (landscape) {
-    const topCard = !userMode && showResults && resultsReady && results && kind === 'all' && results.top
+    const topCard = showResults && resultsReady && results && kind === 'all' && results.top
       ? renderTop(results.top, [...results.songs, ...results.videos].map(toTrack), true)
       : null;
     // 12/12: the matching artists sit under the top result (round pictures), not in the list on the right
-    const sideArtists = !userMode && showResults && resultsReady && results && kind === 'all' ? results.artists.slice(0, 4) : [];
+    const sideArtists = showResults && resultsReady && results && kind === 'all' ? results.artists.slice(0, 4) : [];
     const discover = !showHistory && !searching;
     // 11/12: when the top result is all there is, it goes to the wide column instead of leaving that column empty
     const lone = !!topCard && !!results && !(results.songs.length || results.videos.length || results.albums.length || results.artists.length);
@@ -935,11 +868,9 @@ export function SearchScreen() {
                 { id: 'soundcloud', label: tr('search.filter.soundcloud') },
                 { id: 'free', label: tr('search.filter.free') },
               ]}
-              value={userMode ? 'users' : kind}
+              value={kind}
               onChange={(k) => {
-                if (k === 'users') return runUsers(query);
-                setUserMode(false);
-                runSearch(query, k as SearchKind, true);
+                runSearch(query, k as SearchKind);
               }}
             />
             <View style={{ flex: 1, minWidth: 0, marginLeft: 12 }}>{resultsBody}</View>

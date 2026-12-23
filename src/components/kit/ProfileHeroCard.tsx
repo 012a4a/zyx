@@ -5,7 +5,6 @@
 // sit in it on a glass pill — on the page, not on the photo. Edit profile, My QR and Share left the card (avatar tap /
 // Settings, and Home's side panel). Pop keeps the whole rectangle (its outline and hard shadow cannot follow a notch)
 // and shows the two numbers in a box inside the card.
-import { usePerfFlags } from '../../debug/perfFlags';
 import { FrostFill } from './FrostFill';
 import { CookieAvatar } from './Cookie';
 import { skinMode } from '../../theme/skin';
@@ -27,8 +26,8 @@ const MaskView = RNMaskedView as unknown as React.ComponentType<{ style?: object
 const CUT_W = 196; // the notch: this wide, cut from the bottom-right corner
 const NR = 22; // its corners
 const RO = 32; // the card's own corners
-export type ProfileStat = { value: string; label: string };
-export type ProfileRound = { icon: Icon; label: string; onPress: () => void };
+type ProfileStat = { value: string; label: string };
+type ProfileRound = { icon: Icon; label: string; onPress: () => void };
 
 export function ProfileHeroCard({
   cover, wall, avatar, avatarColor, name, tag, status, online, sub, stats, main, rounds, onAvatar, onCover, frame, compact, bare,
@@ -62,8 +61,7 @@ export function ProfileHeroCard({
   const cardFrame = false;
   const coverLeft = false;
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const perf = usePerfFlags();
-  const notch = !pop && !compact && perf.heroMask && stats.length > 0; // Seas: no followers, so no notch either. // Lab fps hunt: off = plain rounded card, no mask
+  const notch = !pop && !compact && stats.length > 0; // Seas: no followers, so no notch either
   const ak = 0;
   const cutW = CUT_W;
   const nr = NR;

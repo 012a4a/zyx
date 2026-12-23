@@ -4,10 +4,10 @@
 // only (private for now); the screen is src/screens/MyCollectionScreen.tsx.
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from './db';
-import { collectionBridge, markBackupDirty } from './backup';
+import { collectionBridge } from './backup';
 import type { Track } from './mock';
 
-export type CollectionSong = { kind: 'song'; id: string; title: string; artist: string; thumb?: string; color: string; duration: number; album?: string };
+type CollectionSong = { kind: 'song'; id: string; title: string; artist: string; thumb?: string; color: string; duration: number; album?: string };
 // a whole playlist or album as one card. source: where it lives (same values as a collection page in nav/Nav.tsx)
 export type CollectionList = { kind: 'list'; source: 'liked' | 'local' | 'yt'; listKind: 'playlist' | 'album'; id: string; title: string; thumb?: string; count?: string };
 export type CollectionItem = CollectionSong | CollectionList;
@@ -74,7 +74,6 @@ function write(next: (CollectionItem | null)[]) {
   slots = next;
   kvSet(KEY, next);
   subs.forEach((f) => f());
-  markBackupDirty();
 }
 // Account backup (12/12): the collection used to live on the phone only, so reinstalling the app emptied it.
 // It now goes up with the library backup and comes back on a phone whose collection is still empty; a collection

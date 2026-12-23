@@ -20,7 +20,7 @@ function setFade(f: number) {
   } catch {}
 }
 
-export function setSleepTimer(next: SleepTimer) {
+function setSleepTimer(next: SleepTimer) {
   state = next;
   setFade(1);
   emit();

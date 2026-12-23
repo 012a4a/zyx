@@ -15,7 +15,7 @@ import { coverEdge } from './pill';
 const H = 300;
 const R = 28;
 
-export type HeroPage = { key: string; title: string; line: string; thumb?: string; strip?: string[]; onPress: () => void };
+type HeroPage = { key: string; title: string; line: string; thumb?: string; strip?: string[]; onPress: () => void };
 
 export function HeroPager({ pages, playLabel, pad = 16 }: { pages: HeroPage[]; playLabel: string; pad?: number }) {
   const { theme } = useTheme();

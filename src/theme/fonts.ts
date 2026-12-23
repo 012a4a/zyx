@@ -6,9 +6,9 @@ import { useTheme } from './ThemeProvider';
 // Display font for Pop titles: Archivo Black weight (900) at width 118, made as one static file from the
 // Google Fonts variable font (SIL OFL 1.1, licence in assets/fonts/OFL-Archivo.txt). Has Vietnamese.
 // Loaded once at startup without blocking; until it is ready titles use the system font.
-export const DISPLAY_FONT = 'ZyxDisplay';
+const DISPLAY_FONT = 'ZyxDisplay';
 // Same family at width 62 (condensed), weight 900: poster headlines on the welcome screens (27/11)
-export const CONDENSED_FONT = 'ZyxCondensed';
+const CONDENSED_FONT = 'ZyxCondensed';
 
 let ready = false;
 export const fontsLoaded = () => ready;

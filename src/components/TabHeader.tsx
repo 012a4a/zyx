@@ -6,7 +6,6 @@
 // status bar, so titles and cards never collide with Alex, the title, the avatar or the clock (HIG: scroll edge
 // effect instead of a solid bar).
 import { skinMode } from '../theme/skin';
-import { usePerfFlags } from '../debug/perfFlags';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Text } from './T';
@@ -21,7 +20,7 @@ const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
 export const HEADER_H = 52;
 export const HEADER_GAP = 12; // from the safe area's top to the row, the same on every tab
-export const HEADER_SIDE = 16 + 48 + 8; // room each side keeps for Alex / the action
+const HEADER_SIDE = 16 + 48 + 8; // room each side keeps for Alex / the action
 const EDGE_TAIL = 22; // how far below the row the fade runs out
 
 // The fade behind the row. y = the list's scroll offset; it appears over the first 24 pt of scrolling.
@@ -31,8 +30,6 @@ export function ScrollEdge({ y, top, inRow }: { y: SharedValue<number>; top: num
   const { theme } = useTheme();
   const dark = theme.colors.glassTint === 'dark';
   const style = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, y.value / 24)) }));
-  const perf = usePerfFlags();
-  if (!perf.headerBlur) return null; // Lab fps hunt
   const frame = { position: 'absolute' as const, left: inRow ? -16 : 0, right: inRow ? -16 : 0, top: inRow ? -top : 0, height: top + HEADER_H + EDGE_TAIL };
   // Pop is flat: the page colour fades in, no blur
   // Dot and Material too (11/12): this was the last live blur left on every tab page in those styles

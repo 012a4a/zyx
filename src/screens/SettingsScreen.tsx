@@ -1,13 +1,10 @@
 import { SplitPane } from '../components/SplitPane';
-import { ONLINE } from '../backend/online';
 import { exportBackupFile, importBackupFile } from '../data/fileBackup';
-import { SUPPORT_ON } from '../data/support';
 import { useScreenSize } from '../components/ScreenSize';
 import { GlassScroll } from '../components/glass/scrollContext';
-import { checkNameTag, SESSION_EXPIRED, syncProfile, updateProfile, useProfile, useProfileSyncError } from '../data/profile';
+import { updateProfile, useProfile } from '../data/profile';
 import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { fxLogText } from '../player/fxEngine';
-import { setShowListening, useShowListening } from '../data/presence';
 import React from 'react';
 import { Alert, Image, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
@@ -17,21 +14,15 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';
 import { useT } from '../i18n';
 import { useNav } from '../nav/Nav';
-import { signOut, useSession } from '../data/auth';
 import { setCrossfade, useCrossfade } from '../player/crossfade';
 import { setAutoDownload, useAutoDownload } from '../data/autoDownload';
-import { setCrashReports, useCrashReports } from '../data/crashReports';
-import { FrostFill } from '../components/kit/FrostFill';
-import { solidShadow } from '../components/Glass';
 import { useRenderProbe } from '../components/JankMonitor';
 import { useDisplayFont } from '../theme/fonts';
 import { Chevron, Group, GROUP_COLORS, PageHeader, Row, Toggle } from '../components/SettingsUI';
 import { deviceInfo } from '../data/logShare';
-import { Tap } from '../components/Tap';
 import { Ionicons } from '@expo/vector-icons';
-import { LookTiles, ProfileHero, SupportCard } from '../components/SettingsLook';
+import { LookTiles, ProfileHero } from '../components/SettingsLook';
 import { useStreak } from '../data/streak';
-import { fetchFunding, readFundingCache, type Funding } from '../data/donations';
 import { requestTab } from '../nav/homeEvents';
 import { popMode } from '../theme/pop';
 
@@ -44,21 +35,6 @@ function IconTile({ name, danger }: { name: React.ComponentProps<typeof Ionicons
       <Ionicons name={`${name}-outline` as React.ComponentProps<typeof Ionicons>['name']} size={20} color={danger ? '#E5484D' : theme.colors.textSecondary} />
     </View>
   );
-}
-
-// Settings' Support card: progress toward the next milestone (cached copy first, then a quiet refresh)
-function useFunding(): Funding | null {
-  const [f, setF] = React.useState<Funding | null>(() => readFundingCache());
-  React.useEffect(() => {
-    let alive = true;
-    fetchFunding()
-      .then((x) => alive && setF(x))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return f;
 }
 
 // "1.2.0 · production · update 01a223b6 · 29/11 02:51 · installed 1.1.0": which app version and which over-the-air update this phone runs (29/11)
@@ -112,15 +88,12 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
   });
   const pad = useContentInsets();
   const { width: winW } = useScreenSize(); // sideways: the page's width, for the fixed left column (10/12)
-  const session = useSession();
   const profile = useProfile();
   const [editOpen, setEditOpen] = React.useState(false);
-  const syncErr = useProfileSyncError();
-  const crashReports = useCrashReports();
   const crossfade = useCrossfade();
   const autoDl = useAutoDownload();
   const enter = useRotateEnter();
-  useRenderProbe('Cài đặt', { theme, landscape, t, push, pad, session, profile, syncErr, crossfade });
+  useRenderProbe('Settings', { theme, landscape, t, push, pad, profile, crossfade });
   const pop = theme.style === 'pop';
   const { text, textSecondary } = theme.colors;
 
@@ -138,52 +111,28 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </View>
   );
 
-  const funding = useFunding();
-  const total = funding?.totalUsd ?? 0;
-  const ms = funding?.milestones ?? [];
-  const next = ms.find((m) => total < m.amountUsd) ?? ms[ms.length - 1];
-  const pct = next ? Math.min(1, total / next.amountUsd) : 0;
-  const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-
   // 1. Profile at the top (design B, 10/12): avatar, name, #tag and the listening streak; Edit profile on the right.
   // Tapping the avatar or name opens my profile (Library tab), like the old account card did.
   const streak = useStreak();
-  const heroName = profile.name || (session?.mode === 'account' ? session.username : t('settings.guestMode'));
-  const heroSub = [session?.mode === 'account' ? `#${profile.tag}` : t('settings.guestMode'), streak.current > 0 ? t('settings.streakDays', { n: streak.current }) : '']
+  const heroName = profile.name || t('settings.guestMode');
+  const heroSub = [streak.current > 0 ? t('settings.streakDays', { n: streak.current }) : '']
     .filter(Boolean)
     .join(', ');
   const accountCard = <ProfileHero name={heroName} sub={heroSub} avatar={avatar} onOpen={() => requestTab('library')} onEdit={() => setEditOpen(true)} />;
-  // Profile not synced: why + retry, right under the account card
-  // 10/12: Edit profile moved into the hero; this group only shows when the profile did not sync
+  // Edit profile (opened from the hero)
   const syncRow = (
     <>
-      {!!syncErr && (
-        <Group label={t('settings.group.account')} color={GROUP_COLORS.lime}>
-          <Row first title={t('settings.syncRetry')} hint={t('settings.syncError', { msg: syncErr === SESSION_EXPIRED ? t('profile.sessionExpired') : syncErr })} onPress={() => syncProfile()} right={<Chevron />} />
-        </Group>
-      )}
       <ProfileEditSheet
         visible={editOpen}
         name={profile.name}
         tag={profile.tag}
         onClose={() => setEditOpen(false)}
-        onSave={async (name, tag) => {
-          if ((await checkNameTag(name, tag)) === 'taken') return Alert.alert(t('profile.nameTagTaken'));
+        onSave={(name, tag) => {
           updateProfile({ name, tag });
           setEditOpen(false);
         }}
       />
     </>
-  );
-
-  // 2. Support Seas: a plain card like the others (the pink–violet gradient is gone), thin bar toward the next milestone
-  const supportCard = SUPPORT_ON && (
-    <SupportCard
-      hint={next ? t('settings.supportNext', { name: next.titleEn }) : t('settings.supportHint')}
-      pct={next ? pct : null}
-      amount={next ? `${usd(total)} / ${usd(next.amountUsd)}` : ''}
-      onPress={() => {}}
-    />
   );
 
   // Appearance (design B): four live previews (theme, player, dock, icon), then Language as a plain row
@@ -216,9 +165,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </Group>
   );
 
-  const showListening = useShowListening();
-  // Without a server: a Library group (back up to a file / restore) instead of the privacy switches, which were about
-  // sharing what you play and sending crash reports, neither of which Seas does
+  // Library: back up to a file / restore
   const backup = async () => {
     try {
       const r = await exportBackupFile();
@@ -252,15 +199,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </Group>
     </>
   );
-  const privacy = !ONLINE ? library : (
-    <Group label={t('settings.group.privacy')} color={GROUP_COLORS.lime}>
-      {/* Profile: let others see the song I'm playing (on by default) */}
-      <Row first left={<IconTile name="radio" />} title={t('settings.showListening')} hint={t('settings.showListeningHint')} right={<Toggle value={showListening} onChange={setShowListening} />} />
-      {/* Crash reports (on by default): crash + black-box log go to the developer automatically */}
-      <Row left={<IconTile name="bug" />} title={t('settings.crashReports')} hint={t('settings.crashReportsHint')} right={<Toggle value={crashReports} onChange={setCrashReports} />} />
-    </Group>
-  );
-
   const versionText = useVersionText();
   const help = (
     <Group label={t('settings.group.help')} color={GROUP_COLORS.pink}>
@@ -281,27 +219,6 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </Group>
   );
 
-  const signOutButton = (
-    <Tap
-      kind="button"
-      radius={14}
-      shadow="self"
-      onPress={signOut}
-      style={[
-        styles.signOut,
-        pop ? solidShadow(1) : null, // 11/12 (Tyson): a light frost, no shadow
-        pop ? { backgroundColor: GROUP_COLORS.coral } : null,
-      ]}
-    >
-      {pop ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 14, borderWidth: 2.5, borderColor: '#111111' }]} />
-      ) : (
-        <FrostFill radius={14} />
-      )}
-      <Text style={{ color: pop ? '#111111' : '#E5484D', fontWeight: '700', fontSize: 15 }}>{t('settings.signOut')}</Text>
-    </Tap>
-  );
-
   const title = asPage ? (
     <>
       <PageHeader title={t('settings.title')} />
@@ -314,7 +231,7 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
     </>
   );
 
-  // Landscape (design B): left = profile + Appearance, right = Support, Playback, Privacy, Help. Each side scrolls on its own
+  // Landscape (design B): left = profile + Appearance, right = Playback, Library, Help. Each side scrolls on its own
   if (landscape) {
     return (
       <SplitPane
@@ -329,12 +246,10 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         }
         right={
           <>
-            {supportCard}
             {playback}
-            {privacy}
+            {library}
             {help}
             {reset}
-            {signOutButton}
           </>
         }
       />
@@ -360,12 +275,10 @@ export function SettingsScreen({ asPage = false }: { asPage?: boolean }) {
         {accountCard}
         {syncRow}
         {appearance}
-        {supportCard}
         {playback}
-        {privacy}
+        {library}
         {help}
         {reset}
-        {signOutButton}
       </Animated.View>
     </Animated.ScrollView>
     </GlassScroll>
@@ -380,5 +293,4 @@ const styles = StyleSheet.create({
   groupLabel: { fontSize: 13, fontWeight: '600', marginBottom: 8, marginLeft: 4 },
   popTag: { alignSelf: 'flex-start', marginLeft: 12, marginBottom: 8, borderRadius: 9, borderColor: '#111111', paddingHorizontal: 10, paddingVertical: 2 },
   popTagText: { color: '#111111', fontWeight: '900', fontSize: 13 },
-  signOut: { marginTop: 26, paddingVertical: 16, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center' },
 });

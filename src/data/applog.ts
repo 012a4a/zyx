@@ -18,7 +18,7 @@ const KEY = 'applog:v1';
 const ALIVE = 'applog:alive';
 // Crash catcher (Seas, 22/12): what the app was doing at the last "alive" mark: the page and the JS memory
 const ALIVE_INFO = 'applog:aliveInfo';
-export type AliveInfo = { on: string; heapMb: number | null };
+type AliveInfo = { on: string; heapMb: number | null };
 export let previousAlive: AliveInfo | null = null;
 const jsHeapMb = (): number | null => {
   try {
@@ -226,10 +226,6 @@ export function log(tag: LogTag, msg: string) {
       (require('../components/glass/autoLens') as typeof import('../components/glass/autoLens')).noteJank(msg, !!line.bg || line.t - lastStateChange <= 3000);
     } catch {}
   }
-  if (tag === 'jank' && !line.bg && line.t - lastStateChange > 3000) {
-    const ms = Number(/(\d+)ms/.exec(msg)?.[1] ?? 0);
-    if (ms >= 2000) blackBox()?.blackBoxSnapshot('freeze', msg);
-  }
   // Chép ra nhật ký hệ thống (Android: logcat) để máy kiểm tra tự động trên GitHub đọc được
   if (tag !== 'music' && tag !== 'fx') console.log(`[zyx][${tag}] ${msg}`);
 }
@@ -243,10 +239,6 @@ export function clearLog() {
   cacheSet(DAYS_KEY, days);
   lines = [];
   notify();
-}
-
-export function getLog(): LogLine[] {
-  return load();
 }
 
 export function useLog(): LogLine[] {
@@ -269,15 +261,7 @@ export function logToText(arr: LogLine[]) {
   return arr.map((l) => `${fmtTime(l.t)} [${l.tag}]${l.bg ? ' (bg)' : ''} ${l.msg}`).join('\n');
 }
 
-// lazy require: blackbox imports this file
 let lastStateChange = 0; // when the app last went to / came back from the background
-function blackBox(): typeof import('./blackbox') | null {
-  try {
-    return require('./blackbox') as typeof import('./blackbox');
-  } catch {
-    return null;
-  }
-}
 
 let lastInfo: AliveInfo = { on: '', heapMb: null };
 // The previous run's log lines (everything after the previous "— mở app" marker), read before this run logs anything
@@ -345,7 +329,6 @@ export function installAppLog() {
   // iOS báo sắp hết bộ nhớ: nếu ngay sau dòng này app bị tắt / mở lại từ đầu → bị tắt vì tốn RAM, không phải lỗi code
   AppState.addEventListener('memoryWarning', () => {
     log('error', 'warning: iOS says the app is low on memory (RAM)');
-    blackBox()?.blackBoxSnapshot('memory', 'iOS low-memory warning');
   });
 
   // Lỗi JS chưa bắt (kể cả lỗi làm app tắt): ghi + lưu ngay rồi để RN xử lý như cũ
@@ -356,7 +339,6 @@ export function installAppLog() {
       try {
         log('error', `${fatal ? 'FATAL ERROR (app closed)' : 'error'}: ${e?.message ?? e}\n${String(e?.stack ?? '').split('\n').slice(0, 6).join('\n')}`);
         flushLog();
-        if (fatal) blackBox()?.blackBoxSnapshot('fatal', String(e?.message ?? e));
       } catch {}
       prev?.(e, fatal);
     });
@@ -463,7 +445,7 @@ AppState.addEventListener('change', (st) => {
   if (st === 'active') activeAt = Date.now();
 });
 const WATCH_FRAMES = false;
-export const justResumed = () => Date.now() - activeAt < 1200;
+const justResumed = () => Date.now() - activeAt < 1200;
 
 // Đang ở đâu (tab / trang) — gắn kèm dòng khựng để biết khựng ở màn hình nào
 let ctx = '';
@@ -472,7 +454,7 @@ export function setLogContext(c: string) {
   ctx = c;
   log('ui', `on: ${c}`);
 }
-export const getLogContext = () => ctx;
+const getLogContext = () => ctx;
 
 // ---- Dò "khung hình JS ngừng chạy" (Tyson 21/11: mở lại player lúc đang thu về → đĩa + nền khói đứng im ~11 giây dù nhạc
 // vẫn chạy). Log cho thấy lúc đó requestAnimationFrame / setTimeout của luồng JS KHÔNG chạy, nhưng sự kiện từ trình phát

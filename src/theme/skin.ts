@@ -6,10 +6,10 @@ import type { Palette } from './presets';
 //   Dot       monochrome, one red accent; depth from raised (light top edge + soft shadow) and recessed (inner shadow) surfaces
 //   Material  tonal surfaces generated from the user's button colour with Google's colour algorithm (Material 3)
 // Like Pop, the look is kept in a plain object for the fills and shadow helpers that are not components.
-export type SkinId = 'dot' | 'material';
+type SkinId = 'dot' | 'material';
 export const isSkin = (s: string | undefined): s is SkinId => s === 'dot' || s === 'material';
 
-export interface SkinLook {
+interface SkinLook {
   up: string; // raised surface: cards, buttons, rows
   upShadow?: string;
   dn: string; // recessed surface: fields, switch tracks, wells

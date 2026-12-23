@@ -24,7 +24,7 @@ import { popShadowOffset } from './Glass';
 export const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
 const APressable = Animated.createAnimatedComponent(Pressable);
 
-export type TapKind = 'button' | 'card' | 'row';
+type TapKind = 'button' | 'card' | 'row';
 export type TapHaptic = 'select' | 'light' | 'medium';
 
 // One haptic helper for the app (haptics.ts: lazy, never throws)

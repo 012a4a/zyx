@@ -11,9 +11,9 @@ import { getLensEffect, LENS_PEAK } from './Lens';
 // The layer sits behind the page's content, so it is only for glass IN the page (cards, rows, buttons). Floating glass
 // (dock, mini player, the Live/Song/Feed bar, a page's top buttons) floats over other content and keeps its own canvas.
 
-export const LAYER_SLOTS = 48; // a glass that finds the layer full draws itself, as before
+const LAYER_SLOTS = 48; // a glass that finds the layer full draws itself, as before
 
-export type LayerSlot = {
+type LayerSlot = {
   child: SkShader;
   soft: SkShader; // the softened background the bent band reads near the rim
   pillow: number; // 1 = the cushion edge (ColorOS 17)

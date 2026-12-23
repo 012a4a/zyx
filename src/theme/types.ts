@@ -17,17 +17,16 @@ export type TrendingRange = 'week' | 'month' | 'year';
 export type TrendingRegion = string;
 export type LibraryLayout = 'list' | 'columns' | 'covers2' | 'covers3';
 // Dock dạng thanh hoặc kiểu Apple Music (dạng bubble góc dưới đã bỏ)
-export type DockMode = 'bar' | 'apple' | 'zyx'; // zyx: thanh tab bo góc vuông + bong bóng mini player cố định + thanh Search nhỏ phía trên
-export type _DockModeNote = never;
+type DockMode = 'bar' | 'apple' | 'zyx';
 // Kiểu hiện lời bài hát: phát sáng (Apple Music), karaoke (tô dần theo nhạc), nảy chữ
 // 'space' (test, 12/12): words hanging in a starry sky with a travelling camera; only the Halo player draws it for now
-export type LyricLook = 'glow' | 'karaoke' | 'bounce' | 'space';
+type LyricLook = 'glow' | 'karaoke' | 'bounce' | 'space';
 // Kiểu màn player: classic = ảnh bìa lớn (kiểu Spotify / Apple Music) · vinyl = đĩa than một góc (VinylPlayer)
-export type PlayerLook = 'classic' | 'vinyl';
+type PlayerLook = 'classic' | 'vinyl';
 // What the Halo player lies on: the cover's colours, the Dot / Material / Pop looks, or plain black / white
-export type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';
+type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';
 // Look of the whole app: glass (blur, the original Seas look) or pop (neo-brutalism: flat colours, thick outlines, no blur)
-export type UiStyle = 'glass' | 'pop' | 'dot' | 'material'; // dot, material: flat styles (theme/skin.ts)
+type UiStyle = 'glass' | 'pop' | 'dot' | 'material'; // dot, material: flat styles (theme/skin.ts)
 
 import type { AccentId } from './accents';
 import type { Language } from '../i18n/strings';

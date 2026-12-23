@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { skinMode } from '../../theme/skin';
 
-export type SkinKind = 'up' | 'dn' | 'float';
+type SkinKind = 'up' | 'dn' | 'float';
 // panelDark: a whole sheet that is dark in every theme — a solid dark surface
 export function SkinFill({ radius, kind = 'up', dark, panelDark }: { radius: number; kind?: SkinKind; dark?: boolean; panelDark?: boolean }) {
   const l = skinMode.look;

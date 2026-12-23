@@ -237,7 +237,7 @@ export function showNowPlaying(meta: AudioMetadata) {
 // nhỏ dần, bài mới to dần (kiểu "công suất đều": tổng âm lượng không bị hụt ở giữa).
 // Trình phát phụ được mở sẵn từ lúc còn ~10 giây để kịp tải; tới giờ mà chưa tải xong thì thôi, chuyển bài bình thường.
 // Không chạy khi: tắt trong Cài đặt, đang bật Chế độ âm thanh / đổi tốc độ (bộ hiệu ứng tự lo tiếng), lặp 1 bài, bài < 30 giây.
-export const CROSSFADE_SEC = 6;
+const CROSSFADE_SEC = 6;
 let xfadeOn = false;
 let tail: AudioPlayer | null = null;
 let xState: 'idle' | 'prep' | 'fading' = 'idle';
@@ -261,7 +261,7 @@ function releaseTail() {
   } catch {}
 }
 
-export function endCrossfade() {
+function endCrossfade() {
   if (xTimer) clearInterval(xTimer);
   xTimer = null;
   releaseTail();

@@ -28,28 +28,20 @@ import { GenreScreen } from './src/screens/GenreScreen';
 import { SectionScreen } from './src/screens/SectionScreen';
 import { AudioModeHost } from './src/components/AudioModeSheet';
 import { AccountDrawer } from './src/components/AccountDrawer';
-import { PresenceReporter } from './src/components/PresenceReporter';
 import { TabId } from './src/theme/types';
 import { DropPreview } from './src/components/DropPreview';
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { ComposerHost } from './src/components/PostComposer';
-import { syncSharedPlaylists } from './src/data/sharedSync';
-import { startBackup } from './src/data/backup';
-import { useDbVersion } from './src/data/db';
-import { useSession } from './src/data/auth';
 import { PlayerTransition } from './src/components/PlayerTransition';
 import { BackdropBlur } from './src/components/BackdropBlur';
 import { NavProvider, Page, useNav, useNavStack } from './src/nav/Nav';
 import { emitHomeReselect, onTabRequest, emitTabShown } from './src/nav/homeEvents';
 import { Prof } from './src/components/JankMonitor';
-import { FpsMeter } from './src/debug/FpsMeter';
-import { usePerfFlags } from './src/debug/perfFlags';
 import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
-import RAnimated, { cancelAnimation, Easing as REasing, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import RAnimated, { cancelAnimation, Easing as REasing, FadeIn, FadeOut, makeMutable, SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GlassInside } from './src/components/Glass';
 // one refraction canvas per tab / page (native only: the web build has no Skia lens)
 const GlassLayer: React.ComponentType<{ children: React.ReactNode; fade?: SharedValue<number>; shift?: SharedValue<number>; awake?: boolean }> =
@@ -64,11 +56,7 @@ import { AmbientEffect } from './src/components/AmbientLayer';
 import { musicSupported, ytmusic } from './src/music/lazy';
 import { ThemeTransition } from './src/theme/ThemeTransition';
 import { AppUpdater } from './src/components/AppUpdater';
-import { AppGateLock } from './src/components/AppGateLock';
-import { UpdateNotice } from './src/components/UpdateNotice';
 import { PoTokenHost } from './src/music/poToken';
-import { AuthGate } from './src/screens/AuthGate';
-import { RoomSync } from './src/components/RoomSync';
 import { loadFonts } from './src/theme/fonts';
 
 // Pop title font: start loading as soon as the bundle runs (does not block the first screen)
@@ -267,7 +255,6 @@ function CoverTintSync() {
 function Root() {
   const { theme, landscape } = useTheme();
   const [tab, setTab] = useState<TabId>('home');
-  const perf = usePerfFlags(); // Lab-only fps hunt switches (src/debug/perfFlags.ts)
   useEffect(() => emitTabShown(tab), [tab]);
   const [lastTab, setLastTab] = useState<TabId>('home');
   // Player đang hiện (kể cả lúc đang thu nhỏ về bong bóng)
@@ -469,15 +456,12 @@ function Root() {
       {/* Nền chung: màu của bộ màu, ảnh/GIF hoặc video người dùng chọn */}
       <AppBackground />
       {/* Hiệu ứng nền (tuyết, lá, cá, hạt cà phê): chạy liên tục sau mọi trang, chỉ dừng khi mở Player */}
-      {perf.ambient && <AmbientEffect paused={ambientOff} />}
+      <AmbientEffect paused={ambientOff} />
       <CoverTintSync />
-      <RoomSync />
-      <UpdateNotice />
       {/* Hidden web view that makes YouTube PO tokens when a network gets the bot check (src/music/poToken.tsx) */}
       {Platform.OS !== 'web' && <PoTokenHost />}
       <AudioModeHost />
       <AccountDrawer />
-      <PresenceReporter />
       <View style={{ flex: 1 }}>
         <ContentArea>
         {/* Tab hiện tại. Có trang mở chồng thì tab mờ dần đi theo vị trí trang (vuốt quay lại thì hiện lại dần),
@@ -532,9 +516,7 @@ function Root() {
         })}
         </ContentArea>
         <DropPreview />
-        <ComposerHost />
         <DeepLinks />
-        <SharedSyncer />
         {/* Bong bóng ẩn từ lúc bấm mở player tới khi player thu hẳn về (playerUp), để không thấy hai ảnh cùng lúc */}
         {/* Bấm mở player: nền phía sau (tab + hiệu ứng) mờ dần theo độ mở; đóng thì từ mờ trở lại rõ dần */}
         {/* Luôn nằm sẵn (trong suốt khi player đóng): không phải dựng / gỡ lớp kính mờ mỗi lần mở, đóng player */}
@@ -561,8 +543,6 @@ function Root() {
         </PlayerTransition>
       </View>
       {/* My QR code: last, so it sits over the docks and the player */}
-      {/* Lab-only fps meter (Log → fps hunt) */}
-      {Platform.OS !== 'web' && <FpsMeter />}
     </View>
     </ActionSheetProvider>
     </GlassBackdropProvider>
@@ -604,24 +584,6 @@ function ContentArea({ children }: { children: React.ReactNode }) {
       <ScreenSizeProvider>{children}</ScreenSizeProvider>
     </View>
   );
-}
-
-// Playlist công khai: dữ liệu trong máy đổi (thêm bài, đổi tên, bật Công khai...) → vài giây sau đồng bộ lên server.
-// Tách thành thành phần riêng để mỗi lần dữ liệu đổi chỉ chỗ này chạy lại, không vẽ lại cả app
-function SharedSyncer() {
-  const dbv = useDbVersion();
-  const session = useSession();
-  const acc = session?.mode === 'account' ? session.id : undefined;
-  // Sao lưu / khôi phục thư viện theo tài khoản (src/data/backup.ts)
-  useEffect(() => {
-    startBackup(acc ?? null);
-  }, [acc]);
-  useEffect(() => {
-    if (!acc) return;
-    const id = setTimeout(syncSharedPlaylists, 2500);
-    return () => clearTimeout(id);
-  }, [dbv, acc]);
-  return null;
 }
 
 // Màn hình chờ lúc mở app: chuẩn bị sẵn mọi thứ của YouTube Music trước khi hiện giao diện.
@@ -738,7 +700,7 @@ function Boot({ children }: { children: React.ReactNode }) {
 installAppLog();
 // Daily device health for the admin dashboard (only with "Send diagnostics" on)
 // Black box: if the previous run crashed or was killed in the foreground, send its log (after startup settles)
-setTimeout(() => void reportPreviousRun(previousSession), 4000);
+setTimeout(() => reportPreviousRun(previousSession), 4000);
 
 export default function App() {
   return (
@@ -752,14 +714,11 @@ export default function App() {
               <Boot>
                 {/* Tự kiểm tra và tải bản cập nhật (không cần cài lại app) */}
                 <AppUpdater />
-                {/* Chưa đăng nhập: màn đăng nhập (Khách / Tài khoản Seas / Google) */}
-                <AuthGate>
+                <RAnimated.View entering={FadeIn.duration(350)} style={{ flex: 1 }}>
                   <ThemeTransition>
                     <Root />
                   </ThemeTransition>
-                </AuthGate>
-                {/* Remote lock switch: covers everything when this build is below the minimum in Supabase (app_gate) */}
-                <AppGateLock />
+                </RAnimated.View>
               </Boot>
             </NavProvider>
           </PlayerProvider>

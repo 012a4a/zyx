@@ -22,40 +22,12 @@
         "tinted": "./assets/icon-tinted.png"
       }
     },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#F2E7C9",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false,
-      "package": "com.seasplayer.app",
-      "permissions": [
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ],
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
     "plugins": [
-      [
-        "expo-audio",
-        {
-          "recordAudioAndroid": false
-        }
-      ],
-      "./plugins/withHighRefreshRate",
+      "expo-audio",
       [
         "react-native-audio-api",
         {
-          "iosBackgroundMode": true,
-          "androidForegroundService": false,
-          "androidPermissions": []
+          "iosBackgroundMode": true
         }
       ],
       [
@@ -63,14 +35,6 @@
         {
           "photosPermission": "Seas needs your photos so you can pick a profile picture and cover.",
           "cameraPermission": "Seas uses the camera so you can take a profile picture and cover."
-        }
-      ],
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Seas uses the camera to scan friend QR codes and take profile pictures.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
         }
       ],
       [

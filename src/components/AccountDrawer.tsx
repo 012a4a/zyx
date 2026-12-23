@@ -13,7 +13,6 @@
 // Motion: the panel slides in on a no-bounce spring (~300 ms); the rows fade in one after another; Reduce Motion
 // turns it into a plain fade.
 import React, { useEffect, useState } from 'react';
-import { ONLINE } from '../backend/online';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,7 +27,6 @@ import { SPRING_SETTLE } from '../theme/motion';
 import { useT } from '../i18n';
 import { useNav } from '../nav/Nav';
 import { useProfile } from '../data/profile';
-import { useUnreadCount } from '../data/notifications';
 import { requestTab } from '../nav/homeEvents';
 import { Tap } from './Tap';
 import { RingAvatar } from './StreakAvatar';
@@ -53,7 +51,6 @@ export function AccountDrawer() {
   const t = useT();
   const { push } = useNav();
   const profile = useProfile();
-  const unread = useUnreadCount();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -126,10 +123,8 @@ export function AccountDrawer() {
   // flex, no width maths: a tall Notifications tile beside History over My QR, the wide streak tile, then three small
   // squares.
   type Tile = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; sub?: string; run: () => void; alert?: boolean; warm?: boolean; collection?: boolean };
-  const T: Record<'noti' | 'history' | 'qr' | 'collection' | 'streak' | 'import' | 'settings', Tile> = {
-    noti: { icon: 'notifications-outline', label: t('noti.title'), sub: unread ? t('noti.newCount', { n: unread > 99 ? '99+' : String(unread) }) : t('drawer.sub.noti'), run: () => {}, alert: unread > 0 },
+  const T: Record<'history' | 'collection' | 'streak' | 'import' | 'settings', Tile> = {
     history: { icon: 'time-outline', label: t('lib.history'), sub: t('drawer.sub.history'), run: () => push({ type: 'stats' }) },
-    qr: { icon: 'qr-code-outline', label: t('profile.myQr'), sub: t('drawer.sub.qr'), run: () => {} },
     collection: { icon: 'albums-outline', label: t('drawer.collection'), sub: t('drawer.sub.collection', { n: String(inCollection), max: String(CAPACITY) }), run: () => push({ type: 'myCollection' }), collection: true },
     streak: { icon: 'flame-outline', label: t('drawer.streak'), sub: t('drawer.sub.streak', { n: String(streak.current) }), run: () => push({ type: 'stats' }), warm: true },
     import: { icon: 'download-outline', label: t('drawer.import'), sub: t('drawer.sub.import'), run: () => push({ type: 'import' }) },
@@ -187,14 +182,8 @@ export function AccountDrawer() {
   );
   const tilesEl = (
     <>
-              {/* 10/12, Tyson's order: Notifications | My QR, Import | Streak, the wide My Collection tile, History | Settings */}
+              {/* Import | Streak, the wide My Collection tile, History | Settings */}
               <View style={{ gap: GAP }}>
-                {ONLINE && (
-                  <View style={{ flexDirection: 'row', gap: GAP }}>
-                    {tile(T.noti, rowH)}
-                    {tile(T.qr, rowH)}
-                  </View>
-                )}
                 <View style={{ flexDirection: 'row', gap: GAP }}>
                   {tile(T.import, rowH)}
                   {tile(T.streak, rowH)}

@@ -5,7 +5,7 @@ import { dbVersion, getLikedIds, getPlaylists, getSaved, subscribeDb } from './d
 //  - Liked Songs
 //  - playlist tự tạo
 //  - album / playlist YouTube / nghệ sĩ đã lưu (nút Lưu ở trang album, nút Theo dõi ở trang nghệ sĩ)
-export type LibraryKind = 'liked' | 'local' | 'album' | 'playlist' | 'artist';
+type LibraryKind = 'liked' | 'local' | 'album' | 'playlist' | 'artist';
 export interface LibraryEntry {
   key: string; // khoá duy nhất, dùng cho thứ tự tự sắp xếp: "liked", "local:<id>", "album:<id>"...
   id: string; // id gốc (playlist trong máy, album/playlist/kênh trên YouTube)
@@ -16,7 +16,7 @@ export interface LibraryEntry {
   addedAt: number; // để sắp theo "mới thêm"
 }
 
-export function getLibrary(): LibraryEntry[] {
+function getLibrary(): LibraryEntry[] {
   const out: LibraryEntry[] = [
     { key: 'liked', id: 'liked', kind: 'liked', title: 'Liked Songs', subtitle: String(getLikedIds().size), addedAt: Number.MAX_SAFE_INTEGER },
   ];

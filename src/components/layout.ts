@@ -26,10 +26,10 @@ export const DOCK_THICKNESS = 68 + DOCK_PADDING * 2;
 export const LAND_COL = 64;
 export const landDockStrip = (mode: string) => (mode === 'apple' || mode === 'zyx' ? LAND_COL + 8 : DOCK_THICKNESS);
 
-export const MP_ALBUM = 44;
-export const MP_BUTTON = 40;
-export const MP_PADDING = 8;
-export const MP_GAP = 6;
+const MP_ALBUM = 44;
+const MP_BUTTON = 40;
+const MP_PADDING = 8;
+const MP_GAP = 6;
 export const MP_THICKNESS = MP_ALBUM + MP_PADDING * 2;
 
 export const STACK_GAP = 10;
@@ -78,20 +78,20 @@ const clamp = (v: number, lo: number, hi: number) => {
   return Math.max(lo, Math.min(hi, v));
 };
 
-export const FULL_LENGTH = MP_ALBUM + 3 * MP_BUTTON + 3 * MP_GAP + MP_PADDING * 2;
-export const edgeVertical = (e: Edge) => {
+const FULL_LENGTH = MP_ALBUM + 3 * MP_BUTTON + 3 * MP_GAP + MP_PADDING * 2;
+const edgeVertical = (e: Edge) => {
   'worklet';
   return e === 'left' || e === 'right';
 };
 
 // Kích thước mini player: dạng đầy đủ (thanh dài) hoặc dạng bubble (hình tròn / vuông bo góc)
-export function miniSize(edge: Edge, collapsed: boolean) {
+function miniSize(edge: Edge, collapsed: boolean) {
   if (collapsed) return { w: MP_THICKNESS, h: MP_THICKNESS };
   return edgeVertical(edge) ? { w: MP_THICKNESS, h: FULL_LENGTH } : { w: FULL_LENGTH, h: MP_THICKNESS };
 }
 
 // Hình chữ nhật mà dock đang chiếm trên màn hình
-export function dockRect(theme: Theme, insets: EdgeInsets, W: number, H: number): Rect {
+function dockRect(theme: Theme, insets: EdgeInsets, W: number, H: number): Rect {
   const { dock, miniPlayer } = theme;
   const m = dock.style.margin;
   const count = dock.items.length + (miniPlayer.merged ? 1 : 0);
@@ -109,7 +109,7 @@ export function dockRect(theme: Theme, insets: EdgeInsets, W: number, H: number)
   }
 }
 
-export type MiniRect = Rect & { vertical: boolean };
+type MiniRect = Rect & { vertical: boolean };
 
 // Vị trí cuối cùng của mini player: dán vào viền theo anchor, rồi tránh dock nếu bị trùng.
 //  - Dock nằm giữa một cạnh (bottom/top/left/right) và mini player thả cùng cạnh đó: xếp ngay phía trong dock, canh giữa dock.

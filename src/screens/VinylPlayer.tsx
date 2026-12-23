@@ -34,7 +34,6 @@ import { SmartImage } from '../components/Cover';
 import { CloseZone, playerProgress, usePlayerTransition, vinylArt } from '../components/PlayerTransition';
 import { PlayPauseGlyph, SkipGlyph, useBounce } from '../components/PlayerIcons';
 import { useScreenSize } from '../components/ScreenSize';
-import { useVinylFlags } from '../debug/vinylFlags';
 import { log } from '../data/applog';
 
 const ACCENT = '#E8C9A0';
@@ -170,7 +169,7 @@ function useGeo(W: number, H: number, top: number, bottomInset: number) {
 }
 type Geo = ReturnType<typeof useGeo>;
 
-export type VinylProps = {
+type VinylProps = {
   track: Track;
   isPlaying: boolean;
   loading: boolean;
@@ -256,7 +255,6 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   // ...nhưng dựng SAU khi player mở xong (~0,15s sau), không dựng ngay lúc bắt đầu mở: dựng cả trăm dòng chữ đúng lúc hiệu ứng
   // mở player đang chạy làm rớt khung (log 13/11 11:58: khựng 130–250ms ngay đầu mỗi lần mở player)
   const settled = swipe.active && !swipe.moving;
-  const dbg = useVinylFlags(); // bảng dò lỗi (Cài đặt → Nhật ký)
   // App xuống NỀN (tắt màn hình / sang app khác): đóng băng hẳn phần hình của player — dừng xoay, dừng khói, gỡ hai khung Skia
   // (khói + thanh thời gian). Nghe nhạc nền không cần chúng, và không để thứ gì trong số đó chạy ngầm ngốn CPU (văng app 16:58:
   // iOS tắt app vì một luồng JavaScript dùng 84% CPU suốt 1 phút khi đang nghe nền)
@@ -282,7 +280,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     const id = setTimeout(() => setLyricsReady(true), 150);
     return () => clearTimeout(id);
   }, [settled, swipe.active]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lyricsLive = fg && ((dbg.lyricsPre && lyricsReady) || p.lyricsOpen);
+  const lyricsLive = fg && (lyricsReady || p.lyricsOpen);
 
   // ---- Thanh thời gian: dò lỗi "mở player lên mất thanh"
   // Thanh bị gỡ khi app xuống nền (fg) và gắn lại lúc app lên lại — lúc đó player thường đang ẩn (display: none) nên vùng vẽ
@@ -303,7 +301,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     }
     const id = setTimeout(() => {
       const { w, h } = arcSize.current;
-      const why = !dbg.arc ? 'off in the debug panel' : !fg ? 'unmounted (app in background)' : w < 1 || h < 1 ? `canvas ${Math.round(w)}×${Math.round(h)}` : '';
+      const why = !fg ? 'unmounted (app in background)' : w < 1 || h < 1 ? `canvas ${Math.round(w)}×${Math.round(h)}` : '';
       log(
         'ui',
         `time arc: ${why ? `NOT shown — ${why}` : `shown · canvas ${Math.round(w)}×${Math.round(h)}`}` +
@@ -336,7 +334,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     }));
     return () => cancelAnimation(lateSV);
   }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
-  const spinning = p.isPlaying && late && fg && dbg.spin && !reduced;
+  const spinning = p.isPlaying && late && fg && !reduced;
   const visible = !swipe.moving && swipe.active;
   useEffect(() => {
     cancelAnimation(rot);
@@ -351,8 +349,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   }, [spinning]); // eslint-disable-line react-hooks/exhaustive-deps
   // Tyson 21/11: "có lúc mở player lên đĩa đứng chứ không quay". Chưa rõ nguyên nhân → mỗi lần mở xong ~0,8s kiểm tra:
   // ghi lý do đĩa đứng (nếu có), và nếu đáng lẽ phải quay mà góc xoay không đổi thì cho quay lại + ghi log để dò tiếp
-  const spinNow = useRef({ spinning, playing: p.isPlaying, fg, spin: dbg.spin });
-  spinNow.current = { spinning, playing: p.isPlaying, fg, spin: dbg.spin };
+  const spinNow = useRef({ spinning, playing: p.isPlaying, fg, spin: true });
+  spinNow.current = { spinning, playing: p.isPlaying, fg, spin: true };
   useEffect(() => {
     if (!late) return;
     const r0 = rot.value;
@@ -407,7 +405,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     if (sw.value > 0.01) sw.value = withTiming(0, { duration: 520, easing: Easing.bezier(0.2, 0.8, 0.25, 1) });
   }, [disc.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---- màu theo ảnh bìa: thanh thời gian + nút phát. Đổi bài thì màu chuyển dần sang màu mới (~0,7s)
-  const grad = useCoverGradient(!dbg.coverColor ? null : p.track.thumb?.replace(/=(w\d+-h\d+|s\d+)/, '=w120-h120'));
+  const grad = useCoverGradient(p.track.thumb?.replace(/=(w\d+-h\d+|s\d+)/, '=w120-h120'));
   const accentTo = grad?.accent ?? ACCENT;
   const cFrom = useSharedValue(accentTo);
   const cTo = useSharedValue(accentTo);
@@ -608,16 +606,16 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
 
   return (
     <View style={{ flex: 1 }}>
-      <VinylBackdrop color={p.track.color} grad={grad} run={run} smoke={fg && dbg.smoke} />
+      <VinylBackdrop color={p.track.color} grad={grad} run={run} smoke={fg} />
       <StatusBar barStyle="light-content" />
 
       {/* Đĩa (chỉ để nhìn, không nhận chạm) */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, discIn]}>
-        {dbg.disc && <DiscUnder g={g} lp={lp} sw={sw} />}
-        {dbg.label && <VinylLabel id={disc.id} thumb={disc.thumb} color={disc.color} LR={LR} g={g} lp={lp} sw={sw} rot={rot} roll={roll} />}
-        {dbg.disc && <DiscOver g={g} lp={lp} sw={sw} />}
+        <DiscUnder g={g} lp={lp} sw={sw} />
+        <VinylLabel id={disc.id} thumb={disc.thumb} color={disc.color} LR={LR} g={g} lp={lp} sw={sw} rot={rot} roll={roll} />
+        <DiscOver g={g} lp={lp} sw={sw} />
         {/* vòng giả cắt theo bề ngang chỉ khớp với thanh nằm ngang của màn dọc */}
-        {dbg.ghost && !land && <GhostArc g={g} lp={lp} sw={sw} W={W} H={H} />}
+        {!land && <GhostArc g={g} lp={lp} sw={sw} W={W} H={H} />}
       </Animated.View>
 
       {/* Lớp nhận cử chỉ ở chỗ trống */}
@@ -643,7 +641,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         </CloseZone>
       )}
 
-      {fg && dbg.arc && (
+      {fg && (
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, discIn]}

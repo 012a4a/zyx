@@ -20,7 +20,7 @@ function Shape({ d, size, color, round }: { d: string; size: number; color: stri
 }
 
 // ▶ to, không có vòng tròn
-export function PlayGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }) {
+function PlayGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }) {
   const r = size * 0.14; // độ bo góc
   const p = r / 2 + 1;
   const w = size * 0.78;
@@ -30,7 +30,7 @@ export function PlayGlyph({ size, color = '#FFFFFF' }: { size: number; color?: s
 }
 
 // ❚❚ hai thanh bo tròn
-export function PauseGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }) {
+function PauseGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }) {
   if (!skia) return <Ionicons name="pause" size={size} color={color} />;
   const bw = size * 0.26;
   const gap = size * 0.16;

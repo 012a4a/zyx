@@ -1,15 +1,11 @@
 import { useRenderProbe } from '../components/JankMonitor';
-import { ONLINE } from '../backend/online';
-import { registerBenchScroll } from '../debug/bench';
 import { EdgeFade } from '../components/kit/EdgeFade';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { SplitPane } from '../components/SplitPane';
 import { GlassFill, glassShadow } from '../components/Glass';
 import { Tap } from '../components/Tap';
 import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, useRemote } from '../data/homeData';
-import { LoopPost } from '../components/feed/LoopPost';
-import { HOME_TAB_ORDER, HomeBento } from '../components/HomeBento';
-import { HomeSwitcher } from '../components/HomeSwitcher';
+import { HomeBento } from '../components/HomeBento';
 import { MomentsSection } from '../components/MomentsSection';
 import { MediaCard } from '../components/kit/MediaCard';
 import { RecentCard } from '../components/kit/RecentCard';
@@ -18,17 +14,14 @@ import { HeroPager } from '../components/kit/HeroPager';
 import { PickCard } from '../components/kit/PickCard';
 import { CardDeck } from '../components/kit/CardDeck';
 
-const SWITCH_H = 52; // HomeSwitcher's height
 import { CLUSTER_H } from '../components/TopCluster';
-import { HEADER_GAP, HEADER_H, HEADER_SIDE, ScrollEdge, TabHeader } from '../components/TabHeader';
+import { HEADER_GAP, HEADER_H, ScrollEdge, TabHeader } from '../components/TabHeader';
 import { StreakAvatar } from '../components/StreakAvatar';
 import { useActionSheet as useHomeSheet } from '../components/ActionSheet';
-import { feedKey, useFeed } from '../components/FeedList';
-import type { Post } from '../data/social';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../components/T';
-import Animated, { Easing, FadeIn, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useReducedMotion, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
 import { Prof } from '../components/JankMonitor';
 import { onHomeReselect, onTabShown } from '../nav/homeEvents';
@@ -61,52 +54,6 @@ const ROW_BLEED_BOTTOM = 28;
 // ---------------------------------------------------------------------------
 // Thành phần giao diện
 // ---------------------------------------------------------------------------
-// Bảng tin: bài đăng mới nhất của mọi người (cả người mình theo dõi lẫn chưa theo dõi), mới nhất trước.
-// Thích / bình luận ngay trong bảng tin, bấm tên / avatar để mở hồ sơ người đó
-// Home → Community (27/11, replaces the Feed box): what other people share, newest first (people you follow and
-// people you don't). Like / comment right here, tap a name or avatar to open that profile.
-// Portrait: a full list under the Home header, pull down to refresh, more posts load near the end.
-type HomeTab = 'forYou' | 'community' | 'rooms';
-let lastHomeTab: HomeTab = 'forYou'; // remembered while the app is open
-const HOME_TABS: HomeTab[] = HOME_TAB_ORDER.filter((x) => x !== 'rooms'); // 08/12: Live has its own tab now
-
-// Small copy of the For You / Community switch that fades in at the top once the full one has scrolled away, so the
-// tab can be changed from anywhere in the list. y = scroll offset, end = where the full switch ends (both shared values)
-function CommunityEmpty({ posts, error, refresh }: { posts: unknown[] | null; error: string | null; refresh: () => void }) {
-  const { theme } = useTheme();
-  const t = useT();
-  const { textSecondary, accentText } = theme.colors;
-  if (posts === null && !error) return <ActivityIndicator color={accentText} style={{ marginTop: 30 }} />;
-  if (error)
-    return (
-      <Tap kind="button" radius={12} onPress={() => refresh()}>
-        <Text style={{ color: textSecondary, marginTop: 20 }}>{t('community.loadFailed')}</Text>
-        <Text style={{ color: textSecondary, fontSize: 12, marginTop: 4, opacity: 0.7 }}>{error}</Text>
-      </Tap>
-    );
-  return <Text style={{ color: textSecondary, marginTop: 20 }}>{t('community.feedEmpty')}</Text>;
-}
-
-// Landscape: the right column shows the posts; the column scrolls on its own, a "more" button loads older posts
-function CommunityInline() {
-  const { theme } = useTheme();
-  const t = useT();
-  const { posts, error, more, refresh, loadMore } = useFeed(20);
-  if (!posts?.length) return <CommunityEmpty posts={posts} error={error} refresh={() => refresh()} />;
-  return (
-    <>
-      {posts.map((p) => (
-        <LoopPost key={feedKey(p)} post={p} />
-      ))}
-      {more && (
-        <Tap kind="button" radius={12} onPress={loadMore} style={{ alignSelf: 'center', paddingVertical: 16 }}>
-          <Text style={{ color: theme.colors.accentText, fontWeight: '800' }}>{t('col.showAll')}</Text>
-        </Tap>
-      )}
-    </>
-  );
-}
-
 // 11/12 (Tyson): no ··· / › buttons any more: tapping the section's title opens the whole list
 function SectionTitle({ title, right, onPress }: { title: string; right?: React.ReactNode; onPress?: () => void }) {
   const { theme } = useTheme();
@@ -796,51 +743,13 @@ export function HomeScreen() {
   const t = useT();
   const pad = useContentInsets();
   const { push } = useNav();
-  const [tab, setTabState] = useState<HomeTab>(!ONLINE || lastHomeTab === 'rooms' ? 'forYou' : lastHomeTab);
-  const builtTabs = useRef(new Set<string>()); // Home tabs already built: kept and only hidden when another is open (07/12)
-  const tabChanged = useRef(false); // false until the first tab change, so opening the app does not slide
-  const tabDir = useRef<1 | -1>(1); // which way the last tab change went, so the new content slides in from that side
-  const switchedAt = useRef(0); // when the tab last changed: only rows that mount right then slide in
-  // Song <-> Feed swap (08/12, Tyson's recording + log 17:11: the page cut over ~0.4 s after the bar, no motion).
-  // Both pages stay built and are only shown / hidden, so nothing "enters" any more and the old slide never ran.
-  // Now the page that comes on screen slides in from its side (UI thread). Slide only, never a fade: iOS Liquid
-  // Glass does not redraw after its parent has been see-through (see the note on `enter` below).
-  const swapX = useSharedValue(0); // sideways offset of the page under the bar while it comes in
-  const reduceSwap = useReducedMotion();
-  const setTab = (v: HomeTab) => {
-    if (v === lastHomeTab) return;
-    tabChanged.current = true;
-    switchedAt.current = Date.now();
-    tabDir.current = HOME_TABS.indexOf(v) >= HOME_TABS.indexOf(lastHomeTab) ? 1 : -1;
-    lastHomeTab = v;
-    setTabState(v);
-  };
-  const glassLayer = useGlassLayer();
-  useLayoutEffect(() => {
-    if (!tabChanged.current) return; // first show: no motion
-    // the cards of both pages just changed place (one tucked away, one brought back): every glass looks right now
-    // instead of at its next slow check (a still glass only looks every 8th frame), so no refraction is left behind
-    if (glassLayer) glassLayer.wake.value = glassLayer.wake.value + 1;
-    // runs after the new page is committed, so the fade starts once it is really there
-    if (reduceSwap) return;
-    swapX.value = tabDir.current * 48;
-    swapX.value = withTiming(0, { duration: 240, easing: Easing.bezier(0.23, 1, 0.32, 1) });
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const swapStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swapX.value }] }));
   // dock Apple Music: cuộn xuống thì thu dock, cuộn lên thì mở lại
   const homeY = useSharedValue(0);
   const dockScroll = useAnimatedScrollHandler((e) => {
     homeY.value = e.contentOffset.y;
   });
   useDockCollapse(homeY);
-  const swAnchor = useSharedValue(0); // where the Live / Song / Feed bar's slot starts inside the scrolling content
-  const listRef = useRef<any>(null); // the one portrait list (For You, Rooms and Community share it)
-  useEffect(() => registerBenchScroll('home', (y) => listRef.current?.scrollToOffset?.({ offset: y, animated: false })), []); // Lab scroll benchmark
-  // Another tab: the list goes back to the top, so the stored offset (and the small pill) reset too
-  useEffect(() => {
-    listRef.current?.scrollToOffset?.({ offset: 0, animated: false });
-    homeY.value = 0;
-  }, [tab, homeY]);
+  const listRef = useRef<any>(null); // the portrait list
   // Home pressed again on the dock: scroll to the top and show the dock
   useEffect(
     () =>
@@ -852,10 +761,7 @@ export function HomeScreen() {
     []
   );
   const offline = useOffline();
-  const social = ONLINE && !offline; // Community / Rooms need the server and a connection
-  // Top row (07/12): Donate on the left, Live / Song / Feed in the middle, the filter + avatar capsule on the right.
-  // The capsule and the bar stay at the top while the page scrolls; the bar shrinks to a pill next to the capsule.
-  // The capsule's three lines open "Edit Home" (show / hide and reorder sections; it left Settings)
+  // Top row: the avatar capsule on the right, staying at the top while the page scrolls
   const { width: winW } = useWindowDimensions();
   const rowTop = pad.top + HEADER_GAP; // where the list's content starts (its top padding), = the top row
   const sheet = useHomeSheet();
@@ -884,21 +790,6 @@ export function HomeScreen() {
       return {
         initialValues: { transform: [{ translateX: dx }, { translateY: dy }] },
         animations: { transform: [{ translateX: withDelay(delay, withSpring(0, cfg)) }, { translateY: withDelay(delay, withSpring(0, cfg)) }] },
-      };
-    };
-  };
-  // Content under the bento when the tab changes: slides in from the side the tab sits on (slide only, no fade: the glass
-  // theme does not draw a card built while its parent is transparent, see the note on `enter`). Reduced motion: plain fade.
-  const switchEnter = () => {
-    if (!tabChanged.current) return undefined;
-    if (reducedMotion) return FadeIn.duration(160);
-    const dx = tabDir.current * 48;
-    return () => {
-      'worklet';
-      const ease = Easing.bezier(0.23, 1, 0.32, 1);
-      return {
-        initialValues: { transform: [{ translateX: dx }] },
-        animations: { transform: [{ translateX: withTiming(0, { duration: 220, easing: ease }) }] },
       };
     };
   };
@@ -936,28 +827,12 @@ export function HomeScreen() {
     }
   };
 
-  // Portrait: the Live / Song / Feed bar floats over the list (HomeSwitcher); the header keeps an empty slot for it and
-  // tells it where that slot is. Landscape: the bar sits in the left column like any other row
   const header = (from: 'up' | 'left') => (
-    <Animated.View
-      entering={enter(0, from)}
-      style={{ marginBottom: 22 }}
-      onLayout={(e) => {
-        // portrait: the list's top padding comes before its header and is not counted in y
-        if (!landscape) swAnchor.value = e.nativeEvent.layout.y + rowTop;
-      }}
-    >
+    <Animated.View entering={enter(0, from)} style={{ marginBottom: 22 }}>
       <HomeBento noGreeting greeting={t(greetingKey())} landscape={landscape} fontStyle={df} />
       {!landscape && <View style={{ height: 10 }} />}
-      {social && landscape && (
-        <View style={{ marginTop: 14 }}>
-          <HomeSwitcher value={tab} onChange={setTab} floating={false} />
-        </View>
-      )}
     </Animated.View>
   );
-  const community = tab === 'community' && social;
-  const rooms = tab === 'rooms' && social;
   const blocks = (list: HomeSection[], from: 'up' | 'left' | 'right', first = 1) =>
     list.map((s, i) => (
       <Animated.View key={s} entering={enter(i + first, from)} style={{ marginTop: i === 0 ? 0 : 30 }}>
@@ -984,9 +859,9 @@ export function HomeScreen() {
           </>
         }
         right={
-          <Animated.View key={tab} entering={switchEnter()} style={{ paddingTop: CLUSTER_H + 12 }}>
-            {community ? <CommunityInline /> : blocks(rightList, 'right', 0)}
-            {!community && !rooms && visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
+          <Animated.View style={{ paddingTop: CLUSTER_H + 12 }}>
+            {blocks(rightList, 'right', 0)}
+            {visible.length === 0 && <Text style={{ color: theme.colors.textSecondary, fontSize: 14 }}>{t('home.allHidden')}</Text>}
           </Animated.View>
         }
       />
@@ -995,59 +870,26 @@ export function HomeScreen() {
     );
   }
 
-  // The one Live / Song / Feed bar (portrait, online only): rides with the list, sticks under the status bar, shrinks to
-  // a pill while scrolling down (HomeSwitcher.tsx)
-  const pill = !social ? null : (
-    <HomeSwitcher
-      value={tab}
-      onChange={(v) => {
-        log('ui', `thanh Live/Song/Feed: → ${v}`);
-        setTab(v);
-      }}
-      y={homeY}
-      anchor={swAnchor}
-      stickTop={rowTop}
-      slot={{ left: HEADER_SIDE, right: winW - HEADER_SIDE, center: winW / 2 }}
-    />
-  );
-
-  // Portrait: ONE list for all three tabs, so the header (greeting + tab buttons) stays mounted and still while the tab
-  // changes (05/12: Community used its own list, so the header was built again and slid in with it — the buttons glitched).
-  // For You and Rooms sit under the header; Community's posts are the list's rows
-  const forYouShown = !community && !rooms;
-  const forYouBodyEl = (
-    <View pointerEvents={forYouShown ? 'auto' : 'none'} accessibilityElementsHidden={!forYouShown} importantForAccessibility={forYouShown ? 'auto' : 'no-hide-descendants'} style={forYouShown ? undefined : TUCKED}>
-    <Animated.View style={swapStyle}>
+  const body = (
+    <>
       {offline && (
         <View style={{ marginBottom: 30 }}>
           <Downloaded />
         </View>
       )}
       <SongSections sections={visibleStable} landscape={landscape} />
-    </Animated.View>
-    </View>
-  );
-  // 07/12: Song and Live stay built once opened and are only hidden, so switching back is instant (rebuilding Song's
-  // sections took ~80 ms of React plus ~130 ms of native mounting on every switch, the "delay" Tyson felt)
-  if (rooms) builtTabs.current.add('rooms');
-  if (forYouShown) builtTabs.current.add('forYou');
-  const body = (
-    <>
-      {builtTabs.current.has('forYou') && forYouBodyEl}
     </>
   );
   return (
     <View style={{ flex: 1 }}>
       <GlassScroll y={homeY}>
         <Prof id="Home.list">
-          <HomeList header={header('up')} body={body} community={community} onScroll={dockScroll} listRef={listRef} swapStyle={swapStyle} />
+          <HomeList header={header('up')} body={body} onScroll={dockScroll} listRef={listRef} />
         </Prof>
       </GlassScroll>
       {/* scroll-edge fade: above the list, under the switch and the header row */}
       <ScrollEdge y={homeY} top={rowTop} />
-      <Prof id="Home.bar">{pill}</Prof>
-      {/* 08/12 header: Alex left, the Song / Feed switch (pill above) centred, avatar with streak right */}
-      <TabHeader top={rowTop + (SWITCH_H - HEADER_H) / 2} center={<View />} right={<StreakAvatar badge={false} />} />
+      <TabHeader top={rowTop + (52 - HEADER_H) / 2} center={<View />} right={<StreakAvatar badge={false} />} />
     </View>
   );
 }
@@ -1090,108 +932,34 @@ const styles = StyleSheet.create({
   popBox: { alignItems: 'center', justifyContent: 'center' },
 });
 
-// the page's refraction layer (Skia: never loaded on web, same guard as App.tsx)
-const useGlassLayer: () => { wake: { value: number } } | null =
-  Platform.OS === 'web' ? () => null : require('../components/glass/GlassLayer').useGlassLayer;
-const KEEP_POSTS = 4; // posts that stay built (hidden) while Song is showing: what fills the first screen of Feed
-const noRefresh = () => {};
-// How Home hides the page that is not chosen (Song or Feed), 08/12. NOT display: none any more.
-// Log 17:22: every switch still froze the screen ~140 ms about 0.1 s after the tap, although React now only flips a
-// style. Cause (expo-image, ImageView.swift): an image view reloads its picture whenever its size goes from empty to
-// not empty — and display: none gives every view under it an empty size. So each time Song came back, all of its
-// ~50 covers (several of them blurred) were loaded, processed and cross-faded again on the main thread.
-// Hidden content now keeps its size: its wrapper takes no room (height 0, clipped) and is pushed far off screen,
-// so nothing is drawn, glass does not refract there, and no image notices anything.
-const TUCKED = { height: 0, overflow: 'hidden', transform: [{ translateX: 20000 }] } as const;
-// Portrait Home list: the header (greeting + tab buttons) on top, then For You / Rooms (`body`), or Community's posts as
-// rows. Posts load the first time Community opens and stay while other tabs show. Pull to refresh and older posts on
-// Community only
+// Portrait Home list: the header (greeting) on top, then the sections (`body`)
 function HomeList({
-  header, body, community, onScroll, listRef, swapStyle,
+  header, body, onScroll, listRef,
 }: {
   header: React.ReactNode;
   body: React.ReactNode;
-  community: boolean;
   onScroll: ReturnType<typeof useAnimatedScrollHandler>;
   listRef?: React.Ref<any>;
-  swapStyle: any; // the slide shared by everything under the bar (HomeScreen: Song <-> Feed swap)
 }) {
-  const { theme } = useTheme();
   const pad = useContentInsets();
-  // 07/12: once Feed has been opened its posts and follow row stay built and are only hidden on Song / Live, so
-  // switching back does not build them again (that was most of the lag between the bar and the page)
-  const feedBuilt = useRef(false);
-  if (community) feedBuilt.current = true;
-  const { posts, error, refreshing, more, refresh, loadMore } = useFeed(20, feedBuilt.current);
-  const { accent, accentText } = theme.colors;
-  const allRows = feedBuilt.current ? (posts ?? []) : [];
-  // On Song the hidden posts take no room (height 0), so the list believed its screen was empty and kept building more
-  // and more posts under the Song page — 5 to 9 new posts mounted during every switch to Song (log 08/12 17:33), right
-  // while the page was sliding in. On Song the list now only keeps the first few posts (already built, hidden); the
-  // rest come back, below the fold, when Feed is opened again.
-  const kept = useMemo(() => allRows.slice(0, KEEP_POSTS), [allRows]);
-  const rows = community ? allRows : kept;
-  const refreshFeed = useCallback(() => refresh(true), [refresh]);
-  const hide = community ? undefined : TUCKED; // see TUCKED: hidden, but never an empty size
-  // a stable renderItem: with an inline one every visible post was drawn again on each tab switch (08/12 log)
-  const renderPost = useCallback(
-    ({ item }: { item: Post }) => (
-      // every row follows the page's swap slide; nothing here changes between renders, so posts are not drawn again
-      <View pointerEvents={hide ? 'none' : 'auto'} accessibilityElementsHidden={!!hide} importantForAccessibility={hide ? 'no-hide-descendants' : 'auto'} style={hide}>
-        <Animated.View style={swapStyle}>
-          <Prof id="Home.post">
-            <LoopPost post={item} />
-          </Prof>
-        </Animated.View>
-      </View>
-    ),
-    [hide, swapStyle]
-  );
   return (
     <Animated.FlatList
       ref={listRef}
-      data={rows}
-      keyExtractor={feedKey}
+      data={NO_ROWS}
+      renderItem={noRow}
       onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      onEndReached={community ? loadMore : undefined}
-      onEndReachedThreshold={0.6}
-      // feed posts are heavy (big cover, comments): mount a few at a time so switching to Feed doesn't stall (07/12 log)
-      initialNumToRender={3}
-      maxToRenderPerBatch={3}
-      windowSize={7}
-      // ALWAYS present (log 08/12 17:11: every Song <-> Feed switch built the header, the Song sections and all posts
-      // again, 80-200 ms of JS plus a 130-200 ms stall). On iOS the refresh control is a child of the scroll view next
-      // to the content; adding / removing it moved the content to another child slot, so React threw the whole list
-      // content away and mounted it again. On Song it stays, invisible and doing nothing.
-      refreshControl={
-        <RefreshControl
-          refreshing={community && refreshing}
-          onRefresh={community ? refreshFeed : noRefresh}
-          tintColor={community ? accent : 'transparent'}
-          colors={[community ? accent : 'transparent']}
-          progressBackgroundColor={community ? undefined : 'transparent'}
-          enabled={community}
-        />
-      }
       contentContainerStyle={{ paddingTop: pad.top + HEADER_GAP, paddingBottom: pad.bottom + pad.endPadding, paddingLeft: pad.left + PAD, paddingRight: pad.right + PAD }}
       ListHeaderComponent={
         <>
           <Prof id="Home.header">{header}</Prof>
-          <Prof id="Home.song+live">{body}</Prof>
-          {feedBuilt.current && (
-            <View pointerEvents={hide ? 'none' : 'auto'} accessibilityElementsHidden={!!hide} importantForAccessibility={hide ? 'no-hide-descendants' : 'auto'} style={hide}>
-              <Animated.View style={swapStyle}>
-              </Animated.View>
-            </View>
-          )}
+          <Prof id="Home.sections">{body}</Prof>
         </>
       }
-      ListEmptyComponent={community ? <CommunityEmpty posts={posts} error={error} refresh={() => refresh()} /> : undefined}
-      ListFooterComponent={community && posts?.length && more ? <ActivityIndicator color={accentText} style={{ marginVertical: 16 }} /> : undefined}
-      renderItem={renderPost}
     />
   );
 }
+const NO_ROWS: never[] = [];
+const noRow = () => null;

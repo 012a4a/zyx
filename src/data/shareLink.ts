@@ -9,7 +9,6 @@ import type { Page } from '../nav/Nav';
 
 export const sharedLink = (serverId: string) => `seas://s/${serverId}`;
 export const ytLink = (kind: 'playlist' | 'album', id: string) => `seas://yt/${kind}/${id}`;
-export const userLink = (userId: string) => `seas://u/${userId}`;
 
 // seas://… → the page to open, or null when it isn't one of ours
 export function pageForLink(url: string): Page | null {

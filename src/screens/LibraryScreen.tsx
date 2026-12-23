@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ONLINE } from '../backend/online';
 import { addMusicFiles } from '../data/downloads';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { useActionSheet } from '../components/ActionSheet';
@@ -18,7 +17,7 @@ import { LibraryEntry, useLibrary } from '../data/library';
 import { createPlaylist, dismissPublicSwitchNotice, getPlaylists } from '../data/db';
 import { SmartImage } from '../components/Cover';
 import { useNav } from '../nav/Nav';
-import { checkNameTag, ensureCoverTone, ImageSlot, PickedImage, pickProfileImage, removeProfileImage, saveCroppedCover, updateProfile, useProfile } from '../data/profile';
+import { ensureCoverTone, ImageSlot, PickedImage, pickProfileImage, removeProfileImage, saveCroppedCover, updateProfile, useProfile } from '../data/profile';
 import { CoverCropper } from '../components/CoverCropper';
 import { ProfileEditSheet } from '../components/ProfileEditSheet';
 import { sheet } from '../components/useSongMenu';
@@ -35,14 +34,8 @@ import { Tap } from '../components/Tap';
 import { useDisplayFont } from '../theme/fonts';
 import { POP_ACCENTS, popMode, popRow, popThumb } from '../theme/pop';
 import { PopButton, PopCard, PopInput } from '../components/PopKit';
-import { currentAccount } from '../data/auth';
 import { ProfileHeroCard } from '../components/kit/ProfileHeroCard';
-import { CenterMenu } from '../components/CenterMenu';
-import { useShowListening } from '../data/presence';
-import { userLink } from '../data/shareLink';
 import { getHoursThisMonth, useDbVersion } from '../data/db';
-import { usePlayerPick } from '../player/PlayerProvider';
-import { Share } from 'react-native';
 import { CLUSTER_H } from '../components/TopCluster';
 import { HEADER_GAP, HEADER_H, TabHeader } from '../components/TabHeader';
 
@@ -116,7 +109,6 @@ export function LibraryScreen() {
   // Cuối dải ảnh bìa: nền màu thì hoà vào màu nền, nền ảnh/video thì mờ hẳn để lộ nền chung
   const [cropImg, setCropImg] = useState<PickedImage | null>(null); // ảnh bìa đang chờ cắt
   const [editOpen, setEditOpen] = useState(false); // popup sửa tên / hashtag
-  const [meOpen, setMeOpen] = useState(false); // the avatar's centre menu
   const cropping = useRef(false);
   // Đóng màn cắt ảnh bìa: mở lại tự xoay
   useEffect(() => {
@@ -155,21 +147,6 @@ export function LibraryScreen() {
   const actions = useActionSheet();
   const libDbv = useDbVersion();
   const hoursMonth = useMemo(() => getHoursThisMonth(), [libDbv]);
-  const { track: nowTrack, isPlaying: nowPlaying } = usePlayerPick('track', 'isPlaying');
-  const showListening = useShowListening();
-  const myListening = showListening && nowPlaying && nowTrack.id !== 'none' ? nowTrack : null;
-  // ··· next to the Library title: what used to be the small buttons around the old header
-  const openLibMore = () =>
-    actions.openActions({ title: t('tab.library') }, [
-      { label: t('myFiles.add'), icon: 'musical-notes-outline', run: () => void setTimeout(addFiles, 250) },
-      { label: t('import.title'), icon: 'add-circle-outline', run: () => push({ type: 'import' }) },
-      // a friend code and a profile link need the server
-      ...(ONLINE
-        ? [
-            { label: t('profile.share'), icon: 'share-outline' as const, run: () => void setTimeout(shareMine, 250) },
-          ]
-        : []),
-    ]);
   // Your own music files (MP3, M4A, FLAC, WAV...) from the Files app: copied into Seas and played offline
   const addFiles = async () => {
     try {
@@ -179,11 +156,6 @@ export function LibraryScreen() {
     } catch (e) {
       actions.toast(t('myFiles.failed', { n: 1 }));
     }
-  };
-  const shareMine = () => {
-    const acc = currentAccount();
-    if (!acc) return actions.toast(t('community.needAccount'));
-    Share.share({ message: t('profile.shareText', { name: profile.name, link: userLink(acc.id!) }) }).catch(() => {});
   };
   const [publicNote, setPublicNote] = useState(0); // Seas: no public playlists, so no notice about them
   const [query, setQuery] = useState('');
@@ -621,22 +593,12 @@ export function LibraryScreen() {
           }}
         />
       )}
-      <CenterMenu
-        visible={meOpen}
-        title={profile.tag ? `${profile.name} #${profile.tag}` : profile.name}
-        onClose={() => setMeOpen(false)}
-        items={[
-          { icon: 'share-outline', label: t('profile.share'), run: () => void setTimeout(shareMine, Platform.OS === 'ios' ? 350 : 0) },
-        ]}
-      />
       <ProfileEditSheet
         visible={editOpen}
         name={profile.name}
         tag={profile.tag}
         onClose={() => setEditOpen(false)}
         onSave={async (name, tag) => {
-          // Cặp Tên#tag phải chưa ai dùng (kiểu Discord): trùng thì báo, giữ popup để đổi tag khác
-          if ((await checkNameTag(name, tag)) === 'taken') return Alert.alert(t('profile.nameTagTaken'));
           updateProfile({ name, tag });
           setEditOpen(false);
         }}
@@ -690,7 +652,6 @@ export function LibraryScreen() {
 
   void popHero;
   void filterBtn;
-  void openLibMore; // its items moved into the avatar menu (TopCluster) // the old four buttons, kept until the switch has been tried on phones
   void toggleFilter;
   void underCover;
   void heroShadow;
@@ -716,12 +677,9 @@ export function LibraryScreen() {
               avatarColor={profile.avatarColor}
               name={profile.name}
               tag={profile.tag}
-              status={myListening ? t('profile.listeningNow', { title: myListening.title, artist: myListening.artist }) : undefined}
-              online={!!myListening}
               stats={[]}
               sub={t('profile.hoursMonthLine', { n: String(hoursMonth) })}
               rounds={[]}
-              onAvatar={() => setMeOpen(true)}
               compact
             />
           </Animated.View>
@@ -744,7 +702,7 @@ export function LibraryScreen() {
   return (
     <View style={{ flex: 1 }}>
     <GlassScroll y={scrollY}>
-    <ReorderableScrollView bounces benchName="library" scrollYOut={scrollY} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
+    <ReorderableScrollView bounces scrollYOut={scrollY} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
       {/* vừa xoay về dọc: trượt từ dưới lên vào chỗ (rotateEnter.ts) */}
       <Animated.View entering={enter(0, 'up')} style={{ width: '100%' }}>
         {/* Profile card (redesign 07/12): the cover fills the card; Edit profile, my QR code, Share profile. The old
@@ -761,8 +719,6 @@ export function LibraryScreen() {
               avatarColor={profile.avatarColor}
               name={profile.name}
               tag={profile.tag}
-              status={myListening ? t('profile.listeningNow', { title: myListening.title, artist: myListening.artist }) : undefined}
-              online={!!myListening}
               stats={[]}
               sub={t('profile.hoursMonthLine', { n: String(hoursMonth) })}
               // 09/12: Edit profile left the card — tapping the avatar offers it (and the photo); it is in Settings too.
@@ -770,7 +726,6 @@ export function LibraryScreen() {
               rounds={[]}
               // 09/12: the avatar opens a small menu in the middle of the screen (Edit profile / Share / Scan QR); the
               // camera button on the cover is gone — pictures change on the Edit profile page
-              onAvatar={() => setMeOpen(true)}
             />
           </View>
         </View>

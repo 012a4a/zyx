@@ -17,7 +17,7 @@ export type GlassMaterial = LensMaterial | 'liquid' | 'neon';
 export const GLASS_TYPES: GlassMaterial[] = ['liquid', 'coloros', 'frosted', 'neon'];
 export const GLASS_MATERIALS: GlassMaterial[] = ['liquid', 'ios', 'coloros', 'clean', 'crystal', 'droplet', 'glow', 'frosted', 'smoky', 'mist', 'thin', 'neon'];
 
-export type LensRim = 'hair' | 'none' | 'glow' | 'shade' | 'gloss' | 'soft';
+type LensRim = 'hair' | 'none' | 'glow' | 'shade' | 'gloss' | 'soft';
 export interface LensLook {
   strength: number;
   bezel: number | 'dome';

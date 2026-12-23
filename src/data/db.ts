@@ -14,7 +14,7 @@ import type { Track } from './mock';
 // ---------------------------------------------------------------------------
 
 // Đang phát từ đâu: dùng cho mục Recent ("vừa nghe playlist X")
-export type ContextKind = 'playlist' | 'album' | 'liked' | 'local' | 'chart' | 'mix' | 'search' | 'artist' | 'shared'; // shared: playlist công khai của người dùng Seas
+type ContextKind = 'playlist' | 'album' | 'liked' | 'local' | 'chart' | 'mix' | 'search' | 'artist' | 'shared'; // shared: playlist công khai của người dùng Seas
 export interface PlayContext {
   kind: ContextKind;
   id: string; // id playlist/album trên YouTube, id playlist trong máy, hoặc id bài gốc của mix
@@ -22,7 +22,7 @@ export interface PlayContext {
   thumb?: string;
 }
 
-export interface LocalPlaylist {
+interface LocalPlaylist {
   id: string;
   title: string;
   isPublic: boolean;
@@ -226,7 +226,7 @@ export function getTopTracks(days = 30, limit = 10): { track: Track; plays: numb
 
 // Your stats (Seas, "Wrapped" style), for plays since `since` (ms; 0 = all time). Minutes count each play as the
 // song's length, like the Museum calendar. An artist is the first name of a track's artist line ("A, B" counts for A)
-export type ListeningSummary = {
+type ListeningSummary = {
   minutes: number;
   plays: number;
   songs: number;
@@ -345,7 +345,7 @@ export function getHoursThisMonth(): number {
 // ---------------- Museum (redesign 07/12): the listening calendar ----------------
 // Days are local calendar days ("YYYY-MM-DD"). Minutes = plays × song length (close enough for a calendar).
 const dayExpr = "date(h.played_at / 1000, 'unixepoch', 'localtime')";
-export type MuseumDay = { day: string; minutes: number; thumb?: string };
+type MuseumDay = { day: string; minutes: number; thumb?: string };
 export function getMuseumMonth(year: number, month: number): MuseumDay[] {
   return safe<MuseumDay[]>([], (d) => {
     const from = new Date(year, month, 1).getTime();
@@ -371,7 +371,7 @@ export function getMuseumMonth(year: number, month: number): MuseumDay[] {
   });
 }
 
-export type MuseumContext = { kind: ContextKind; id: string; title: string; thumb?: string; plays: number };
+type MuseumContext = { kind: ContextKind; id: string; title: string; thumb?: string; plays: number };
 export function getMuseumDay(day: string): { minutes: number; top?: MuseumContext; tracks: { track: Track; plays: number }[] } {
   return safe<{ minutes: number; top?: MuseumContext; tracks: { track: Track; plays: number }[] }>({ minutes: 0, tracks: [] }, (d) => {
     const ctx = d.getFirstSync<{ kind: ContextKind; id: string; title: string; thumb: string | null; c: number }>(
@@ -417,7 +417,7 @@ export function getListeningStreak(): number {
 //  lastPlayed: when each track was last played (to avoid songs heard very recently)
 //  skipped: tracks left early (under 30 s and under 40% of the song) at least twice — the user doesn't want them
 //  liked: liked tracks (newest first) — good seeds for suggestions
-export interface Taste {
+interface Taste {
   artists: Map<string, number>;
   lastPlayed: Map<string, number>;
   skipped: Set<string>;
@@ -682,8 +682,8 @@ export function kvSet(key: string, value: unknown) {
 }
 
 // ---------------- Album, playlist YouTube và nghệ sĩ đã lưu vào thư viện ----------------
-export type SavedKind = 'album' | 'playlist' | 'artist';
-export interface SavedItem {
+type SavedKind = 'album' | 'playlist' | 'artist';
+interface SavedItem {
   kind: SavedKind;
   id: string;
   title: string;

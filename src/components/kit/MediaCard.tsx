@@ -8,7 +8,7 @@ import { Tap } from '../Tap';
 import { useTheme } from '../../theme/ThemeProvider';
 import { coverEdge } from './pill';
 
-export const MEDIA_W = 210;
+const MEDIA_W = 210;
 const H = 270;
 const R = 26;
 

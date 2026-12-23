@@ -52,7 +52,7 @@ type Header = { title: string; subtitle?: string; thumb?: string; icon?: IconNam
 // Free-form body for sheets that are not a list of rows (e.g. the sound sheet). Render a component that reads its own
 // state with hooks: the sheet does not redraw when that state changes. colors follow the sheet (dark glass inside the player)
 export type SheetColors = ReturnType<typeof useTheme>['theme']['colors'];
-export type CustomBody = (o: { close: () => void; colors: SheetColors; dark: boolean }) => React.ReactNode;
+type CustomBody = (o: { close: () => void; colors: SheetColors; dark: boolean }) => React.ReactNode;
 
 type Content =
   | { kind: 'song'; track: Track; extra: ExtraAction[] }

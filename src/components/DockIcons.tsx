@@ -1,16 +1,9 @@
-// Dock icons in the Apple Music style: solid house, solid library with a cut-out note, solid rounded square with two
-// cut-out sliders for Settings, thick-stroke magnifier for Search.
-// Tất cả vẽ trong khung 24×24 rồi CÂN THỊ GIÁC: hình đặc / nét dày trông "nặng" và to hơn hình nét mảnh cùng kích thước,
-// nên mỗi icon có hệ số thu nhỏ riêng (scale) để đứng cạnh nhau trông đều nhau; icon thu nhỏ vẫn nằm giữa khung.
-import { useEffect } from 'react';
+
 import { Platform, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { RoomIcon } from './ZyxIcons';
 import { Ionicons } from '@expo/vector-icons';
 import { VectorIcon, type VectorOp } from './VectorIcon';
 import type { TabId } from '../theme/types';
-import { useActiveRoom } from '../data/rooms';
 
 type Id = Exclude<TabId, 'player'>;
 const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
@@ -65,39 +58,8 @@ const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
 const FALLBACK: Record<Id, keyof typeof Ionicons.glyphMap> = { home: 'home', library: 'library', settings: 'options', search: 'search', live: 'add' };
 
 // size: khung chung cho mọi icon; icon "nặng" tự nhỏ lại bên trong khung
-// Live on the dock (07/12): the broadcast mark + LIVE. While you are in a live room (one per person) the tag turns red
-// and a red gradient runs around its edge; tapping goes back to that room. Reduce Motion: the ring stays still.
-function LiveGlyph({ size, color }: { size: number; color: string }) {
-  const active = useActiveRoom();
-  const reduced = useReducedMotion();
-  const spin = useSharedValue(0);
-  useEffect(() => {
-    if (active && !reduced) spin.set(withRepeat(withTiming(360, { duration: 2200, easing: Easing.linear }), -1));
-    else {
-      cancelAnimation(spin);
-      spin.set(0);
-    }
-  }, [!!active, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ringStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.get()}deg` }] }));
-  // 07/12: icon only (no LIVE word). Live: the icon sits in a dark red disc with the red gradient running round its rim
-  const d = Math.round(size * 1.35);
-  if (!active) return <RoomIcon size={Math.round(size * 0.95)} color={color} />;
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', overflow: 'visible' }}>
-      <View style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={[{ position: 'absolute', width: d * 1.5, height: d * 1.5 }, ringStyle]}>
-          <LinearGradient colors={['#FF3B3F', '#FF9A5C', '#7A0A1E', '#FF3B3F']} locations={[0, 0.35, 0.7, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
-        </Animated.View>
-        <View style={{ position: 'absolute', left: 2.5, right: 2.5, top: 2.5, bottom: 2.5, borderRadius: d / 2, backgroundColor: '#3A0B10', alignItems: 'center', justifyContent: 'center' }}>
-          <RoomIcon size={Math.round(size * 0.78)} color="#FF5A5F" />
-        </View>
-      </View>
-    </View>
-  );
-}
-
 export function DockGlyph({ id, size, color }: { id: Id; size: number; color: string }) {
-  if (id === 'live') return <LiveGlyph size={size} color={color} />;
+  if (id === 'live') return <RoomIcon size={Math.round(size * 0.95)} color={color} />;
   const ic = ICONS[id];
   const s = Math.round(size * ic.scale);
   if (Platform.OS === 'web') return <Ionicons name={FALLBACK[id]} size={s} color={color} />;

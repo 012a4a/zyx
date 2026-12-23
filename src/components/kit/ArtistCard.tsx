@@ -13,7 +13,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { popMode } from '../../theme/pop';
 import { coverEdge } from './pill';
 
-export const ARTIST_W = 262;
+const ARTIST_W = 262;
 const H = 340;
 const R = 30;
 const BTN = 46;

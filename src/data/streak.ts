@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { dbVersion, getPlayDays, kvGet, kvSet, subscribeDb } from './db';
 
 export type BorderId = 'ice' | 'neon' | 'rainbow' | 'gold' | 'diamond';
-export const BORDERS: { id: BorderId; days: number }[] = [
+const BORDERS: { id: BorderId; days: number }[] = [
   { id: 'ice', days: 3 },
   { id: 'neon', days: 7 },
   { id: 'rainbow', days: 14 },
@@ -92,7 +92,7 @@ function compute(): Streak {
   };
 }
 
-export function getStreak(): Streak {
+function getStreak(): Streak {
   const v = dbVersion();
   if (!cache || cache.v !== v || cache.extra !== extra) {
     const next = compute();

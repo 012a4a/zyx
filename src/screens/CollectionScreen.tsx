@@ -6,7 +6,6 @@ import { useOffline } from '../data/net';
 import { batchOf, cancelBatch, downloadAll, downloadProgress, downloadState, isDownloaded, removeAll, setOnlyDownloaded, useDownloadVersion, useOnlyDownloaded, type DownloadState } from '../data/downloads';
 import Svg, { Circle } from 'react-native-svg';
 import { Stagger } from '../components/Stagger';
-import { loadTrendingSummed, parseTrendingId } from '../data/trending';
 import { FadeBottom } from '../components/FadeBottom';
 import { ActivityIndicator, Image, PixelRatio, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
@@ -38,7 +37,6 @@ import Animated, { type SharedValue } from 'react-native-reanimated';
 import { useDockCollapse } from '../components/dockCollapse';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { deleteAppFile, pickSquareImage } from '../data/images';
-import { fetchSharedPlaylist } from '../data/community';
 import { sharedLink, ytLink } from '../data/shareLink';
 import { popMode, popRow, popThumb, POP_ACCENTS } from '../theme/pop';
 
@@ -128,44 +126,10 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     };
   }, [page, retry]);
 
-  // Top Tháng / Năm cộng dồn từ bảng xếp hạng tuần (server Seas)
+  // Charts and other people's shared playlists came from ZYX's server: Seas has neither
   useEffect(() => {
-    if (page.source !== 'trending') return;
-    const p = parseTrendingId(page.id);
-    if (!p) return setStatus('error');
-    let dead = false;
-    setStatus('loading');
-    loadTrendingSummed(p.range, p.region, 100)
-      .then((r) => {
-        if (dead) return;
-        setRows(r?.songs ?? []);
-        setInfo({ title: page.title, subtitle: 'YouTube Charts', thumb: r?.songs[0]?.thumb });
-        setStatus('done');
-      })
-      .catch(() => !dead && setStatus('error'));
-    return () => {
-      dead = true;
-    };
-  }, [page, retry]);
-
-  // Playlist công khai của một người dùng: tải từ server Seas
-  useEffect(() => {
-    if (page.source !== 'shared') return;
-    let dead = false;
-    setStatus('loading');
-    fetchSharedPlaylist(page.id)
-      .then((p) => {
-        if (dead) return;
-        if (!p) return setStatus('error');
-        setRows(p.tracks ?? []);
-        setInfo({ title: p.title, subtitle: t('community.songsCount', { n: p.count }), thumb: p.cover, description: p.description });
-        setStatus('done');
-      })
-      .catch(() => !dead && setStatus('error'));
-    return () => {
-      dead = true;
-    };
-  }, [page, retry, t]);
+    if (page.source === 'trending' || page.source === 'shared') setStatus('error');
+  }, [page]);
 
   // Liked Songs / playlist tự tạo: đọc từ máy, tự cập nhật khi dữ liệu đổi
   useEffect(() => {

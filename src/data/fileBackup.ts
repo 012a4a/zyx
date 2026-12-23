@@ -16,7 +16,7 @@ function fs() {
   return require('expo-file-system') as typeof import('expo-file-system');
 }
 
-export type BackupResult = { playlists: number; liked: number; history: number };
+type BackupResult = { playlists: number; liked: number; history: number };
 
 // Write the backup and open the share sheet (Save to Files, AirDrop, Google Drive...)
 export async function exportBackupFile(): Promise<BackupResult | null> {
@@ -39,7 +39,7 @@ export async function exportBackupFile(): Promise<BackupResult | null> {
   return { playlists: dump.playlists.length, liked: dump.liked.length, history: dump.history.length };
 }
 
-export type RestoreResult = BackupResult | 'cancelled' | 'notABackup';
+type RestoreResult = BackupResult | 'cancelled' | 'notABackup';
 
 // Pick a backup file and merge it into the library
 export async function importBackupFile(): Promise<RestoreResult> {

@@ -18,7 +18,7 @@ export const SMOKE_COLORS: Record<Exclude<SmokeTone, 'cover'>, { c: [Rgb, Rgb, R
 
 const to255 = (c: Rgb, k = 1) => c.map((v) => Math.round(Math.max(0, Math.min(1, v * k)) * 255)) as Rgb;
 const hex = (c: number[]) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
-export function hexToRgb01(h: string): Rgb | null {
+function hexToRgb01(h: string): Rgb | null {
   const m = /^#?([0-9a-f]{6})/i.exec(h);
   if (!m) return null;
   const n = parseInt(m[1], 16);

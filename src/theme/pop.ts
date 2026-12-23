@@ -20,9 +20,9 @@ export const POP_THEME_NAMES: Record<PopThemeId, string> = {
   paper: 'Paper', lilac: 'Lilac', lemon: 'Lemon', bubblegum: 'Bubblegum', sky: 'Sky', mint: 'Mint', night: 'Night', grape: 'Grape',
 };
 
-export type PopLine = 'thin' | 'bold' | 'chunky';
-export type PopShadow = 'none' | 'short' | 'long';
-export type PopShadowColor = 'ink' | 'accent';
+type PopLine = 'thin' | 'bold' | 'chunky';
+type PopShadow = 'none' | 'short' | 'long';
+type PopShadowColor = 'ink' | 'accent';
 export type PopPattern = 'plain' | 'dots' | 'grid';
 export interface PopSettings {
   theme: PopThemeId;
@@ -36,8 +36,8 @@ export const POP_LINES: PopLine[] = ['thin', 'bold', 'chunky'];
 export const POP_SHADOWS: PopShadow[] = ['none', 'short', 'long'];
 export const POP_SHADOW_COLORS: PopShadowColor[] = ['ink', 'accent'];
 export const POP_PATTERNS: PopPattern[] = ['plain', 'dots', 'grid'];
-export const POP_LINE_WIDTH: Record<PopLine, number> = { thin: 1.5, bold: 2.5, chunky: 3.5 };
-export const POP_SHADOW_OFFSET: Record<PopShadow, number> = { none: 0, short: 4, long: 7 };
+const POP_LINE_WIDTH: Record<PopLine, number> = { thin: 1.5, bold: 2.5, chunky: 3.5 };
+const POP_SHADOW_OFFSET: Record<PopShadow, number> = { none: 0, short: 4, long: 7 };
 
 // Light themes: bright accents like lime can't be read as text on a light background, so their accentText
 // (colour for text and small icons) is a darker shade or the ink colour. Contrast ≥ 4.5 checked for each theme
@@ -133,9 +133,4 @@ export function popRow(playing = false, accent: string = POP_ACCENTS.lime) {
 export function popThumb(radius = 9) {
   if (!popMode.on) return null;
   return { borderWidth: 2, borderColor: popMode.ink, borderRadius: radius };
-}
-// Card inside a card (e.g. a song attached to a post): thinner outline, no shadow
-export function popInner() {
-  if (!popMode.on) return null;
-  return { backgroundColor: popMode.fill, borderWidth: 2, borderColor: popMode.ink, borderCurve: 'circular' as const };
 }

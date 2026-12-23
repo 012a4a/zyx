@@ -4,7 +4,6 @@
 // 11/12 (Tyson, ColorOS 17 dark): the edge vanished at the corners — a hairline border on a "continuous" corner gets
 // shaved along the bend (Glass.tsx explains the same bug). The edge is now the glass's own rim, an inset shadow on a
 // circular corner, so it reads as one even line and matches the glass beside it
-import { usePerfFlags } from '../../debug/perfFlags';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -26,7 +25,6 @@ const EDGE = { borderCurve: 'circular' as const };
 export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: number; wash?: number; dark?: boolean; flat?: boolean; sunk?: boolean }) {
   const { theme } = useTheme();
   const a11y = useGlassA11y();
-  const perf = usePerfFlags();
   // a heavy wash means a whole panel (sheets, popups): it floats, and one that is always dark gets the solid dark panel
   if (skinMode.id) {
     const panel = (washIn ?? 0) >= 0.6;
@@ -34,7 +32,7 @@ export function FrostFill({ radius, wash: washIn, dark, flat, sunk }: { radius: 
   }
   if (popMode.on) return <GlassFill radius={radius} solid={0.45} slab />;
   const light = !dark && isLightBg(theme.colors.bg);
-  const canBlur = Platform.OS === 'ios' && !a11y.reduceTransparency && perf.frostBlur && !flat; // perf: Lab fps hunt
+  const canBlur = Platform.OS === 'ios' && !a11y.reduceTransparency && !flat;
   const wash = canBlur ? washIn ?? (light ? 0.34 : 0.16) : flat && !a11y.reduceTransparency ? washIn ?? (light ? 0.6 : 0.4) : light ? 0.9 : 0.8; // no blur: near solid so text stays readable
   const material = theme.glass.material ?? 'glow';
   const look = LENS[isLens(material) ? material : material === 'liquid' ? theme.glass.cardLook ?? 'ios' : 'glow'];

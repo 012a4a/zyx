@@ -56,7 +56,7 @@ function dayFor(job: string | null): Slot[] {
   if (job === 'freelance' || job === 'creative') return FREE;
   return OFFICE; // office, other, or skipped
 }
-export function slotNow(job = kvGet<string>('onboard.job') ?? null, d = new Date()): Slot {
+function slotNow(job = kvGet<string>('onboard.job') ?? null, d = new Date()): Slot {
   const h = d.getHours() + d.getMinutes() / 60;
   const day = dayFor(job);
   let cur = day[day.length - 1]; // before 5:00 = the last slot (sleep)

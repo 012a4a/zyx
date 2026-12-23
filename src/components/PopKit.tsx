@@ -7,15 +7,11 @@
 //   RollingNumber  digits that roll when the number changes
 //   FloatPopup  Modal with blur + dim, fade + lift in 200 ms, tap outside closes
 //   copyText    clipboard + light haptic
-import React, { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInputProps, View } from 'react-native';
-import { AText, Text, TextInput } from './T';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React from 'react';
+import { Image, StyleSheet, TextInputProps, View } from 'react-native';
+import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from './kit/Blur';
-import { requireOptionalNativeModule } from 'expo';
-import * as Haptics from 'expo-haptics';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { SmartImage } from './Cover';
@@ -33,26 +29,11 @@ export const alpha = (hex: string, a: number) => {
 };
 
 const AVATAR_COLORS = [POP_ACCENTS.yellow, POP_ACCENTS.pink, POP_ACCENTS.mint, POP_ACCENTS.lilac, POP_ACCENTS.coral, POP_ACCENTS.sky, POP_ACCENTS.lime];
-export const colorFor = (s: string) => {
+const colorFor = (s: string) => {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 };
-
-// expo-clipboard is native and only exists from the build after 04/12. Builds before that get this code by OTA, where a
-// top-level import would crash at start-up, so the module is looked up first and loaded only when it is there.
-export const canCopy = () => !!requireOptionalNativeModule('ExpoClipboard');
-export async function copyText(text: string): Promise<boolean> {
-  if (!canCopy()) return false;
-  try {
-    const Clipboard = require('expo-clipboard') as typeof import('expo-clipboard');
-    await Clipboard.setStringAsync(text);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Button. square (icon only, size × size, radius = squareRadius) or a label button of the same height.
@@ -265,108 +246,6 @@ export function CoverBox({ uri, size = 42, icon = 'musical-notes', color }: { ur
         <Ionicons name={icon} size={size * 0.45} color={theme.colors.textSecondary} />
       )}
     </View>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// One digit that rolls: the old one slides up and out, the new one comes in from below
-function Digit({ ch, size, color }: { ch: string; size: number; color: string }) {
-  const reduced = useReducedMotion();
-  const [pair, setPair] = useState({ cur: ch, old: ch });
-  const p = useSharedValue(1);
-  useEffect(() => {
-    if (pair.cur === ch) return;
-    setPair({ cur: ch, old: pair.cur });
-    p.set(0);
-    p.set(withTiming(1, { duration: reduced ? 120 : 240, easing: EASE }));
-  }, [ch]); // eslint-disable-line react-hooks/exhaustive-deps
-  const h = Math.round(size * 1.3);
-  const newStyle = useAnimatedStyle(() => ({ opacity: p.get(), transform: reduced ? [] : [{ translateY: (1 - p.get()) * h * 0.7 }] }));
-  const oldStyle = useAnimatedStyle(() => ({ opacity: 1 - p.get(), transform: reduced ? [] : [{ translateY: -p.get() * h * 0.7 }] }));
-  const ts = { fontSize: size, lineHeight: h, color, fontWeight: '900' as const };
-  return (
-    <View style={{ height: h, overflow: 'hidden' }}>
-      <AText style={[ts, newStyle]}>{pair.cur}</AText>
-      <AText style={[ts, { position: 'absolute', left: 0, top: 0 }, oldStyle]}>{pair.old}</AText>
-    </View>
-  );
-}
-export function RollingNumber({ value, size = 18, color }: { value: number; size?: number; color: string }) {
-  const s = String(Math.max(0, Math.round(value)));
-  return (
-    <View style={{ flexDirection: 'row' }}>
-      {s.split('').map((c, i) => (
-        // key counts from the right so the ones digit keeps its identity when a digit is added
-        <Digit key={s.length - i} ch={c} size={size} color={color} />
-      ))}
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Popup shell: dim + blur (blur on iPhone only, Android is a dim layer), body fades and lifts in, fades out on close,
-// tap anywhere outside the body closes. children gets `close` so inner buttons can use the same fade-out.
-export function FloatPopup({
-  onClose,
-  children,
-  align = 'center',
-  maxWidth = 520,
-  keyboard,
-}: {
-  onClose: () => void;
-  children: (close: () => void) => React.ReactNode;
-  align?: 'center' | 'bottom';
-  maxWidth?: number;
-  keyboard?: boolean;
-}) {
-  const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const reduced = useReducedMotion();
-  const show = useSharedValue(0);
-  useEffect(() => {
-    show.set(withTiming(1, { duration: reduced ? 120 : 200, easing: EASE }));
-  }, [show, reduced]);
-  const closing = useRef(false);
-  const close = () => {
-    if (closing.current) return;
-    closing.current = true;
-    Keyboard.dismiss();
-    show.set(withTiming(0, { duration: 150, easing: EASE }));
-    setTimeout(onClose, 150);
-  };
-  const dimStyle = useAnimatedStyle(() => ({ opacity: show.get() }));
-  const bodyStyle = useAnimatedStyle(() =>
-    reduced
-      ? { opacity: show.get() }
-      : align === 'bottom'
-      ? { opacity: show.get(), transform: [{ translateY: (1 - show.get()) * 36 }] }
-      : { opacity: show.get(), transform: [{ translateY: (1 - show.get()) * 10 }, { scale: 0.95 + 0.05 * show.get() }] },
-  );
-  const dark = theme.colors.statusBar === 'light-content';
-  return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}>
-      <View style={{ flex: 1 }}>
-        <Animated.View style={[StyleSheet.absoluteFill, dimStyle]}>
-          {Platform.OS === 'ios' && <BlurView intensity={30} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'ios' ? 'rgba(10,8,24,0.42)' : 'rgba(10,8,24,0.62)' }]} />
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="close" />
-        </Animated.View>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' && keyboard ? 'padding' : undefined}
-          pointerEvents="box-none"
-          style={{
-            flex: 1,
-            justifyContent: align === 'bottom' ? 'flex-end' : 'center',
-            alignItems: 'center',
-            paddingTop: insets.top + 12,
-            paddingBottom: insets.bottom + 12,
-            paddingHorizontal: 12,
-          }}
-        >
-          <Animated.View style={[{ width: '100%', maxWidth, maxHeight: '100%' }, bodyStyle]}>{children(close)}</Animated.View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
   );
 }
 

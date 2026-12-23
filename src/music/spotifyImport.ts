@@ -10,7 +10,7 @@ import type { Track } from '../data/mock';
 import { toTrack, ytmusic } from './lazy';
 import type { Song } from './ytmusic';
 
-export type SpotifyKind = 'playlist' | 'album';
+type SpotifyKind = 'playlist' | 'album';
 export type SpotifyTrack = { title: string; artists: string[]; duration: number /* seconds, 0 = unknown */ };
 // cut: Spotify stopped us after `at` songs (429). waitSec = how long it asked us to wait, when it said
 export type SpotifyList = { kind: SpotifyKind; id: string; name: string; cover?: string; tracks: SpotifyTrack[]; total: number; cut?: { at: number; waitSec?: number } };
@@ -29,7 +29,7 @@ function parseRef(text: string): { kind: SpotifyKind; id: string } | null {
 // Seas: the link was your own Liked Songs (open.spotify.com/collection/tracks): private, so it needs the Spotify sign-in
 let likedLink = false;
 export const wasLikedSongsLink = () => likedLink;
-export async function resolveLink(text: string): Promise<{ kind: SpotifyKind; id: string } | null> {
+async function resolveLink(text: string): Promise<{ kind: SpotifyKind; id: string } | null> {
   likedLink = /open\.spotify\.com\/collection\/tracks/i.test(text);
   const direct = parseRef(text);
   if (direct) return direct;
@@ -454,9 +454,9 @@ function score(want: SpotifyTrack, got: Song): number {
   return title * 0.5 + artist * 0.3 + length * 0.2 + version;
 }
 
-export const MATCH_MIN = 0.55;
+const MATCH_MIN = 0.55;
 
-export async function matchTrack(want: SpotifyTrack): Promise<Track | null> {
+async function matchTrack(want: SpotifyTrack): Promise<Track | null> {
   const q = `${want.title.replace(/\s*[([].*?[)\]]/g, '')} ${want.artists[0] ?? ''}`.trim();
   let songs: Song[] = [];
   try {

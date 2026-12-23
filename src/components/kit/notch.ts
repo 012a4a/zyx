@@ -2,7 +2,7 @@
 // the card itself (kit/ProfileHeroCard.tsx) and by whatever falls inside it (snow, petals — CardFrame.tsx), so nothing
 // drifts over the followers / following pill that sits in the notch. Clockwise from the top-left; the notch's inner
 // corner is the only one that turns the other way. ro = the card's corners, w/h = the card, cutW/cut/nr = the notch.
-export type Notch = { cutW: number; cut: number; nr: number };
+type Notch = { cutW: number; cut: number; nr: number };
 export function notchPath(w: number, h: number, ro: number, n: Notch) {
   const { cutW, cut, nr } = n;
   return [

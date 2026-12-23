@@ -12,7 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { Tap } from './Tap';
 
-export type CenterItem = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; run: () => void; destructive?: boolean };
+type CenterItem = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; run: () => void; destructive?: boolean };
 
 export function CenterMenu({ visible, title, sub, items, onClose }: { visible: boolean; title: string; sub?: string; items: CenterItem[]; onClose: () => void }) {
   const { theme } = useTheme();

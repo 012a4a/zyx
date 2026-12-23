@@ -15,11 +15,11 @@ import { showToast } from '../components/toastBridge';
 //   - trong lúc đang tải bài mới, tiếng vẫn ra từ trình phát chính (không bị im), tải xong thì chuyển dần sang bộ hiệu ứng
 // Bản app cũ chưa có thư viện này (cần cài bản build mới): fxSupported() = false, nút chọn chế độ báo cần cập nhật app.
 
-export type FxMode = 'off' | '8d' | 'hall';
+type FxMode = 'off' | '8d' | 'hall';
 // Tốc độ: chậm / nhanh đổi luôn cao độ (giống bản slowed / sped up trên mạng). Slowed + reverb thêm tiếng vang dài
 // Seas: two gentle steps (Bit slower, Bit faster) between Original and Slowed / Sped up
 export type FxSpeed = 'slowedReverb' | 'slowed' | 'bitSlower' | 'normal' | 'bitFaster' | 'spedUp' | 'nightcore';
-export const FX_SPEEDS: FxSpeed[] = ['slowedReverb', 'slowed', 'bitSlower', 'normal', 'bitFaster', 'spedUp', 'nightcore'];
+const FX_SPEEDS: FxSpeed[] = ['slowedReverb', 'slowed', 'bitSlower', 'normal', 'bitFaster', 'spedUp', 'nightcore'];
 const SPEED_RATE: Record<FxSpeed, number> = { slowedReverb: 0.85, slowed: 0.85, bitSlower: 0.93, normal: 1, bitFaster: 1.07, spedUp: 1.15, nightcore: 1.25 };
 
 type Api = typeof import('react-native-audio-api');
@@ -38,7 +38,7 @@ function lib(): Api | null {
   }
   return api;
 }
-export const fxSupported = () => lib() != null;
+const fxSupported = () => lib() != null;
 
 // ---------- Chế độ đang chọn (nhớ giữa các lần mở app) ----------
 const MODE_KEY = 'zyx:fxMode';

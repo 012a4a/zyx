@@ -38,7 +38,7 @@ async function pickSquareImageInner(folder: string): Promise<string | 'canceled'
 }
 
 // Chép file vào Documents/<folder>/ (tên mới mỗi lần để ảnh hiển thị không dính bộ nhớ đệm của ảnh cũ)
-export function saveToApp(folder: string, src: string): string {
+function saveToApp(folder: string, src: string): string {
   if (Platform.OS === 'web') return src;
   const { Directory, File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
   const dir = new Directory(Paths.document, folder);

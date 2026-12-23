@@ -11,7 +11,7 @@
 //  2. mật độ theo dải ngân hà tính ở TÂM Ô, không theo từng điểm ảnh (nếu không ngôi sao ở ô bên cạnh bị cắt ngang)
 import { Skia, type SkRuntimeEffect } from '@shopify/react-native-skia';
 
-export const STARRY_SKSL = `
+const STARRY_SKSL = `
 uniform float2 res;   // kích thước vùng vẽ (điểm)
 uniform float time;   // giây
 uniform float tw;     // độ lấp lánh 0..1 (0 = đứng yên)

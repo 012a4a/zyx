@@ -162,7 +162,7 @@ export function useDownloadVersion() {
 // cũng chỉ thấy bài đã tải. Tắt là hiện lại đủ. Nhớ giữa các lần mở app
 let onlyDownloaded: boolean | null = null; // đọc lần đầu khi cần (lúc nạp file này cơ sở dữ liệu có thể chưa sẵn)
 const onlyListeners = new Set<() => void>();
-export function getOnlyDownloaded(): boolean {
+function getOnlyDownloaded(): boolean {
   if (onlyDownloaded === null) {
     try {
       onlyDownloaded = kvGet<boolean>('lib:onlyDownloaded') === true;
@@ -274,7 +274,7 @@ async function fileDuration(uri: string): Promise<number> {
   }
 }
 
-export type AddFilesResult = { added: Track[]; failed: number } | 'cancelled';
+type AddFilesResult = { added: Track[]; failed: number } | 'cancelled';
 
 // Pick audio files and add them to the library (and to the "My files" playlist, made on first use)
 export async function addMusicFiles(): Promise<AddFilesResult> {
@@ -327,4 +327,4 @@ export async function addMusicFiles(): Promise<AddFilesResult> {
   log('music', `added ${added.length} music file(s)${failed ? `, ${failed} failed` : ''}`);
   return { added, failed };
 }
-export const MY_FILES_PLAYLIST = 'My files';
+const MY_FILES_PLAYLIST = 'My files';

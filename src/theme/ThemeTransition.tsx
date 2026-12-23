@@ -18,7 +18,7 @@ const EFFECT_OF: Record<ThemePresetId, ThemeEffect> = {
 // Skia chỉ nạp trên iOS/Android (web chưa cài CanvasKit)
 const effects = Platform.OS === 'web' ? null : (require('./effects/EffectOverlay') as typeof import('./effects/EffectOverlay'));
 
-export type Point = { x: number; y: number };
+type Point = { x: number; y: number };
 type Ctx = { changePreset: (id: ThemePresetId, origin?: Point, followSystem?: boolean) => void; busy: boolean };
 const TransitionContext = createContext<Ctx | null>(null);
 export const useThemeTransition = () => {

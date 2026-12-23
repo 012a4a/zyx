@@ -6,7 +6,7 @@
 // Only the parts holding tags are read (never the whole song), through a file handle.
 import type { File as FsFile } from 'expo-file-system';
 
-export type FileTags = { title?: string; artist?: string; album?: string; cover?: { bytes: Uint8Array; mime: string } };
+type FileTags = { title?: string; artist?: string; album?: string; cover?: { bytes: Uint8Array; mime: string } };
 
 type Reader = { size: number; read: (off: number, len: number) => Promise<Uint8Array> };
 

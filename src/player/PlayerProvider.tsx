@@ -90,7 +90,7 @@ function cachedUrl(id: string): string | null {
 }
 
 export type ViewRef = React.ElementRef<typeof View>;
-export type DragState = { kind: 'dock' | 'player'; target: Position | MiniAnchor | 'merge' };
+type DragState = { kind: 'dock' | 'player'; target: Position | MiniAnchor | 'merge' };
 
 // Shown when nothing is playing. The text is translated where the track is picked (see `idleTrack` in PlayerProvider)
 const IDLE: Track = { id: 'none', title: '', artist: '', color: '#333333', duration: 0 };
@@ -1144,12 +1144,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       </StoreContext.Provider>
     </PlayerContext.Provider>
   );
-}
-
-export function usePlayer() {
-  const ctx = useContext(PlayerContext);
-  if (!ctx) throw new Error('usePlayer must be used inside PlayerProvider');
-  return ctx;
 }
 
 

@@ -39,7 +39,7 @@ const targetKey = (t: Target) => {
 // còn theme (làm cả app vẽ lại và ghi ổ đĩa) được cập nhật sau.
 //  - origin: tâm ảnh album trên màn hình (tính từ hình học, không đo)
 //  - drop: thả ở chỗ mới; MiniPlayer tự lo hiệu ứng trượt vào chỗ
-export interface LiveAnchor {
+interface LiveAnchor {
   anchor: MiniAnchor;
   origin: () => { cx: number; cy: number };
   drop: (a: MiniAnchor, dx: number, dy: number, vx: number, vy: number) => void; // vx, vy: vận tốc lúc buông tay (px/ms)

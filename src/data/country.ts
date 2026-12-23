@@ -33,7 +33,7 @@ let picked: string | null = (() => {
   return v && BY_CODE.has(v) ? v : null;
 })();
 // the country in use: the one picked, else the phone's, else none ('')
-export function getCountry(): string {
+function getCountry(): string {
   if (picked) return picked;
   const d = deviceCountry();
   return d && BY_CODE.has(d) ? d : '';

@@ -10,7 +10,7 @@ export interface Song {
   thumb?: string;
 }
 
-export interface AudioInfo {
+interface AudioInfo {
   url: string;
   client: string; // client của YouTube đã lấy được link
   mime: string;
@@ -328,7 +328,7 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
 
 // ---------- Gợi ý trong lúc gõ (giống ô tìm kiếm của YouTube Music) ----------
 // Trả về hai thứ: các từ khoá gợi ý, và các bài hát / nghệ sĩ / album khớp luôn với chữ đang gõ.
-export type SuggestKind = 'song' | 'video' | 'artist' | 'album' | 'playlist';
+type SuggestKind = 'song' | 'video' | 'artist' | 'album' | 'playlist';
 
 export interface SuggestItem {
   kind: SuggestKind;
@@ -456,7 +456,7 @@ export async function getUpNext(videoId: string): Promise<Song[]> {
 }
 // ---------- Dữ liệu cho Home và trang playlist/album ----------
 // Viết kiểu "chịu lỗi": YouTube đổi cấu trúc thì phần nào không đọc được sẽ bị bỏ qua, không làm sập cả trang.
-export type CardKind = 'song' | 'video' | 'album' | 'playlist' | 'artist';
+type CardKind = 'song' | 'video' | 'album' | 'playlist' | 'artist';
 
 export interface Card {
   kind: CardKind;
@@ -543,20 +543,8 @@ export async function getExploreShelves(): Promise<Shelf[]> {
   return toShelves(ex.sections as any[]);
 }
 
-// Bảng xếp hạng theo quốc gia (mặc định Việt Nam). Trả về các kệ trên trang Charts của YouTube Music.
-export async function getChartShelves(country = 'VN'): Promise<Shelf[]> {
-  const yt = await getBrowseSession();
-  const res: any = await yt.actions.execute('/browse', {
-    browseId: 'FEmusic_charts',
-    formData: { selectedValues: [country] },
-    client: 'YTMUSIC',
-    parse: true,
-  });
-  return toShelves(res?.contents_memo?.get('MusicCarouselShelf'));
-}
-
 // ---------- Thể loại & tâm trạng (Moods & genres của YouTube Music) ----------
-export interface Genre {
+interface Genre {
   title: string;
   params: string; // mã để mở trang của thể loại
   color: string; // màu dải bên trái ô trên YouTube Music, dùng làm màu ô
@@ -965,7 +953,7 @@ export async function getArtist(id: string): Promise<ArtistPage> {
 //  1. /next của bài → tìm mã trang lời (browseId bắt đầu bằng "MPLYt")
 //  2. /browse trang lời đó bằng client của app YouTube Music trên Android → có thêm mốc thời gian từng dòng
 // Bài không có lời có giờ thì trả về lời thường (nếu có), hoặc null.
-export interface YTLyrics {
+interface YTLyrics {
   synced: boolean;
   lines: { t: number | null; text: string }[];
   source: string;

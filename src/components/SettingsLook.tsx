@@ -2,7 +2,6 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from './T';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_THEME_NAMES } from '../theme/pop';
 import { useT } from '../i18n';
@@ -12,7 +11,7 @@ import { Tap } from './Tap';
 type ThemeT = ReturnType<typeof useTheme>['theme'];
 
 // Card skin shared by the hero button, the tiles and the Support card
-export function lookSkin(theme: ThemeT) {
+function lookSkin(theme: ThemeT) {
   return theme.style === 'pop'
     ? { backgroundColor: popMode.fill, borderWidth: popMode.line, borderColor: popMode.ink, boxShadow: `${popMode.offset}px ${popMode.offset}px 0px ${popMode.shadow}` }
     : {}; // 11/12 (Tyson): the Settings tiles are a light frost, no shadow
@@ -171,37 +170,6 @@ export function LookTiles({ onTheme, onDock, onPlayer }: { onTheme: () => void; 
         </Tap>
       ))}
     </View>
-  );
-}
-
-// Support Seas: the same card as the others, only the heart keeps a colour; a thin bar toward the next milestone
-export function SupportCard({ hint, pct, amount, onPress }: { hint: string; pct: number | null; amount: string; onPress: () => void }) {
-  const { theme } = useTheme();
-  const t = useT();
-  const pop = theme.style === 'pop';
-  const { text, textSecondary } = theme.colors;
-  return (
-    <Tap kind="button" radius={pop ? 14 : 20} onPress={onPress} style={[styles.support, { borderRadius: pop ? 14 : 20 }, lookSkin(theme)]}>
-      {!pop && <FrostFill radius={20} />}
-      <View style={styles.supportTop}>
-        <Ionicons name="heart" size={20} color="#FF6B8B" />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: text, fontSize: 15.5, fontWeight: '600' }}>{t('settings.support')}</Text>
-          <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 13, marginTop: 2 }}>
-            {hint}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={textSecondary} />
-      </View>
-      {pct != null && (
-        <View style={styles.supportBottom}>
-          <View style={[styles.track, { backgroundColor: theme.colors.border }]}>
-            <View style={{ width: `${Math.round(pct * 100)}%`, height: '100%', borderRadius: 2, backgroundColor: text }} />
-          </View>
-          <Text style={{ color: textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] }}>{amount}</Text>
-        </View>
-      )}
-    </Tap>
   );
 }
 
