@@ -1,4 +1,4 @@
-// Cài đặt "Chuyển bài mượt" (crossfade 6 giây, xem cuối src/music/audioPlayer.ts). Nhớ trong máy, mặc định tắt
+// The "Crossfade" setting (6 s, see the end of src/music/audioPlayer.ts). Kept on the phone, off by default
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';

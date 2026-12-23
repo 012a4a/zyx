@@ -135,7 +135,7 @@ export function ThemeStudioScreen() {
   const { text, textSecondary, accent, border } = theme.colors;
   const bg = theme.background;
   const hasMedia = bg.type !== 'preset' && !!bg.uri;
-  useRenderProbe('Giao diện (studio)', { theme, width, picking, pad });
+  useRenderProbe('Theme studio', { theme, width, picking, pad });
 
   const dimS = useThrottle((v: number) => setBackground({ dim: Math.round(v * 0.8 * 100) / 100 }));
   const blurS = useThrottle((v: number) => setGlassBlur(Math.round(v * 100)));

@@ -1,4 +1,4 @@
-// Dải báo "Đang offline" ở đầu màn hình: tấm kính nhỏ trượt xuống khi mất mạng, trượt lên khi có mạng lại
+// "Offline" strip at the top of the screen: a small glass that slides down when the connection drops, up when it is back
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './T';

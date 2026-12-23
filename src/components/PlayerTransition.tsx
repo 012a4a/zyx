@@ -105,7 +105,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishClose = useCallback(() => {
     if (openRef.current || !mountedRef.current || unmountTimer.current) return;
-    endMotion('đã thu về');
+    endMotion('collapsed');
     onClosedRef.current?.();
     unmountTimer.current = setTimeout(() => {
       unmountTimer.current = null;
@@ -145,7 +145,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
   const stopMoving = useCallback(() => {
-    endMotion(openRef.current ? '' : 'thả tay → bật lại mở');
+    endMotion(openRef.current ? '' : 'released → springs back open');
     setMoving(false);
     if (openRef.current) onOpenedRef.current?.(); // đã phóng to xong hẳn
   }, []);
@@ -172,14 +172,14 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
         sized.value = isSized ? 1 : 0;
         fadeSV.value = isSized && o.fade ? 1 : 0;
         // Ghi nhật ký bằng số thật: đọc lại giá trị chuyển động ngay sau khi gán thì luồng JS còn trả số cũ ("bong bóng 1×1")
-        from = `${o.h > 0 && o.w / o.h > 2.2 ? 'từ viên mini player' : isSized ? 'từ bong bóng dock Seas' : 'từ bong bóng'} ${Math.round(o.w)}×${Math.round(o.h)}`;
+        from = `${o.h > 0 && o.w / o.h > 2.2 ? 'from the mini player' : isSized ? 'from the Seas dock bubble' : 'from the bubble'} ${Math.round(o.w)}×${Math.round(o.h)}`;
         p.value = 0;
         flung.value = 0;
         openSize.current = { W, H };
         setMounted(true);
       }
       setMoving(true);
-      beginMotion('mở player', `${justMounted ? from : 'mở lại khi chưa gỡ xong'}${frozenRef.current && !warmRef.current ? ', màn player đang ngủ (phải vẽ lại)' : ''}`);
+      beginMotion('open player', `${justMounted ? from : 'reopened before it finished unmounting'}${frozenRef.current && !warmRef.current ? ', player screen was asleep (must redraw)' : ''}`);
       p.value = withSpring(1, SPRING, (done) => {
         if (done) runOnJS(stopMoving)();
       });
@@ -189,7 +189,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       return () => clearTimeout(id);
     } else if (mountedRef.current) {
       setMoving(true);
-      if (!flung.value) beginMotion('đóng player', sized.value ? 'về viên mini player' : 'về bong bóng');
+      if (!flung.value) beginMotion('close player', sized.value ? 'to the mini player' : 'to the bubble');
       // Đã xoay màn hình trong lúc mở player (dọc ↔ ngang): chỗ cũ của bong bóng không còn đúng,
       // thu về chỗ mới của bong bóng (tính theo hình học, không đo nên không bị sai)
       const os = openSize.current;
@@ -227,7 +227,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   }, [H]); // eslint-disable-line react-hooks/exhaustive-deps
   const startDrag = useCallback(() => {
     setMoving(true);
-    beginMotion('vuốt player xuống');
+    beginMotion('swipe player down');
   }, []);
   const requestClose = useCallback(() => onCloseRef.current(), []);
   const closeCfg = useMemo<CloseCfg>(

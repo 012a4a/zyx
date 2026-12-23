@@ -29,7 +29,7 @@ const TAG_COLOR: Record<LogTag, string> = {
   ui: '#8E8E93',
 };
 
-// Nhật ký dò lỗi (Cài đặt → Nhật ký): dòng mới nhất ở trên, lọc theo loại, chép / gửi, xoá
+// Debug log (Settings → Log): newest line on top, filter by kind, copy / share, clear
 export function LogScreen({ day = null }: { day?: string | null }) {
   const CIRCLE_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
@@ -51,7 +51,7 @@ export function LogScreen({ day = null }: { day?: string | null }) {
   const daysList = useMemo(() => listLogDays(), [live.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const meta = day ? daysList.find((d) => d.day === day) ?? null : null;
   const all = useMemo(() => (day ? getDayLines(day) : []), [day, day === dayOf(Date.now()) ? live.length : 0]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Trượt vào xong mới dựng danh sách (log mở ra khựng ~350ms vì dựng cả trăm dòng cùng lúc với hiệu ứng trượt)
+  // Build the list only after the slide-in (the log stuttered ~350 ms building hundreds of rows during the slide)
   const entered = useEntered();
   const [filter, setFilter] = useState<Filter>('all');
   const n = all.length;

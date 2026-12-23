@@ -5,10 +5,10 @@ import Animated from 'react-native-reanimated';
 import { useContentInsets } from './FloatingDock';
 import { useRotateEnter } from './rotateEnter';
 
-// Màn hình ngang: chia đôi thành hai cột, MỖI CỘT CUỘN RIÊNG (cuộn bên này thì bên kia đứng yên), không hiện thanh cuộn.
-// left / right: nội dung từng cột. ratio: bề rộng cột trái (0..1). pad: lề trong mỗi cột.
-// leftFixed: cột trái không cuộn (vd. trang Profile có ảnh bìa cố định) — tự lo bố cục bên trong
-// noEnter: không trượt vào chỗ sau khi xoay máy (Home tự làm theo từng khối)
+// Landscape: two columns, EACH SCROLLS ON ITS OWN (scrolling one leaves the other still), no scroll bars.
+// left / right: each column's content. ratio: left column width (0..1). pad: inner padding of each column.
+// leftFixed: the left column does not scroll (e.g. a profile with a fixed cover) — it lays itself out
+// noEnter: no slide into place after rotating (Home does it per block)
 export function SplitPane({
   left,
   right,
@@ -36,7 +36,7 @@ export function SplitPane({
   divider?: boolean;
 }) {
   const insets = useContentInsets();
-  // vừa xoay sang ngang: cột trái trượt vào từ trái, cột phải từ phải (trễ hơn một nhịp)
+  // just turned sideways: the left column slides in from the left, the right one from the right (one beat later)
   const enter = useRotateEnter();
   const inL = noEnter ? undefined : enter(0, 'left');
   const inR = noEnter ? undefined : enter(1, 'right');

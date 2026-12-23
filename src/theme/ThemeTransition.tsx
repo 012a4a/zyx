@@ -92,7 +92,7 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
       setPreset(id, pendingFollow.current);
       requestAnimationFrame(() => {
         const { log } = require('../data/applog') as typeof import('../data/applog');
-        log('jank', `đổi theme: cả app vẽ lại theo theme mới ${Date.now() - t0}ms`);
+        log('jank', `theme change: whole app redrawn in the new theme ${Date.now() - t0}ms`);
       });
     },
     [setPreset]
@@ -131,7 +131,7 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
           if (hide) playerShotHide.value = 0;
         }
         const { log } = require('../data/applog') as typeof import('../data/applog');
-        log('jank', `đổi theme: chụp màn hình ${Date.now() - t0}ms`);
+        log('jank', `theme change: screenshot ${Date.now() - t0}ms`);
 
         // Bộ có hiệu ứng riêng: nạp ảnh chụp vào Skia để shader "xoá" dần
         let effect: ThemeEffect | null = EFFECT_OF[id];

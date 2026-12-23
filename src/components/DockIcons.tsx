@@ -16,7 +16,7 @@ const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
     ],
   },
   library: {
-    scale: 0.9, // khối đặc → nhỏ lại để không lấn các icon nét
+    scale: 0.9, // solid shape → slightly smaller so it doesn't outweigh the line icons
     ops: [
       { d: 'M7.4 2.5 Q12 1.7 16.6 2.5', stroke: 1.8 },
       { d: 'M5.6 5.1 Q12 4.1 18.4 5.1', stroke: 1.8 },
@@ -48,7 +48,7 @@ const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
     ],
   },
   search: {
-    scale: 0.93, // nét dày → nhỏ lại chút
+    scale: 0.93, // thick strokes → a bit smaller
     ops: [
       { circle: [10.2, 10.2, 6.4], stroke: 2.7 },
       { d: 'M15 15 L20.6 20.6', stroke: 2.9 },
@@ -57,7 +57,7 @@ const ICONS: Record<Id, { scale: number; ops: VectorOp[] }> = {
 };
 const FALLBACK: Record<Id, keyof typeof Ionicons.glyphMap> = { home: 'home', library: 'library', settings: 'options', search: 'search', live: 'add' };
 
-// size: khung chung cho mọi icon; icon "nặng" tự nhỏ lại bên trong khung
+// size: the shared frame for every icon; "heavy" icons shrink inside it
 export function DockGlyph({ id, size, color }: { id: Id; size: number; color: string }) {
   if (id === 'live') return <RoomIcon size={Math.round(size * 0.95)} color={color} />;
   const ic = ICONS[id];

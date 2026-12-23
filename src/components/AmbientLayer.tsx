@@ -1,12 +1,12 @@
 
 import { Platform } from 'react-native';
 
-// Lớp hiệu ứng nền của bộ màu (Snow: tuyết rơi, Green: lá rơi). Skia chỉ nạp trên iOS/Android, web bỏ qua
+// The theme's background effect layer (Snow: falling snow, Green: falling leaves). Skia loads on iOS/Android only, web skips it
 const impl = Platform.OS === 'web' ? null : (require('../theme/effects/Ambient') as typeof import('../theme/effects/Ambient'));
 
 export function AmbientEffect({ paused }: { paused?: boolean }) {
   if (!impl) return null;
-  // Cảnh nền đứng yên (Sakura, Mưa sao băng) + phần chuyển động
+  // Still background scene (Sakura, Meteor shower) + the moving part
   return (
     <>
       <impl.ThemeScene />

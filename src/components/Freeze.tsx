@@ -1,10 +1,10 @@
 import React, { Suspense, useRef } from 'react';
 
-// "Đóng băng" một phần giao diện đang bị ẩn: React bỏ qua không vẽ lại nó nữa cho tới khi hiện lại.
-// Dùng cho các tab đang ẩn và các trang nằm sâu trong chồng: trước đây chúng vẫn bị vẽ lại mỗi khi trạng thái phát nhạc đổi
-// (bấm lặp / trộn bài, đổi bài...), dù không ai nhìn thấy → tụt khung hình.
-// Cách làm giống thư viện react-freeze (react-native-screens dùng): phần bị đóng băng "chờ" một lời hứa chưa xong,
-// React giữ nguyên nó trên màn hình (đang ẩn sẵn) và không chạy lại.
+// "Freezes" a hidden part of the UI: React skips redrawing it until it is shown again.
+// Used for hidden tabs and pages deep in the stack: they used to redraw whenever playback state changed
+// (repeat / shuffle, song change...) although nobody could see them → dropped frames.
+// Same trick as react-freeze (used by react-native-screens): the frozen part "waits" on an unfinished promise,
+// React keeps it on screen as it is (already hidden) and does not run it again.
 type Pending = { promise?: Promise<void>; resolve?: () => void };
 
 function Suspender({ freeze, children }: { freeze: boolean; children: React.ReactNode }) {

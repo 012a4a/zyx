@@ -1,6 +1,6 @@
-// Bộ "Khói màu": dải màu người dùng chọn cho nền khói (shader ở effects/smoke.ts) + bảng màu giao diện ăn theo dải đó.
-// Mỗi dải có 4 màu cho shader (0..1): c0 nền tối, c1 khói chính, c2 vệt sáng, c3 bóng tối — cùng thứ tự với player đĩa than.
-// 'cover': lấy màu từ ảnh bìa bài đang phát (coverTint), chưa có bài thì dùng dải cà phê
+// "Colour smoke" set: the colour range the user picks for the smoke background (shader in effects/smoke.ts) + a UI palette that follows it.
+// Each range has 4 shader colours (0..1): c0 dark base, c1 main smoke, c2 highlight, c3 shadow — same order as the vinyl player.
+// 'cover': colours from the playing song's cover (coverTint); with no song, the coffee range
 import type { Palette } from './presets';
 
 export type SmokeTone = 'coffee' | 'violet' | 'ocean' | 'wine' | 'ash' | 'moss' | 'cover';
@@ -25,7 +25,7 @@ function hexToRgb01(h: string): Rgb | null {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-// 4 màu shader (12 số liền nhau) cho dải đang chọn. cover: dựng từ nền + màu nhấn của ảnh bìa
+// The 4 shader colours (12 numbers in a row) for the chosen range. cover: built from the cover's background + accent
 export function smokeUniformColors(tone: SmokeTone, cover?: { bg: string; accent: string } | null): number[] {
   if (tone === 'cover') {
     const a = cover ? hexToRgb01(cover.accent) : null;
@@ -37,7 +37,7 @@ export function smokeUniformColors(tone: SmokeTone, cover?: { bg: string; accent
   return SMOKE_COLORS[tone].c.flat();
 }
 
-// Bảng màu giao diện theo dải: nền tối của dải, thẻ / kính ngả theo khói chính, màu nhấn sáng của dải
+// UI palette for the range: the range's dark base, cards / glass leaning toward the main smoke, the range's bright accent
 export function smokePalette(tone: Exclude<SmokeTone, 'cover'>): Partial<Palette> {
   const { c, accent } = SMOKE_COLORS[tone];
   const bg = to255(c[0]);

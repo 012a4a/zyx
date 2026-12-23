@@ -10,7 +10,7 @@ export interface Track {
   title: string;
   artist: string;
   color: string;
-  duration: number; // giây
+  duration: number; // seconds
   thumb?: string;
   album?: string;
 }

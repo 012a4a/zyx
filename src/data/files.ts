@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
-// Chép file người dùng chọn (ảnh, video...) vào thư mục riêng của app, để xoá file gốc trong máy thì app vẫn còn.
-// Mỗi lần chép dùng tên mới, để ảnh/video hiển thị không bị dính bộ nhớ đệm của file cũ.
+// Copies a file the user picked (photo, video...) into the app's own folder, so deleting the original keeps it in the app.
+// Each copy gets a new name, so the shown photo/video never sticks to the old file's cache.
 export async function copyIntoApp(src: string, folder: string, prefix: string): Promise<string> {
   if (Platform.OS === 'web') return src;
   const { Directory, File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
@@ -9,11 +9,11 @@ export async function copyIntoApp(src: string, folder: string, prefix: string): 
   if (!dir.exists) dir.create({ intermediates: true });
   const ext = (src.split('?')[0].split('.').pop() || 'bin').toLowerCase();
   const dest = new File(dir, `${prefix}-${Date.now()}.${ext}`);
-  await new File(src).copy(dest); // chép bất đồng bộ: video vài chục MB cũng không làm đơ app
+  await new File(src).copy(dest); // async copy: even a video of tens of MB doesn't freeze the app
   return dest.uri;
 }
 
-// Xoá file đã chép (chỉ xoá file nằm trong thư mục của app)
+// Deletes a copied file (only files inside the app's folder)
 export function deleteAppFile(uri: string) {
   if (Platform.OS === 'web' || !uri) return;
   try {

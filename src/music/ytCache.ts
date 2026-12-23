@@ -1,4 +1,4 @@
-// Giống kiểu ICache của youtubei.js (thư viện không cho import trực tiếp kiểu này)
+// Same shape as youtubei.js's ICache (the library doesn't export this type)
 interface ICache {
   cache_dir: string;
   get(key: string): Promise<ArrayBuffer | undefined>;
@@ -6,9 +6,9 @@ interface ICache {
   remove(key: string): Promise<void>;
 }
 
-// Bộ nhớ đệm cho youtubei.js, lưu thành file trong thư mục cache của app.
-// Quan trọng nhất là "player" của YouTube đã phân tích sẵn: lần mở app sau, nếu YouTube chưa đổi player,
-// thư viện lấy luôn từ đây thay vì tải lại và phân tích lại (việc nặng nhất khi chuẩn bị phát nhạc).
+// Cache for youtubei.js, stored as files in the app's cache folder.
+// Most important is YouTube's already-analysed "player": on the next launch, if YouTube hasn't changed its player,
+// the library takes it from here instead of downloading and analysing it again (the heaviest step before playback).
 // Startup diagnostics (log 23/11: iPhone 8 Plus froze 11 s and JS memory hit 264 MB while preparing playback)
 function cacheLog(msg: string) {
   try {

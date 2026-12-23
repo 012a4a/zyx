@@ -14,7 +14,7 @@ export function setDockCollapsed(on: boolean) {
   if (target.value === v) return;
   target.value = v;
   // ghi vào mục Chuyển động của Nhật ký (gọi được từ cả luồng giao diện lẫn luồng JS)
-  beginMotionAny(on ? 'thu dock' : 'mở dock');
+  beginMotionAny(on ? 'dock collapse' : 'dock expand');
   dockCollapse.value = withSpring(v, DOCK_SPRING, (done) => {
     if (done) scheduleOnRN(endMotion, '');
   });

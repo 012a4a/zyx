@@ -146,7 +146,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     if (lensOn.value > 0.5 || dockCollapse.value > 0.5) return;
     const w = twV.value;
     lensX.value = pillX.value;
-    beginMotionAny('kính lúp dock');
+    beginMotionAny('dock magnifier');
     lensOn.value = withSpring(1, LENS);
     lensX.value = withSpring(Math.max(0, Math.min((nV.value - 1) * w, x - 4 - w / 2)), LENS);
   }
@@ -170,7 +170,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
       lensOn.value = withSpring(0, LENS);
       lensSX.value = withSpring(1, LENS);
       lensSY.value = withSpring(1, LENS, (done) => {
-        if (done) scheduleOnRN(endMotion, `thả ở ô ${i + 1}`);
+        if (done) scheduleOnRN(endMotion, `dropped on slot ${i + 1}`);
       });
       scheduleOnRN(hapticSnap);
       scheduleOnRN(pick, i, false);

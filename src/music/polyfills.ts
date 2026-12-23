@@ -1,9 +1,9 @@
-// Bù các biến toàn cục mà youtubei.js cần nhưng React Native có thể chưa có.
-// File này phải được import TRƯỚC 'youtubei.js' vì thư viện đọc các biến này ngay lúc nạp.
+// Globals youtubei.js needs that React Native may not have.
+// Must be imported BEFORE 'youtubei.js', which reads them as soon as it loads.
 
 const g = globalThis as any;
 
-// CustomEvent (thư viện bắt buộc có cùng EventTarget)
+// CustomEvent (the library requires it along with EventTarget)
 if (typeof g.CustomEvent === 'undefined') {
   const Base = typeof g.Event !== 'undefined' ? g.Event : class {};
   g.CustomEvent = class CustomEvent extends Base {
@@ -15,7 +15,7 @@ if (typeof g.CustomEvent === 'undefined') {
   };
 }
 
-// File chỉ dùng cho tính năng upload, nên một lớp rỗng là đủ để thư viện nạp được
+// File is only used for uploads, so an empty class is enough for the library to load
 if (typeof g.File === 'undefined') {
   g.File = class File {};
 }

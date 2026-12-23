@@ -224,7 +224,7 @@ export function LibraryScreen() {
   const offlineNow = useOffline();
   const onlyDl = useOnlyDownloaded() || offlineNow;
   const enter = useRotateEnter();
-  useRenderProbe('Thư viện', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
+  useRenderProbe('Library', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
   useDownloads(); // tải xong / xoá bài thì vẽ lại, danh sách lọc theo trạng thái mới
   const hasDownloads = (i: Item) => {
     if (i.kind === 'liked') return getLikedTracks().some((x) => isDownloaded(x.id));

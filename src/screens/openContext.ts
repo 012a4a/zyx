@@ -7,14 +7,14 @@ import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { RecentItem } from '../data/db';
 import type { Track } from '../data/mock';
 
-// Bấm một mục "vừa nghe" / gợi ý: mở trang hoặc phát ngay
+// Tapping a "recently played" / suggested item: open its page or play right away
 export function useOpenContext() {
   const t = useT();
   const { push } = useNav();
   const { playTrack } = usePlayerPick('playTrack');
   const startMix = (seed: Track, title: string) => {
     if (!musicSupported) return;
-    // Phát bài gốc ngay, phần còn lại của mix nối vào khi tải xong
+    // Play the original song now; the rest of the mix joins once loaded
     ytmusic()
       .getUpNext(seed.id)
       .then((songs) => {
@@ -31,7 +31,7 @@ export function useOpenContext() {
     if (r.kind === 'shared') return push({ type: 'collection', source: 'shared', kind: 'playlist', id: r.id, title: r.title, thumb: r.thumb });
     if (r.kind === 'album') return push({ type: 'collection', source: 'yt', kind: 'album', id: r.id, title: r.title, thumb: r.thumb });
     if (r.kind === 'chart' && r.id.startsWith('trending:')) return push({ type: 'collection', source: 'trending', kind: 'playlist', id: r.id, title: r.title });
-    if (r.kind === 'chart' && r.id === 'chart') return; // danh sách cũ không mở lại được
+    if (r.kind === 'chart' && r.id === 'chart') return; // old list that can't be reopened
     if (r.kind === 'playlist' || r.kind === 'chart') return push({ type: 'collection', source: 'yt', kind: 'playlist', id: r.id, title: r.title, thumb: r.thumb });
     if (r.kind === 'artist') return push({ type: 'artist', id: r.id, name: r.title, thumb: r.thumb });
     if (r.kind === 'mix') return startMix({ id: r.id, title: r.title, artist: '', color: '#2A2A2A', duration: 0, thumb: r.thumb }, r.title);

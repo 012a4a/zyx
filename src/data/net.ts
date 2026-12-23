@@ -1,5 +1,5 @@
-// Trạng thái mạng (không cần thư viện native): hỏi thử một địa chỉ siêu nhẹ của Google khi có dấu hiệu mất mạng
-// (không lấy được link bài, Home tải lỗi...). Đang offline thì cứ ~8 giây hỏi lại (chỉ khi app đang mở) để biết lúc có mạng lại.
+// Network state (no native module): pings a tiny Google address when something hints the connection is gone
+// (no song link, Home failed to load...). While offline it asks again every ~8 s (only while the app is open) to notice when it's back.
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { log } from './applog';
@@ -26,7 +26,7 @@ function schedule() {
   }, 8000);
 }
 
-// Hỏi thử mạng (tối đa 3 giây). Gọi nhiều lần cùng lúc thì dùng chung một lần hỏi
+// Pings the network (3 s at most). Several calls at once share one ping
 export function isOnline(): Promise<boolean> {
   if (probing) return probing;
   probing = (async () => {
@@ -48,7 +48,7 @@ export function isOnline(): Promise<boolean> {
   return probing;
 }
 
-// Có gì đó tải lỗi: kiểm tra xem có phải do mất mạng không
+// Something failed to load: check whether the connection is gone
 export function checkNetwork() {
   isOnline().catch(() => {});
 }

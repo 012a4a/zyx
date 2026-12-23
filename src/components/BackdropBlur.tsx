@@ -6,14 +6,14 @@ import { playerProgress } from './PlayerTransition';
 import { useTheme } from '../theme/ThemeProvider';
 import { skinMode } from '../theme/skin';
 
-// Lớp làm mờ nằm giữa nền (tab, hiệu ứng tuyết / lá / cá / cà phê) và player.
-// Độ mờ đi theo độ mở của player: mở ra thì mờ dần, đóng lại thì từ mờ trở về rõ dần.
-// iPhone: kính mờ thật. Android: lớp màu nền phủ mờ (kính mờ thật trên Android nặng và hay lỗi khi nền là Skia)
+// Blur layer between the background (tab, snow / leaf / fish / coffee effects) and the player.
+// The blur follows how far the player is open: opening blurs gradually, closing goes from blurred back to sharp.
+// iPhone: real frosted glass. Android: a blurred background-colour overlay (real blur on Android is heavy and glitchy over Skia)
 export function BackdropBlur() {
   const { theme } = useTheme();
   const style = useAnimatedStyle(() => {
     const v = playerProgress.value;
-    // Lên mờ nhanh hơn độ mở một chút, lúc đóng thì giữ mờ lâu hơn rồi mới rõ hẳn
+    // Blurs a little faster than the player opens; on close it stays blurred a bit longer before going sharp
     return { opacity: interpolate(v, [0, 0.55], [0, 1], 'clamp') };
   });
   return (

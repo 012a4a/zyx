@@ -1,19 +1,19 @@
-// Nhờ trang Tìm kiếm bật bàn phím (thanh "Search" của dock Seas). Trang Tìm kiếm có thể chưa dựng xong lúc gọi
-// (lần đầu mở tab) → ghi nhớ yêu cầu, trang dựng xong thì tự lấy
+// Asks the Search page to open the keyboard (the dock's "Search" bar). The Search page may not be built yet
+// (first time the tab opens) → the request is remembered and picked up once the page is built
 type Fn = () => void;
 let listener: Fn | null = null;
 let pending = false;
 
 export function requestSearchFocus() {
   if (listener) {
-    // chờ trang Tìm kiếm hiện ra (đổi tab) rồi mới bật bàn phím; ghi nhật ký nếu bước này làm luồng JS đứng lâu
+    // wait for the Search page to show (tab change) before opening the keyboard; log it if this blocks the JS thread for long
     setTimeout(() => {
       const t0 = Date.now();
       listener?.();
       const dt = Date.now() - t0;
       if (dt > 50) {
         const { log } = require('../data/applog') as typeof import('../data/applog');
-        log('jank', `bật bàn phím trang Tìm kiếm: ${dt}ms`);
+        log('jank', `opening the Search keyboard: ${dt}ms`);
       }
     }, 120);
   } else pending = true;

@@ -7,9 +7,9 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import { scheduleOnRN } from 'react-native-worklets';
 import { hapticTick } from './haptics';
 
-// Thanh kéo 0..1: chạm hoặc kéo ngón tay để đổi giá trị.
-// onChange chạy liên tục khi đang kéo, onCommit chạy một lần khi nhả tay (hoặc khi chạm một cái).
-// vertical: thanh dựng đứng, kéo lên là tăng (dùng cho âm lượng ở chế độ màn hình ngang).
+// 0..1 slider: tap or drag to change the value.
+// onChange runs continuously while dragging, onCommit once on release (or on a single tap).
+// vertical: an upright slider, dragging up increases (used for volume in landscape).
 //
 // Runs on the UI thread (feel pass 05/12): the bar follows the finger even while JS is busy, grows a little while held,
 // ticks once when it reaches either end. A swipe across the bar (down on a horizontal bar) is left to the parent, so

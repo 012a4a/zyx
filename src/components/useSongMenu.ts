@@ -6,7 +6,7 @@ import { ExtraAction, useActionSheet } from './ActionSheet';
 
 type Action = { label: string; run: () => void; destructive?: boolean };
 
-// Hiện menu chọn: iOS dùng action sheet gốc của hệ thống, Android dùng hộp thoại (dùng chung cho cả app)
+// Shows a choice menu: the system action sheet on iOS, a dialog on Android (shared across the app)
 export function sheet(t: Translate, title: string, message: string | undefined, actions: Action[]) {
   if (Platform.OS === 'ios') {
     const destructive = actions.findIndex((a) => a.destructive);
@@ -28,8 +28,8 @@ export function sheet(t: Translate, title: string, message: string | undefined, 
   }
 }
 
-// Menu của một bài hát (nút ... hoặc nhấn giữ): mở bảng thao tác của app (ActionSheet).
-// extra: thêm lựa chọn riêng của từng màn hình (ví dụ "Xoá khỏi playlist").
+// A song's menu (the ... button or a long press): opens the app's action sheet (ActionSheet).
+// extra: screen-specific options (e.g. "Remove from playlist").
 // Stable function (log 27/11: a new one on every render made the Player look like it changed each time)
 export function useSongMenu() {
   const { openSong } = useActionSheet();

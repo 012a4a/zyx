@@ -255,7 +255,7 @@ function LyricsViewInner({
 
   const rows = useMemo(() => (lyrics ? buildRows(lyrics, duration) : []), [lyrics, duration]);
   useEffect(() => {
-    if (rows.length) crumb(`lời: ${rows.length} dòng đã vẽ`); // shows in a freeze line when the lyric list is what took the time
+    if (rows.length) crumb(`lyrics: ${rows.length} lines drawn`); // shows in a freeze line when the lyric list is what took the time
   }, [rows]);
   const last = useRef(rows);
   const gen = useRef(0);
@@ -351,7 +351,7 @@ function LyricsViewInner({
 
   // ghi mốc "đổi câu" để log khựng biết có trùng lúc sang câu mới không
   useEffect(() => {
-    if (cur >= 0) markRender('lời đổi câu');
+    if (cur >= 0) markRender('lyrics line change');
   }, [cur]);
 
   // Lần đầu (hoặc khung lời vừa đổi chiều cao): nhảy tức thì. Sau đó: cuộn mượt theo câu đang hát.

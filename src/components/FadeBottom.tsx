@@ -5,9 +5,9 @@ import RNMaskedView from '@react-native-masked-view/masked-view';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
-// Làm phần dưới của ảnh đầu trang (ảnh bìa album, ảnh nghệ sĩ...) TRONG SUỐT dần, tan hẳn vào nền phía sau.
-// Trước đây phủ một dải đúng màu nền lên đáy ảnh: nền có hoạ tiết (trời sao, hoa rơi, ảnh / video) thì lộ thành một đường cắt ngang.
-// from: từ đâu (0..1 theo chiều cao) bắt đầu mờ dần
+// Makes the bottom of a header image (album cover, artist photo...) fade to TRANSPARENT, melting into the background.
+// It used to lay a strip of the background colour over the image's bottom: patterned backgrounds (stars, petals, photo / video) showed a hard line.
+// from: where (0..1 of the height) the fade starts
 export function FadeBottom({ children, from = 0.5 }: { children: React.ReactNode; from?: number }) {
   if (Platform.OS === 'web') return <>{children}</>;
   return (

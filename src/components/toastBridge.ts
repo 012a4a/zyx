@@ -1,7 +1,7 @@
 import type { StringKey } from '../i18n';
 
-// Cho những chỗ nằm NGOÀI ActionSheetProvider (vd. PlayerProvider) hiện thông báo nhỏ: showToast('player.offline').
-// ActionSheetProvider đăng ký hàm hiện toast thật vào đây (tách file riêng để hai bên không import vòng lẫn nhau)
+// Lets code OUTSIDE ActionSheetProvider (e.g. PlayerProvider) show a small notice: showToast('player.offline').
+// ActionSheetProvider registers the real toast function here (a separate file so the two don't import each other)
 let impl: ((key: StringKey) => void) | null = null;
 
 export function setToastImpl(fn: ((key: StringKey) => void) | null) {

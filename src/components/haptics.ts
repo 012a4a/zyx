@@ -1,6 +1,6 @@
-// Rung nhẹ (haptic) — dùng ít thôi: một lần cho một hành động của người dùng, cùng lúc với chuyển động trên màn hình,
-// không bao giờ là phản hồi duy nhất (nhiều người tắt rung, Android thường không rung được).
-// Nạp lười + bọc try: bản app cũ chưa có thư viện rung (cài trước bản [build] này) nhận bản cập nhật JS vẫn chạy bình thường.
+// Light haptics — use sparingly: one per user action, together with motion on screen,
+// never the only feedback (many people turn vibration off).
+// Lazy-loaded and wrapped in try, so an older build without the haptics module still runs a JS update.
 import { Platform } from 'react-native';
 
 type H = typeof import('expo-haptics');
@@ -15,7 +15,7 @@ function h(): H | null {
   return mod;
 }
 
-// Lướt qua một nấc (tab, nấc chọn...)
+// Passing a step (tab, detent...)
 export function hapticTick() {
   try {
     h()?.selectionAsync().catch(() => {});
@@ -28,7 +28,7 @@ export function hapticPress() {
     m?.impactAsync(m.ImpactFeedbackStyle.Medium).catch(() => {});
   } catch {}
 }
-// Thứ gì đó hít vào chỗ / đóng xong / thả tay chốt
+// Something snapped into place / finished closing / was dropped
 export function hapticSnap() {
   try {
     const m = h();

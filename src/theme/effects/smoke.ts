@@ -1,8 +1,8 @@
-// Nền "khói màu" cho player Đĩa than: 4 màu tách từ ảnh bìa cuộn vào nhau như khói (nhiễu fbm uốn miền 2 lớp — domain warp).
-// Chống lag (bài học theme Trời sao: đừng vẽ shader cả màn hình mỗi khung hình):
-//  - vẽ trên một khung NHỎ bằng 1/5 màn hình rồi phóng to 5 lần (khói vốn mềm nên phóng to nhìn y hệt) → GPU tính ít hơn ~25 lần
-//  - chỉ vẽ lại 30 lần / giây, và dừng hẳn khi player đang mở / đóng hoặc đang ẩn
-// Đã thử bằng CanvasKit trên máy tính (4 khung hình cách nhau 4 giây) trước khi đưa vào app
+// "Colour smoke" background for the Vinyl player: 4 colours from the cover swirl like smoke (2-layer fbm domain warp).
+// Lag-proofing (lesson from the Starry theme: don't redraw a full-screen shader every frame):
+//  - draw on a SMALL canvas 1/5 of the screen, then scale up 5x (smoke is soft, so it looks the same) → ~25x less GPU work
+//  - redraw only 30 times a second, and stop completely while the player is opening / closing or hidden
+// Tested with CanvasKit on the computer (4 frames 4 seconds apart) before going into the app
 import { Skia, type SkRuntimeEffect } from '@shopify/react-native-skia';
 
 const SMOKE_SKSL = `

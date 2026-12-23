@@ -1054,7 +1054,7 @@ const VinylArc = React.memo(function VinylArc({
 }) {
   const t = useT();
   const progress = useProgress();
-  markRender('thanh thời gian');
+  markRender('time bar');
   // đang kéo tua (cử chỉ tua nằm ở VinylPlayer): số giờ bên trái chỉ cập nhật khi đổi sang GIÂY khác (không vẽ lại mỗi khung)
   const durSV = useSharedValue(duration);
   useEffect(() => {

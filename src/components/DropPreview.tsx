@@ -6,7 +6,7 @@ import { useDrag } from '../player/PlayerProvider';
 import { Position, Theme } from '../theme/types';
 import { computeLayout, dockSize } from './layout';
 
-// Ô mờ cho biết dock sẽ nằm ở đâu khi thả tay (bong bóng mini player thì không cần)
+// Faint box showing where the dock will land when released (not needed for the mini player bubble)
 export function DropPreview() {
   const { theme } = useTheme();
   const { drag } = useDrag();
@@ -14,7 +14,7 @@ export function DropPreview() {
 
   if (!drag || drag.target === 'merge' || drag.kind !== 'dock') return null;
 
-  // Chỗ sẽ nằm khi thả: một vệt bóng mờ, không viền
+  // Where it will land: a soft shadow, no border
   const box = {
     backgroundColor: theme.colors.border,
     shadowColor: '#000',
@@ -36,6 +36,6 @@ export function DropPreview() {
     );
   }
 
-  // Bong bóng mini player: không hiện ô mờ (thả ở đâu bong bóng tự trượt về chỗ đó)
+  // Mini player bubble: no box (the bubble slides to wherever it is dropped)
   return null;
 }

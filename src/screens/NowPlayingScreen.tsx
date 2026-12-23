@@ -344,7 +344,7 @@ function VinylNowPlaying({ onClose }: { onClose: () => void }) {
   const [queueOpen, setQueueOpen] = useState(false);
   // tải lời sẵn ngay khi player hiện ra → vuốt đĩa lên là có chữ liền
   const lyr = useLyrics(track, showLyrics || swipe.active, duration);
-  useRenderProbe('Player đĩa than', { theme, track, isPlaying, duration, loading, failed, shuffle, repeat, liked, active: swipe.active, moving: swipe.moving, showLyrics, queueOpen, lyr: lyr.lyrics, lyrSt: lyr.status, fxOn });
+  useRenderProbe('Player', { theme, track, isPlaying, duration, loading, failed, shuffle, repeat, liked, active: swipe.active, moving: swipe.moving, showLyrics, queueOpen, lyr: lyr.lyrics, lyrSt: lyr.status, fxOn });
   const isLiked = liked.has(track.id);
   const goPrev = useCallback(() => {
     swapDir = -1;
@@ -466,7 +466,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   const rotRef = useRef(landscape);
   if (rotRef.current !== landscape) {
     rotRef.current = landscape;
-    crumb(`player: xoay ${landscape ? 'dọc → ngang' : 'ngang → dọc'}, bắt đầu vẽ`);
+    crumb(`player: rotating ${landscape ? 'portrait → landscape' : 'landscape → portrait'}, drawing`);
   }
   const rotMounted = useRef(false);
   useEffect(() => {
@@ -474,7 +474,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
       rotMounted.current = true; // not a rotation: first render
       return;
     }
-    crumb(`player: bố cục ${landscape ? 'ngang' : 'dọc'} đã vẽ xong`);
+    crumb(`player: ${landscape ? 'landscape' : 'portrait'} layout drawn`);
   }, [landscape]);
   const insets = useSafeAreaInsets();
   const [landLyrics, setLandLyrics] = useState(true); // ở chế độ ngang, lời hiện mặc định

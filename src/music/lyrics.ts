@@ -165,11 +165,11 @@ export function useLyrics(track: Track, enabled: boolean, duration = 0) {
       let job = inflight.get(track.id);
       if (!job) {
         const t0 = Date.now();
-        crumb('tìm lời: bắt đầu');
+        crumb('lyrics search: start');
         job = fetchLyrics(track, duration)
           .catch(() => null)
           .then((l) => {
-            crumb(`tìm lời: xong sau ${Date.now() - t0}ms`);
+            crumb(`lyrics search: done after ${Date.now() - t0}ms`);
             cache.set(track.id, l);
             inflight.delete(track.id);
             return l;
