@@ -3,16 +3,16 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { BlendMode, Canvas, FilterMode, Fill, ImageSVG, MipmapMode, Picture, Shader, Skia, TileMode, type SkCanvas, type SkImage, type SkRect } from '@shopify/react-native-skia';
 import { Easing, makeMutable, useDerivedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 
-// Đồng hồ chung cho mọi lớp hiệu ứng: hạt rơi / sao băng tính hoàn toàn theo thời gian t, nên hai lớp cùng một t
-// vẽ ra y hệt nhau. Nhờ vậy bản sao nền trong trang đang vuốt quay lại khớp đúng với nền chung phía sau
-// (trước đây mỗi lớp có đồng hồ riêng tính từ lúc nó xuất hiện → sao băng lệch nhau)
-// Giới hạn khung hình: iPhone màn 120Hz vẽ lại hiệu ứng 120 lần/giây — gấp đôi cần thiết cho hạt rơi.
-// sharedClock nhảy tối đa 60 lần/giây; slowClock 30 lần/giây cho hiệu ứng chuyển động chậm (cực quang, lưới neon):
-// mỗi lần đồng hồ nhảy mới vẽ lại, nên đỡ được 1/2 đến 3/4 công vẽ mà mắt không thấy khác
+// Shared clock for every effect layer: falling particles / meteors are computed purely from time t, so two layers with the same t
+// draw exactly the same. So the background copy in the page being swiped back matches the shared background behind it
+// (before, each layer had its own clock from when it appeared → meteors didn't line up)
+// Frame cap: a 120Hz iPhone redraws the effect 120 times/second — twice what falling particles need.
+// sharedClock ticks at most 60 times/second; slowClock 30 times/second for slow effects (aurora, neon grid):
+// redraws only happen on clock ticks, saving 1/2 to 3/4 of the drawing work with no visible difference
 const sharedClock = makeMutable(0);
 const slowClock = makeMutable(0);
 const clockBase = makeMutable(-1);
-// Lớp hiệu ứng có đang chạy không (mở Player / app ở nền: dừng vẽ nhưng VẪN giữ lớp, mở lại không phải dựng từ đầu)
+// Whether the effect layer is running (Player open / app in background: stop drawing but KEEP the layer, so reopening doesn't rebuild it)
 const RunningContext = createContext(true);
 function useAmbientClock(slow = false) {
   const running = useContext(RunningContext);
@@ -40,20 +40,20 @@ import { smokeShader } from './smoke';
 import { smokeUniformColors } from '../smokeTones';
 import { useCoverTint } from '../coverTint';
 
-// Hiệu ứng rơi nhẹ liên tục phía sau nội dung (bật/tắt trong trang Giao diện):
-//  - bộ Snow: bông tuyết
-//  - bộ Green: lá cây
-//  - bộ Ocean: bong bóng oxy như bể cá + vài chú cá bơi qua lại
-//  - bộ Latte: hạt cà phê trôi lững lờ khắp màn hình
-// Không chạy (không tốn pin) khi: bộ màu khác, đã tắt, đang mở Player (paused), hoặc app đang ở nền.
+// Gentle continuous falling effect behind the content (toggled on the Appearance page):
+//  - Snow set: snowflakes
+//  - Green set: leaves
+//  - Ocean set: oxygen bubbles like an aquarium + a few fish swimming back and forth
+//  - Latte set: coffee beans drifting slowly across the screen
+// Doesn't run (no battery use) when: another palette, turned off, Player open (paused), or app in background.
 export function AmbientEffect({ paused }: { paused?: boolean }) {
   const { theme } = useTheme();
-  // Chỉ dừng khi app thật sự chạy nền. Kéo thanh thông báo / Trung tâm điều khiển chỉ làm app "tạm mất tập trung"
-  // (inactive): trước đây cũng tắt hẳn hiệu ứng nên hạt biến mất rồi hiện lại từ đầu → giờ vẫn chạy tiếp
+  // Only stop when the app really goes to the background. Pulling down notifications / Control Center only makes the app "lose focus"
+  // (inactive): before, that also stopped the effect so particles vanished and restarted from scratch → now it keeps running
   const [active, setActive] = useState(AppState.currentState !== 'background');
   useEffect(() => {
-    // Quay lại app: đợi ~0,8s rồi mới chạy lại hiệu ứng (lúc mở lại app máy đang bận vẽ lại mọi thứ;
-    // chạy hiệu ứng cùng lúc làm nhạc ở chế độ âm thanh bị rè / giật)
+    // Back in the app: wait ~0.8 s before restarting the effect (the phone is busy redrawing everything on reopen;
+    // running the effect at the same time made Audio mode music crackle / stutter)
     let timer: ReturnType<typeof setTimeout> | null = null;
     const sub = AppState.addEventListener('change', (s) => {
       if (timer) clearTimeout(timer);
@@ -68,7 +68,7 @@ export function AmbientEffect({ paused }: { paused?: boolean }) {
   const running = !paused && active;
   const effect = pickEffect(theme);
   if (!effect) return null;
-  // Đóng player: trước đây lớp hiệu ứng được dựng lại từ đầu → luồng JS khựng ~300ms mỗi lần. Giờ chỉ tạm dừng và ẩn đi
+  // Closing the player: before, the effect layer was rebuilt from scratch → JS thread hitched ~300 ms each time. Now it just pauses and hides
   return (
     <RunningContext.Provider value={running}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: running ? 1 : 0 }]}>
@@ -83,7 +83,7 @@ function pickEffect(theme: ReturnType<typeof useTheme>['theme']): React.ReactEle
   const onMedia = theme.background.type !== 'preset' && !!theme.background.uri;
   const on = theme.effects.ambient;
   if (theme.preset === 'snow' && on.snow) {
-    // Nền ảnh/video: tuyết trắng. Nền màu (gần trắng) của bộ Snow: tuyết xanh xám vừa đủ nhìn, không lấn chữ
+    // Image/video background: white snow. The Snow set's (near-white) color background: blue-gray snow just visible enough, not overpowering text
     return <SnowCanvas color={onMedia ? '#FFFFFF' : '#7F9FC4'} />;
   }
   if (theme.preset === 'green' && on.green) return <LeafCanvas />;
@@ -94,20 +94,20 @@ function pickEffect(theme: ReturnType<typeof useTheme>['theme']): React.ReactEle
   if (theme.preset === 'meteor' && on.meteor) return <MeteorShower level={theme.effects.meteorLevel ?? 1} />;
   if (theme.preset === 'starry' && on.starry) return <StarryDrift />;
   if (theme.preset === 'aurora' && on.aurora) return <AuroraRibbons />;
-  // Khói phủ kín nền nên chỉ chạy khi nền là màu của bộ (người dùng đặt ảnh / video thì để thấy ảnh của họ)
+  // Smoke covers the background so it only runs when the background is the set's color (if the user set an image / video, show their image)
   if (theme.preset === 'smoke' && on.smoke && !onMedia) return <SmokeSky live />;
   return null;
 }
 
-// Cảnh nền đứng yên của bộ Mưa sao băng (trời sao) (vẽ một lần, không chạy liên tục nên luôn hiện, kể cả khi tắt hiệu ứng).
-// Người dùng đặt ảnh / video làm nền thì không vẽ cảnh (để thấy ảnh của họ)
+// Still scene of the Meteor shower set (starry sky) (drawn once, not continuous, so always shown, even with the effect off).
+// If the user set an image / video background, no scene is drawn (show their image)
 export function ThemeScene() {
   const { theme } = useTheme();
   if (theme.style !== 'glass') return null; // Pop: plain background colour
-  // Trời sao: bản đứng yên của cùng shader (sao không lấp lánh, không trôi). Bật hiệu ứng thì bản chạy được vẽ đè lên
-  // Bật hiệu ứng: nền chỉ có lớp sao xa, hai lớp vừa / gần do StarryDrift vẽ và cho trôi
+  // Starry sky: a still version of the same shader (no twinkle, no drift). With the effect on, the live version draws on top
+  // Effect on: the background has only the far star layer, the mid / near layers are drawn and drifted by StarryDrift
   if (theme.preset === 'starry' && theme.background.type === 'preset') return <StarrySky full={!theme.effects.ambient.starry} />;
-  // Khói màu: luôn có một khung khói đứng yên làm nền (tắt hiệu ứng, trang đang vuốt quay lại...). Bật hiệu ứng thì lớp khói chạy phủ lên
+  // Color smoke: there's always a still smoke frame as background (effect off, page being swiped back...). With the effect on the live smoke covers it
   if (theme.preset === 'smoke' && theme.background.type === 'preset') return <SmokeSky live={false} />;
   return <SvgScene />;
 }
@@ -137,9 +137,9 @@ function SvgScene() {
   );
 }
 
-// Bộ Trời sao: nền là một shader (xem starry.ts) vẽ MỘT LẦN rồi đứng yên (nền chàm, tinh vân, lớp sao xa).
-// Bản đầu cho cả shader chạy 30 lần/giây: GPU tính lại ~3,8 triệu điểm ảnh mỗi lần → lag nặng (nhất là Home có feed).
-// full = false: không vẽ 2 lớp sao vừa / gần (StarryDrift vẽ chúng và cho trôi)
+// Starry sky set: the background is a shader (see starry.ts) drawn ONCE then still (indigo base, nebula, far star layer).
+// The first version ran the whole shader 30 times/second: the GPU recomputed ~3.8 million pixels each time → heavy lag (especially Home with the feed).
+// full = false: don't draw the 2 mid / near star layers (StarryDrift draws and drifts them)
 function StarrySky({ full = true }: { full?: boolean }) {
   const { width, height } = useScreenSize();
   const effect = useMemo(() => starryShader(), []);
@@ -155,9 +155,9 @@ function StarrySky({ full = true }: { full?: boolean }) {
   );
 }
 
-// Ảnh mẫu của một ngôi sao (vẽ một lần): ô trái = sao tròn (lõi sáng + quầng mềm), ô phải = sao sáng có tia nhiễu xạ mảnh
+// Sample image of a star (drawn once): left cell = round star (bright core + soft halo), right cell = bright star with thin diffraction spikes
 const SPRITE = 64;
-const SPRITE_CORE = 1.9; // bán kính lõi sáng (điểm) khi vẽ ở tỉ lệ 1
+const SPRITE_CORE = 1.9; // bright core radius (points) when drawn at scale 1
 let starSprites: SkImage | null | undefined;
 function getStarSprites(): SkImage | null {
   if (starSprites !== undefined) return starSprites;
@@ -185,7 +185,7 @@ function getStarSprites(): SkImage | null {
         const ray = Skia.Paint();
         ray.setAntiAlias(true);
         const stops = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'].map((x) => Skia.Color(x));
-        const L = h * 0.6; // tia ngắn, mảnh
+        const L = h * 0.6; // short, thin spikes
         ray.setShader(Skia.Shader.MakeLinearGradient({ x: cx - L, y: h }, { x: cx + L, y: h }, stops, null, TileMode.Clamp));
         c.drawRect(Skia.XYWHRect(cx - L, h - 0.5, L * 2, 1), ray);
         ray.setShader(Skia.Shader.MakeLinearGradient({ x: cx, y: h - L }, { x: cx, y: h + L }, stops, null, TileMode.Clamp));
@@ -200,22 +200,22 @@ function getStarSprites(): SkImage | null {
   return starSprites;
 }
 
-// Hai lớp sao vừa / gần trôi chậm sang trái (lớp gần trôi nhanh hơn → có chiều sâu) và lấp lánh.
-// Cả ~200 ngôi vẽ bằng MỘT lệnh drawAtlas (dán ảnh mẫu ở trên, mỗi ngôi một vị trí / cỡ / màu) → rất nhẹ cho GPU.
-// Sao dày dần về phía dải ngân hà giống shader. Đồng hồ chậm 30 khung/giây
-const STARRY_DRIFT = 3; // tốc độ trôi (giống thanh "Trời trôi" ở bản web)
+// The two mid / near star layers drift slowly left (the near layer faster → depth) and twinkle.
+// All ~200 stars are drawn with ONE drawAtlas call (stamping the sample above, each star with its own position / size / color) → very light on the GPU.
+// Stars get denser toward the Milky Way like the shader. Slow clock at 30 frames/second
+const STARRY_DRIFT = 3; // drift speed (like the "Sky drift" slider in the web version)
 function StarryDrift() {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock(true);
   const sprites = useMemo(() => getStarSprites(), []);
   const data = useMemo(() => {
     const asp = width / Math.max(1, height);
-    // mỗi ngôi: x (0..1), y (điểm), cỡ, tốc độ trôi (điểm/giây), tốc độ lấp lánh, pha, ấm, có tia, độ sáng
+    // each star: x (0..1), y (points), size, drift speed (points/second), twinkle speed, phase, warmth, has spikes, brightness
     const out: number[] = [];
     const srcs = [];
     const speed = STARRY_DRIFT * 0.006 * height;
     const layers: [number, number, number, number][] = [
-      // số sao, cỡ ô (phần chiều cao), hệ số cỡ, hệ số tốc độ
+      // star count, cell size (fraction of height), size factor, speed factor
       [scaled(110, width, height), 1 / 42, 0.8, 0.6],
       [scaled(30, width, height), 1 / 16, 0.6, 1],
     ];
@@ -228,7 +228,7 @@ function StarryDrift() {
         if (rnd(k, 83) > (0.35 + 1.1 * starryBand(x, y, asp)) / 1.45) continue;
         made++;
         const b = Math.pow(rnd(k, 84), 5);
-        const r = (0.035 + 0.11 * b) * sizeK * cell * height; // bán kính lõi (điểm), giống shader
+        const r = (0.035 + 0.11 * b) * sizeK * cell * height; // core radius (points), same as the shader
         const spiky = b > 0.75 ? 1 : 0;
         out.push(x, y * height, r / SPRITE_CORE, speed * sp, 0.6 + 2.2 * rnd(k, 85), 6.283 * rnd(k, 86), rnd(k, 87) > 0.82 ? 1 : 0, spiky, b);
         srcs.push(Skia.XYWHRect(spiky ? SPRITE : 0, 0, SPRITE, SPRITE));
@@ -248,7 +248,7 @@ function StarryDrift() {
       const cols = [];
       for (let i = 0; i < stars.length; i += 9) {
         const sc = stars[i + 2];
-        // trôi sang trái, ra khỏi mép trái (ngoài màn hình) thì vòng lại từ mép phải
+        // drift left; past the left edge (off screen) wrap around from the right edge
         let x = (stars[i] * span - t * stars[i + 3]) % span;
         if (x < 0) x += span;
         x -= margin;
@@ -256,7 +256,7 @@ function StarryDrift() {
         xf.push(Skia.RSXform(sc, 0, x - half, stars[i + 1] - half));
         const tw = 1 - 0.36 * (0.5 + 0.5 * Math.sin(t * stars[i + 4] + stars[i + 5]));
         const a = Math.min(1, (0.22 + 0.7 * stars[i + 8]) * tw);
-        // trắng xanh / vài ngôi ngả vàng (pha 45% trắng như shader)
+        // blue-white / a few warm yellowish (mixed 45% with white like the shader)
         cols.push(stars[i + 6] ? Float32Array.of(1, 0.92, 0.85, a) : Float32Array.of(0.85, 0.89, 1, a));
       }
       const paint = Skia.Paint();
@@ -269,11 +269,11 @@ function StarryDrift() {
 }
 
 
-// ---------- Ảnh mẫu hạt (tuyết, lá, hạt cà phê, cánh hoa) ----------
-// Trước đây MỖI khung hình (60 lần / giây, trên luồng giao diện) đều đọc lại hình từ chuỗi SVG, tạo lại cọ vẽ rồi vẽ từng hạt
-// một. Giờ làm như Trời sao: vẽ sẵn hình mẫu MỘT lần (màu trắng, lá / cánh hoa có thêm các khung "đang lật"), mỗi khung hình
-// chỉ tính vị trí + góc của từng hạt rồi dán tất cả bằng MỘT lệnh drawAtlas, nhuộm màu lúc dán (Modulate) → nhìn như cũ,
-// GPU / CPU nhẹ hơn nhiều. Vẽ mẫu ở mật độ 2× (đủ nét cho hạt nhỏ đang chuyển động, ảnh mẫu chỉ vài trăm KB)
+// ---------- Particle sample images (snow, leaves, coffee beans, petals) ----------
+// Before, EVERY frame (60 times / second, on the UI thread) re-read the shapes from SVG strings, recreated the paint and drew each particle
+// one by one. Now it works like Starry sky: draw the sample shapes ONCE (white, leaves / petals with extra "flipping" frames), each frame
+// only computes each particle's position + angle and stamps them all with ONE drawAtlas call, tinted while stamping (Modulate) → looks the same,
+// much lighter on GPU / CPU. Samples drawn at 2× density (sharp enough for small moving particles, the sample image is only a few hundred KB)
 const SPR_PR = 2;
 type Sheet = { img: SkImage; srcs: SkRect[]; half: number };
 const sheetCache = new Map<string, Sheet | null>();
@@ -317,17 +317,17 @@ const rgb01 = (hex: string) => {
   const c = Skia.Color(hex);
   return [c[0], c[1], c[2]];
 };
-// lọc mượt khi dán ảnh mẫu xoay / thu nhỏ (mặc định là lấy điểm gần nhất → răng cưa)
+// smooth filtering when stamping rotated / shrunk samples (default is nearest point → jagged)
 const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
-// khung lật: chọn khung vẽ sẵn gần nhất với độ lật hiện tại
+// flip frame: pick the prebuilt frame closest to the current flip
 const FLIPS = 16;
 
 const rnd = (i: number, k: number) => {
-  'worklet'; // dùng được cả trong hàm vẽ chạy trên UI thread (sao băng chọn vị trí mới mỗi đợt)
+  'worklet'; // usable inside draw functions on the UI thread too (meteors pick new positions each wave)
   const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
-// Số hạt theo diện tích màn hình (iPad nhiều hơn điện thoại một chút)
+// Particle count by screen area (iPad a bit more than a phone)
 const scaled = (n: number, w: number, h: number) => Math.round(n * Math.min(1.6, (w * h) / (390 * 844)));
 
 function Layer({ picture }: { picture: ReturnType<typeof useDerivedValue<import('@shopify/react-native-skia').SkPicture>> }) {
@@ -343,8 +343,8 @@ function Layer({ picture }: { picture: ReturnType<typeof useDerivedValue<import(
 function SnowCanvas({ color }: { color: string }) {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
-  // Mỗi bông 8 số: x, y ban đầu, tốc độ rơi (px/giây), bán kính, độ lắc, tần số lắc, độ đậm, tốc độ xoay.
-  // Bông to (gần) rơi nhanh và đậm hơn bông nhỏ (xa) → cảm giác có chiều sâu
+  // 8 numbers per flake: x, initial y, fall speed (px/second), radius, sway, sway frequency, strength, spin speed.
+  // Big (near) flakes fall faster and stronger than small (far) ones → a sense of depth
   const flakes = useMemo(() => {
     const out: number[] = [];
     for (let i = 0; i < scaled(22, width, height); i++) {
@@ -356,7 +356,7 @@ function SnowCanvas({ color }: { color: string }) {
     }
     return out;
   }, [width, height]);
-  // Mẫu: 4 kiểu bông × 2 cỡ (nhỏ / lớn) để nét luôn mảnh ~1,2 điểm như vẽ thẳng (phóng to một mẫu thì nét dày theo)
+  // Samples: 4 flake styles × 2 sizes (small / large) so strokes stay thin ~1.2 points like direct drawing (scaling one sample would thicken strokes)
   const SIZES = [7, 11.5];
   const sheet = useMemo(
     () =>
@@ -402,8 +402,8 @@ function SnowCanvas({ color }: { color: string }) {
 function LeafCanvas() {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
-  // Mỗi lá 9 số: x, y ban đầu, tốc độ rơi, kích thước, độ đưa ngang, tần số đưa, độ đậm, tốc độ lật, màu.
-  // Lá rơi chậm hơn tuyết, đưa qua lại rộng hơn và lật vòng như đang bay trong gió
+  // 9 numbers per leaf: x, initial y, fall speed, size, horizontal sway, sway frequency, strength, flip speed, color.
+  // Leaves fall slower than snow, sway wider and flip around as if flying in the wind
   const leaves = useMemo(() => {
     const out: number[] = [];
     for (let i = 0; i < scaled(12, width, height); i++) {
@@ -415,7 +415,7 @@ function LeafCanvas() {
     }
     return out;
   }, [width, height]);
-  // Mẫu: 4 kiểu lá × 16 khung lật (−1 … 1), vẽ ở cỡ lớn nhất (15) rồi thu nhỏ khi dán
+  // Samples: 4 leaf styles × 16 flip frames (−1 … 1), drawn at the largest size (15) then shrunk when stamped
   const R = 15;
   const sheet = useMemo(
     () =>
@@ -443,7 +443,7 @@ function LeafCanvas() {
         const sway = Math.sin(t * leaves[i + 5] * 6.28 + k);
         const y = ((leaves[i + 1] * H + leaves[i + 2] * t) % H) - 30;
         const x = leaves[i] * width + sway * leaves[i + 4];
-        // Lá nghiêng theo hướng đang đưa, và lật (bóp ngang) theo nhịp riêng
+        // The leaf tilts toward its sway direction, and flips (squeezed horizontally) on its own rhythm
         const rot = 25 + sway * 35 + k * 40;
         const flip = Math.cos(t * leaves[i + 7] * 6.28 + k * 1.7);
         const f = Math.round(((flip + 1) / 2) * (FLIPS - 1));
@@ -459,20 +459,20 @@ function LeafCanvas() {
   return <Layer picture={picture} />;
 }
 
-// Bộ Ocean: hai cột bong bóng oxy sủi lên từ hai bên đáy (như máy sục khí trong bể cá),
-// vài bong bóng lẻ nổi chậm, và vài chú cá bơi ngang qua lại, vẫy đuôi, lên xuống nhẹ
+// Ocean set: two columns of oxygen bubbles rising from both bottom sides (like an aquarium air pump),
+// a few stray bubbles rising slowly, and a few fish swimming back and forth, wagging tails, bobbing gently
 // deep: the dark Sea theme, pale aqua bubbles instead of the blue ones made for Ocean's light water
 function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boolean }) {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
   const bubbleColor = onMedia ? '#FFFFFF' : deep ? '#7FD8E0' : '#5B8FC9';
   const fishColors = FISH_COLORS;
-  // Hình cá dựng MỘT lần (trước đây đọc lại từ chuỗi SVG ở mỗi khung hình)
+  // Fish shape built ONCE (before it was re-read from the SVG string every frame)
   const fishPaths = useMemo(
     () => ({ body: Skia.Path.MakeFromSVGString(FISH_BODY), tail: Skia.Path.MakeFromSVGString(FISH_TAIL), fin: Skia.Path.MakeFromSVGString(FISH_FIN) }),
     []
   );
-  // Bong bóng lẻ, mỗi bong bóng 5 số: x, y ban đầu, tốc độ nổi, bán kính, pha lắc
+  // Stray bubbles, 5 numbers each: x, initial y, rise speed, radius, wobble phase
   const loose = useMemo(() => {
     const out: number[] = [];
     for (let i = 0; i < scaled(8, width, height); i++) {
@@ -480,7 +480,7 @@ function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boole
     }
     return out;
   }, [width, height]);
-  // Cá, mỗi con 6 số: làn bơi (độ cao), tốc độ, kích thước, màu, vị trí xuất phát, độ nhấp nhô
+  // Fish, 6 numbers each: swim lane (height), speed, size, color, start position, bobbing
   const fish = useMemo(() => {
     const out: number[] = [];
     const n = Math.max(3, scaled(4, width, height));
@@ -500,7 +500,7 @@ function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boole
       const bc = Skia.Color(bubbleColor);
       const white = Skia.Color('#FFFFFF');
 
-      // Cột bong bóng oxy: mỗi cột 9 bong bóng nối đuôi nhau, nổi lên hết màn hình mất khoảng 7 giây
+      // Oxygen bubble column: 9 bubbles per column in a row, taking about 7 seconds to rise across the screen
       const streams = [width * 0.12, width * 0.88];
       const PER = 9;
       const CYCLE = 7;
@@ -515,7 +515,7 @@ function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boole
           drawBubble(canvas, paint, x, y, r, bc, white, a);
         }
       }
-      // Bong bóng lẻ
+      // Stray bubbles
       const LH = height + 30;
       for (let i = 0; i < loose.length; i += 5) {
         const y = LH - ((loose[i + 1] * LH + loose[i + 2] * t) % LH) - 15;
@@ -523,7 +523,7 @@ function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boole
         drawBubble(canvas, paint, x, y, loose[i + 3], bc, white, 0.45);
       }
 
-      // Cá: bơi hết một lượt qua màn hình rồi quay đầu (lúc đã khuất ngoài mép) bơi ngược lại
+      // Fish: swim one pass across the screen then turn around (once out of sight past the edge) and swim back
       const { body, tail, fin } = fishPaths;
       if (body && tail && fin) {
         for (let i = 0, k = 0; i < fish.length; i += 6, k++) {
@@ -535,26 +535,26 @@ function OceanCanvas({ onMedia, deep = false }: { onMedia: boolean; deep?: boole
           const x = dir > 0 ? -size * 3 + s : width + size * 3 - s;
           const w = 0.5 + k * 0.13;
           const y = fish[i] * height + Math.sin(t * w + k) * fish[i + 5];
-          // Ngóc đầu lên khi đang bơi lên, chúi xuống khi bơi xuống (cùng công thức cho cả hai hướng vì hình đã lật)
+          // Nose up when swimming up, down when swimming down (same formula for both directions since the shape is flipped)
           const tilt = Math.cos(t * w + k) * fish[i + 5] * w * 1.2;
           const wiggle = Math.sin(t * 7 + k * 2) * 18;
           drawFish(canvas, paint, body, tail, fin, x, y, size, dir, wiggle, tilt, Skia.Color(fishColors[fish[i + 3]]), white, 0.78);
         }
       }
     } catch (e) {
-      // vẽ lỗi thì khung hình này để trống
+      // on a draw error leave this frame empty
     }
     return rec.finishRecordingAsPicture();
   });
   return <Layer picture={picture} />;
 }
 
-// Bộ Latte: hạt cà phê trôi lững lờ khắp màn hình, mỗi hạt một hướng, xoay chậm và nhấp nhô nhẹ như đang trôi trên mặt cà phê.
-// Trôi ra khỏi mép này thì vòng lại từ mép đối diện. Vẽ bằng Skia trên UI thread như tuyết / lá
+// Latte set: coffee beans drifting slowly across the screen, each in its own direction, slowly spinning and bobbing as if floating on coffee.
+// Drifting off one edge wraps around from the opposite edge. Drawn with Skia on the UI thread like snow / leaves
 function CoffeeBeans() {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
-  // Mỗi hạt 9 số: x, y ban đầu, hướng trôi (rad), tốc độ (px/giây), kích thước, tốc độ xoay, độ nhấp nhô, độ đậm, màu
+  // 9 numbers per bean: x, initial y, drift direction (rad), speed (px/second), size, spin speed, bobbing, strength, color
   const beans = useMemo(() => {
     const out: number[] = [];
     for (let i = 0; i < scaled(14, width, height); i++) {
@@ -566,14 +566,14 @@ function CoffeeBeans() {
     }
     return out;
   }, [width, height]);
-  // Mẫu: một hạt (cỡ 15), rãnh chữ S khoét rỗng
+  // Sample: one bean (size 15), S-shaped groove cut out
   const R = 15;
   const sheet = useMemo(
     () =>
       bakeSheet('bean', 1, R * 1.05 + 2, (c) => {
         const raw = Skia.Path.MakeFromSVGString(BEAN_SVG);
         if (!raw) return;
-        const bean = Skia.PathBuilder.MakeFromPath(raw).setFillType(1).build(); // even-odd: rãnh giữa thành khe rỗng
+        const bean = Skia.PathBuilder.MakeFromPath(raw).setFillType(1).build(); // even-odd: the center groove becomes a hollow slit
         c.save();
         c.scale(R, R);
         c.drawPath(bean, whitePaint());
@@ -587,7 +587,7 @@ function CoffeeBeans() {
     const rec = Skia.PictureRecorder();
     const canvas = rec.beginRecording(Skia.XYWHRect(0, 0, width, height));
     if (sheet) {
-      const M = 30; // lề ngoài màn hình để hạt trôi ra / vào mượt
+      const M = 30; // margin outside the screen so beans drift in / out smoothly
       const W = width + M * 2;
       const H = height + M * 2;
       const srcs = [];
@@ -612,12 +612,12 @@ function CoffeeBeans() {
   return <Layer picture={picture} />;
 }
 
-// Bộ Sakura: cánh hoa anh đào (và thỉnh thoảng cả bông hoa nhỏ) rơi chéo theo gió, đưa qua lại và lật như lá
+// Sakura set: cherry petals (and now and then a small flower) fall diagonally in the wind, swaying and flipping like leaves
 const PETAL_COLORS = ['#F7A8C0', '#F9C2D3', '#FBD7E2', '#F48FB1'];
 function SakuraPetals() {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
-  // Mỗi cánh 10 số: x, y ban đầu, tốc độ rơi, kích thước, độ đưa, tần số đưa, độ đậm, tốc độ lật, màu, là bông hoa (1) hay cánh (0)
+  // 10 numbers per petal: x, initial y, fall speed, size, sway, sway frequency, strength, flip speed, color, flower (1) or petal (0)
   const petals = useMemo(() => {
     const out: number[] = [];
     for (let i = 0; i < scaled(18, width, height); i++) {
@@ -629,8 +629,8 @@ function SakuraPetals() {
     }
     return out;
   }, [width, height]);
-  // Mẫu: [cánh rời × 16 khung lật] + [bông hoa × 16 khung lật], vẽ trắng ở cỡ 15.4 (cỡ lớn nhất của bông) rồi thu nhỏ khi dán.
-  // Nhuỵ hồng của bông hoa: nhuộm trắng thì mất màu → vẽ nhuỵ đậm hơn (độ trong thấp) để nhuộm hồng vẫn thấy tâm sẫm hơn
+  // Samples: [loose petal × 16 flip frames] + [flower × 16 flip frames], drawn white at size 15.4 (the flower's largest size) then shrunk when stamped.
+  // The flower's pink center: tinting white loses the color → draw the center stronger (lower transparency) so tinted pink it still shows a darker center
   const R = 15.4;
   const sheet = useMemo(
     () =>
@@ -681,13 +681,13 @@ function SakuraPetals() {
       for (let i = 0, k = 0; i < petals.length; i += 10, k++) {
         const sway = Math.sin(t * petals[i + 5] * 6.28 + k);
         const fall = petals[i + 2] * t;
-        // gió thổi chéo nhẹ từ phải sang trái (cánh rơi từ cây bên phải)
+        // gentle diagonal wind from right to left (petals fall from a tree on the right)
         let x = (petals[i] * W - fall * 0.45 + sway * petals[i + 4]) % W;
         if (x < 0) x += W;
         const y = ((petals[i + 1] * H + fall) % H) - M;
         const flip = Math.abs(Math.cos(t * petals[i + 7] * 6.28 + k * 1.7));
         const flower = petals[i + 9] > 0;
-        // khung lật: cánh rời bóp tới 20%, bông hoa tới 35% (như bản vẽ thẳng)
+        // flip frame: loose petals squeeze to 20%, flowers to 35% (like the direct drawing)
         const q = flower ? (Math.max(0.35, flip) - 0.35) / 0.65 : (Math.max(0.2, flip) - 0.2) / 0.8;
         srcs.push(sheet.srcs[(flower ? FLIPS : 0) + Math.round(q * (FLIPS - 1))]);
         const size = flower ? petals[i + 3] * 1.1 : petals[i + 3] * 1.1;
@@ -702,10 +702,10 @@ function SakuraPetals() {
   return <Layer picture={picture} />;
 }
 
-// Bộ Mưa sao băng: vài ngôi sao lấp lánh, và cứ khoảng 8 giây lại có một đợt 5-6 sao băng vạch chéo xuống bên trái
-// (thêm một ngôi lẻ ở giữa hai đợt). Trời sao + dải ngân hà là cảnh đứng yên (ThemeScene)
+// Meteor shower set: a few twinkling stars, and about every 8 seconds a wave of 5-6 meteors streaking diagonally down to the left
+// (plus a single one between waves). The starry sky + Milky Way is the still scene (ThemeScene)
 const SHOWER_EVERY = 8;
-// Mật độ sao băng (Ít / Vừa / Nhiều / Bão): mấy giây một đợt, mỗi đợt mấy ngôi
+// Meteor density (Few / Medium / Many / Storm): seconds per wave, meteors per wave
 const SHOWER_LEVELS: [number, number][] = [
   [14, 3],
   [SHOWER_EVERY, 6],
@@ -715,7 +715,7 @@ const SHOWER_LEVELS: [number, number][] = [
 function MeteorShower({ level = 1 }: { level?: number }) {
   const { width, height } = useScreenSize();
   const clock = useAmbientClock();
-  // Sao lấp lánh: x, y, bán kính, tốc độ nhấp nháy, pha
+  // Twinkling stars: x, y, radius, twinkle speed, phase
   const twinkles = useMemo(() => {
     const out: number[] = [];
     for (let i = 0; i < scaled(26, width, height); i++) out.push(rnd(i, 31), rnd(i, 32), 0.8 + rnd(i, 33) * 1.1, 0.4 + rnd(i, 34) * 1.2, rnd(i, 35) * 6.28);
@@ -737,7 +737,7 @@ function MeteorShower({ level = 1 }: { level?: number }) {
         const y = twinkles[i + 1] * height;
         const r = twinkles[i + 2];
         canvas.drawCircle(x, y, r, paint);
-        // tia sáng chữ thập mờ cho sao to
+        // faint cross-shaped rays for big stars
         if (r > 1.4) {
           paint.setAlphaf(a * 0.35);
           canvas.drawRect(Skia.XYWHRect(x - r * 3.2, y - 0.35, r * 6.4, 0.7), paint);
@@ -745,7 +745,7 @@ function MeteorShower({ level = 1 }: { level?: number }) {
         }
       }
 
-      // Sao băng: hướng bay xuống dưới sang trái ~38°
+      // Meteors: flying down and to the left ~38°
       const dx = -Math.cos(0.66);
       const dy = Math.sin(0.66);
       const diag = Math.hypot(width, height);
@@ -759,7 +759,7 @@ function MeteorShower({ level = 1 }: { level?: number }) {
       const head = Skia.Paint();
       head.setAntiAlias(true);
       head.setColor(Skia.Color('#FFFFFF'));
-      // count ngôi trong đợt (đôi khi thiếu 1) + 1 ngôi lẻ giữa hai đợt; đợt đông thì các ngôi rải ra lâu hơn
+      // count meteors per wave (sometimes one fewer) + 1 single between waves; bigger waves spread the meteors out longer
       const spread = 1.8 + Math.max(0, count - 6) * 0.15;
       for (let m = 0; m <= count; m++) {
         const lone = m === count;
@@ -774,7 +774,7 @@ function MeteorShower({ level = 1 }: { level?: number }) {
         const ease = 1 - (1 - p) * (1 - p);
         const hx = sx + dx * travel * ease;
         const hy = sy + dy * travel * ease;
-        const len = (80 + rnd(seed, 48) * 90) * Math.min(1, p * 4); // đuôi dài dần lúc mới xuất hiện
+        const len = (80 + rnd(seed, 48) * 90) * Math.min(1, p * 4); // the tail grows as it first appears
         const fade = p < 0.12 ? p / 0.12 : p > 0.75 ? (1 - p) / 0.25 : 1;
         const tx = hx - dx * len;
         const ty = hy - dy * len;
@@ -795,22 +795,22 @@ function MeteorShower({ level = 1 }: { level?: number }) {
         canvas.drawCircle(hx, hy, 1.6, head);
       }
     } catch (e) {
-      // vẽ lỗi thì khung hình này để trống
+      // on a draw error leave this frame empty
     }
     return rec.finishRecordingAsPicture();
   });
   return <Layer picture={picture} />;
 }
 
-// ---------- Cực quang: ba dải sáng (xanh lá, ngọc, tím) uốn lượn chậm, sáng ở mép dưới, mờ dần lên trên ----------
+// ---------- Aurora: three light bands (green, jade, violet) waving slowly, bright at the bottom edge, fading upward ----------
 const AURORA_BANDS: [string, number, number, number, number, number, number][] = [
-  // màu "r,g,b", chân dải (phần màn hình), biên độ uốn, độ cao dải, tốc độ, pha, độ đậm
+  // color "r,g,b", band base (screen fraction), wave amplitude, band height, speed, phase, strength
   ['61,245,160', 0.27, 0.05, 0.2, 0.05, 0, 0.55],
   ['43,217,232', 0.33, 0.06, 0.16, 0.038, 2.1, 0.42],
   ['155,108,255', 0.21, 0.045, 0.15, 0.03, 4.2, 0.38],
 ];
-// Hiệu năng: dải cực quang vốn mềm (làm nhoè 16 điểm) → vẽ trên khung bằng 1/3 màn hình rồi phóng to 3 lần (như khói).
-// Độ nhoè đi theo tỉ lệ khung (MakeBlur … true) nên nhìn như cũ, mà GPU chỉ phải làm nhoè ~1/9 số điểm ảnh mỗi khung
+// Performance: the aurora bands are soft anyway (16-point blur) → draw on a canvas 1/3 the screen size then scale up 3x (like smoke).
+// The blur scales with the canvas (MakeBlur … true) so it looks the same, while the GPU blurs only ~1/9 of the pixels each frame
 const AURORA_DIV = 3;
 function AuroraRibbons() {
   const { width, height } = useScreenSize();
@@ -856,7 +856,7 @@ function AuroraRibbons() {
         canvas.drawPath(path, paint);
       }
     } catch (e) {
-      // vẽ lỗi thì khung hình này để trống
+      // on a draw error leave this frame empty
     }
     return rec.finishRecordingAsPicture();
   });
@@ -878,7 +878,7 @@ function AuroraRibbons() {
   );
 }
 
-// ---------- Mưa trên kính: mưa rơi phía sau, cứ vài giây một giọt nước chảy dài xuống kính, thỉnh thoảng sấm chớp ----------
+// ---------- Rain on glass: rain falls behind, every few seconds a water drop runs down the glass, occasional thunder and lightning ----------
 const SMOKE_DIV = 5;
 const smokeTime = makeMutable(3);
 const smokeAcc = makeMutable(0);
@@ -895,7 +895,7 @@ function SmokeSky({ live }: { live: boolean }) {
   }, [theme.effects.smokeSpeed]); // eslint-disable-line react-hooks/exhaustive-deps
   const cb = useFrameCallback((f) => {
     'worklet';
-    // tốc độ nhân vào bước thời gian (không nhân vào tổng) nên kéo thanh tốc độ khói không bị giật cục
+    // speed multiplies the time step (not the total) so dragging the smoke speed slider doesn't jump
     smokeAcc.value += Math.min(f.timeSincePreviousFrame ?? 0, 100);
     if (smokeAcc.value >= 33) {
       smokeTime.value += (smokeAcc.value / 1000) * speed.value;
@@ -905,7 +905,7 @@ function SmokeSky({ live }: { live: boolean }) {
   useEffect(() => {
     cb.setActive(running);
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Lớp đứng yên giữ nguyên khung khói lúc nó xuất hiện (không đọc đồng hồ chung → không vẽ lại mỗi khung hình)
+  // The still layer keeps the smoke frame from when it appeared (doesn't read the shared clock → no redraw every frame)
   const [still] = useState(() => smokeTime.value);
   const tone = theme.effects.smokeTone ?? 'coffee';
   const cover = useCoverTint();
@@ -920,7 +920,7 @@ function SmokeSky({ live }: { live: boolean }) {
   const shown = React.useRef(target);
   useEffect(() => {
     if (shown.current === target) return;
-    const kk = k.value; // đang chuyển dở (đổi dải liên tiếp): đi tiếp từ màu đang hiện, không nhảy
+    const kk = k.value; // mid-transition (palette changed in a row): continue from the shown color, no jump
     from.value = from.value.map((v, i) => v + (to.value[i] - v) * kk);
     to.value = target;
     shown.current = target;
@@ -957,7 +957,7 @@ function SmokeSky({ live }: { live: boolean }) {
           <Shader source={effect} uniforms={uniforms} />
         </Fill>
       </Canvas>
-      {/* tối nhẹ để chữ trắng luôn đọc được */}
+      {/* slight darkening so white text is always readable */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.16)' }]} />
     </View>
   );

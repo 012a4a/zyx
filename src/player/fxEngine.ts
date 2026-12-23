@@ -5,18 +5,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { audio } from '../music/lazy';
 import { showToast } from '../components/toastBridge';
 
-// ---- Chế độ âm thanh: 8D (tiếng xoay quanh đầu) và Phòng hoà nhạc (tiếng vang như trong khán phòng lớn)
+// ---- Audio modes: 8D (sound circling the head) and Concert hall (reverb like a big auditorium)
 //
-// expo-audio (trình phát chính) không có hiệu ứng, nên dùng thêm react-native-audio-api (Web Audio cho React Native).
-// Cách làm: trình phát chính VẪN chạy như cũ (hàng đợi, màn hình khoá, chạy nền, tự chuyển bài, tua...),
-// chỉ là bị vặn nhỏ về 0. Bộ hiệu ứng ở đây phát CÙNG bài đó, bám theo thời gian của trình phát chính:
-//   - đổi bài → tải file bài mới về (bài đã tải sẵn trong máy thì dùng luôn), giải mã, rồi phát qua chuỗi hiệu ứng
-//   - dừng / phát / tua / lặp → mỗi lần trình phát chính báo trạng thái (0,5s một lần) thì so thời gian, lệch là theo lại
-//   - trong lúc đang tải bài mới, tiếng vẫn ra từ trình phát chính (không bị im), tải xong thì chuyển dần sang bộ hiệu ứng
-// Bản app cũ chưa có thư viện này (cần cài bản build mới): fxSupported() = false, nút chọn chế độ báo cần cập nhật app.
+// expo-audio (the main player) has no effects, so react-native-audio-api (Web Audio for React Native) is added.
+// How: the main player STILL runs as before (queue, lock screen, background, auto-advance, seeking...),
+// just turned down to 0. The effects engine here plays THE SAME song, following the main player's time:
+//   - song change → download the new song's file (use it directly if already downloaded), decode, then play through the effect chain
+//   - pause / play / seek / repeat → on each main player status report (every 0.5 s) compare times, follow if off
+//   - while the new song loads, sound still comes from the main player (no silence), then moves gradually to the effects engine once loaded
+// Old app builds without this library (need a new build): fxSupported() = false, the mode button says to update the app.
 
 type FxMode = 'off' | '8d' | 'hall';
-// Tốc độ: chậm / nhanh đổi luôn cao độ (giống bản slowed / sped up trên mạng). Slowed + reverb thêm tiếng vang dài
+// Speed: slow / fast also changes the pitch (like slowed / sped up versions online). Slowed + reverb adds a long reverb
 // Seas: two gentle steps (Bit slower, Bit faster) between Original and Slowed / Sped up
 export type FxSpeed = 'slowedReverb' | 'slowed' | 'bitSlower' | 'normal' | 'bitFaster' | 'spedUp' | 'nightcore';
 const FX_SPEEDS: FxSpeed[] = ['slowedReverb', 'slowed', 'bitSlower', 'normal', 'bitFaster', 'spedUp', 'nightcore'];
@@ -34,13 +34,13 @@ function lib(): Api | null {
   try {
     api = Platform.OS === 'web' ? null : (require('react-native-audio-api') as Api);
   } catch {
-    api = null; // bản app cài trên máy chưa có thư viện native này
+    api = null; // the installed app build doesn't have this native library
   }
   return api;
 }
 const fxSupported = () => lib() != null;
 
-// ---------- Chế độ đang chọn (nhớ giữa các lần mở app) ----------
+// ---------- Chosen mode (remembered between launches) ----------
 const MODE_KEY = 'zyx:fxMode';
 let mode: FxMode = 'off';
 const modeListeners = new Set<() => void>();
@@ -55,7 +55,7 @@ AsyncStorage.getItem(MODE_KEY)
   })
   .catch(() => {});
 
-// ---------- Tốc độ (Slowed / Sped up), áp cho mọi bài tới khi tắt ----------
+// ---------- Speed (Slowed / Sped up), applied to every song until turned off ----------
 const SPEED_KEY = 'zyx:fxSpeed';
 let speed: FxSpeed = 'normal';
 const rate = () => SPEED_RATE[speed];
@@ -131,17 +131,17 @@ function engineSetSpeed(s: FxSpeed) {
     return;
   }
   if (!engineOn()) {
-    // Về tốc độ gốc và không còn chế độ nào: trượt tốc độ về 1× rồi trả tiếng về trình phát chính
+    // Back to normal speed with no mode left: glide the speed to 1× then hand the sound back to the main player
     glideTo(1, () => transition(() => applyMode(true)));
     return;
   }
-  // Đang nghe qua bộ hiệu ứng: tốc độ (và cao độ) trượt dần như bàn xoay đĩa; bật / tắt vang thì morph
+  // Listening through the effects engine: speed (and pitch) glide like a turntable; turning reverb on / off morphs
   glideTo(rate());
   applyMode();
 }
 
-// ---------- Trượt tốc độ kiểu đĩa than ----------
-// Tốc độ thật lúc này (đang trượt thì nằm giữa tốc độ cũ và mới). Trình phát chính trượt theo để thời gian vẫn khớp
+// ---------- Turntable-style speed glide ----------
+// The real speed right now (mid-glide it's between the old and new speed). The main player follows so the time still matches
 let liveRate = 1;
 export const getLiveRate = () => liveRate;
 let glideTimer: ReturnType<typeof setInterval> | null = null;
@@ -172,11 +172,11 @@ function glideTo(target: number, done?: () => void) {
     const e = x * x * x * (x * (6 * x - 15) + 10); // smootherstep: starts and lands gently
     const r = from + (target - from) * e;
     liveRate = r;
-    // Trình phát chính (đang tắt tiếng) chỉ đổi tốc độ một lần lúc trượt xong: đổi 25 lần liên tục làm luồng JS đứng
-    // cả giây (trình phát chính chặn mỗi lần đổi), trượt 0,8 giây thành 12 giây
+    // The main player (muted) only changes speed once when the glide ends: changing 25 times in a row froze the JS thread
+    // for a whole second (the main player blocks on each change), turning a 0.8 s glide into 12 seconds
     const ok = src.setRate(r);
     if (!ok) {
-      // Máy không trượt tốc độ được: crossfade sang bản mở lại ở tốc độ mới
+      // The device can't glide the speed: crossfade to a reopened copy at the new speed
       stopGlide();
       liveRate = target;
       audio().setRate(target);
@@ -195,7 +195,7 @@ function glideTo(target: number, done?: () => void) {
   }, STEP);
 }
 
-// Mở bản mới của bài ở tốc độ hiện tại rồi hoà dần sang (~0,6s): bản cũ nhỏ dần, bản mới to dần
+// Open a new copy of the song at the current speed then blend over (~0.6 s): the old copy fades out, the new one fades in
 async function crossfadeSource() {
   const c = ctx;
   const old = source;
@@ -254,18 +254,18 @@ function engineSetMode(m: FxMode) {
   if (m === mode) return;
   const wasOn = engineOn();
   mode = m;
-  // Đổi chế độ do người dùng bấm: nhạc nhỏ xuống một chút, đổi, rồi to dần lên trong ~1,5 giây
-  // (vào 8D thì tiếng còn từ từ lan dần ra hai bên tai)
+  // Mode change by the user: music dips a little, switch, then rises back over ~1.5 seconds
+  // (entering 8D the sound also gradually spreads out to both ears)
   const live = wasOn && mix > 0.5 && !!source && source.id === curId;
   if (!live) {
-    // Đang nghe tiếng thường (chưa có bộ hiệu ứng chạy): bật lên thì đợi bộ hiệu ứng sẵn sàng rồi mới nhỏ xuống - to lên
+    // Listening to plain sound (no effects engine running yet): when turning on, wait for the effects engine to be ready before dipping - rising
     swellNext = engineOn();
-    transTok++; // huỷ lần nhỏ xuống - to lên đang dở (nếu có) và trả âm lượng về bình thường
+    transTok++; // cancel any in-progress dip - rise and restore normal volume
     if (duck !== 1) rampDuck(1, 0.5);
     applyMode();
     return;
   }
-  // Đang nghe qua bộ hiệu ứng: morph sang chế độ mới (tắt hẳn về Bình thường thì vẫn chuyển êm về trình phát chính)
+  // Listening through the effects engine: morph to the new mode (turning fully off to Normal still moves smoothly back to the main player)
   if (!engineOn()) {
     transition(() => applyMode(true));
     return;
@@ -285,8 +285,8 @@ export function useFxMode(): FxMode {
   );
 }
 
-// ---------- Nhật ký (để dò lỗi "đang nghe thì mất tiếng") ----------
-// Ghi lại trạng thái bộ hiệu ứng khoảng 2 giây một lần + các sự kiện; người dùng gửi từ bảng Chế độ âm thanh
+// ---------- Log (to debug "sound drops out while listening") ----------
+// Records the effects engine state about every 2 seconds + events; the user sends it from the Audio mode sheet
 const LOG: string[] = [];
 export function flog(msg: string, tag: 'fx' | 'music' = 'fx') {
   const d = new Date();
@@ -303,8 +303,8 @@ AppState.addEventListener('change', (st) => {
   if (st !== 'active' && engineOn() && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
 });
 
-// ---------- Lấy file bài để giải mã ----------
-// Link phát của bài (giống trình phát chính đang dùng); PlayerProvider gắn vào lúc khởi động
+// ---------- Get the song file to decode ----------
+// The song's playback link (same as the main player uses); PlayerProvider attaches it at startup
 let resolver: ((id: string) => Promise<string>) | null = null;
 export function setFxResolver(r: (id: string) => Promise<string>) {
   resolver = r;
@@ -318,7 +318,7 @@ function cacheDir() {
   const { Directory, Paths } = fs();
   const d = new Directory(Paths.cache, 'fx');
   if (!dirReady) {
-    // Mỗi lần mở app dọn file cũ của lần trước (chỉ là bản tạm, file nhạc đã tải nằm chỗ khác)
+    // Each launch cleans up the previous run's old files (just temporary copies, downloaded music lives elsewhere)
     try {
       if (d.exists) d.delete();
     } catch {}
@@ -327,7 +327,7 @@ function cacheDir() {
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
   return d;
 }
-const KEEP_FILES = 4; // giữ vài file gần nhất (bài trước / bài sau) cho khỏi tải lại
+const KEEP_FILES = 4; // keep the few most recent files (previous / next song) to avoid re-downloading
 const fileOrder: string[] = [];
 const filePending = new Map<string, Promise<string>>();
 const safeName = (id: string) => `${id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${id.startsWith('ia-') ? 'mp3' : 'mp4'}`; // free music is MP3
@@ -338,7 +338,7 @@ function fileFor(id: string): Promise<string> {
   const job = (async () => {
     if (!resolver) throw new Error('no resolver');
     const uri = await resolver(id);
-    if (uri.startsWith('file:')) return uri; // bài đã tải về máy
+    if (uri.startsWith('file:')) return uri; // song already downloaded
     const { File } = fs();
     const target = new File(cacheDir(), safeName(id));
     if (!(target.exists && (target.size ?? 0) > 0) && id.startsWith('sc-')) {
@@ -346,7 +346,7 @@ function fileFor(id: string): Promise<string> {
       const { downloadSoundcloud } = require('../music/soundcloud') as typeof import('../music/soundcloud');
       await downloadSoundcloud(id, target);
     } else if (!(target.exists && (target.size ?? 0) > 0)) {
-      // tải từng khúc: xin cả file một lần thì máy chủ nhạc YouTube trả 403
+      // download in chunks: asking for the whole file at once makes YouTube's media server return 403
       const { rangeDownload } = require('../data/rangeDownload') as typeof import('../data/rangeDownload');
       await rangeDownload(uri, target);
     }
@@ -366,10 +366,10 @@ function fileFor(id: string): Promise<string> {
   return job;
 }
 
-// Tải trước file bài kế tiếp (chỉ khi đang bật chế độ), để sang bài là có hiệu ứng ngay
+// Preload the next song's file (only while a mode is on), so the next song has effects right away
 export function fxPrefetch(id: string | null) {
   if (!id || !engineOn() || !fxSupported()) return;
-  // Đợi file bài đang nghe tải xong rồi mới tải bài sau (tải cùng lúc dễ làm nghẽn mạng của trình phát chính)
+  // Wait for the current song's file to finish before loading the next (loading both at once can clog the main player's network)
   setTimeout(async () => {
     const cur = curId ? filePending.get(curId) : undefined;
     if (cur) await cur.catch(() => {});
@@ -379,7 +379,7 @@ export function fxPrefetch(id: string | null) {
 
 // ---------- Âm thanh ----------
 let ctx: Ctx | null = null;
-let input: Node | null = null; // nguồn → input → (chuỗi hiệu ứng) → master → duckNode → loa
+let input: Node | null = null; // source → input → (effect chain) → master → duckNode → speaker
 let master: Node | null = null;
 let duckNode: Node | null = null;
 // A soft limiter: straight line up to 0.8, then rounds off smoothly to 1 (a peak is squashed, not cut off with a crackle)
@@ -403,7 +403,7 @@ function context(): Ctx | null {
   if (!A) return null;
   if (ctx) return ctx;
   try {
-    // iPhone: để expo-audio tự lo phiên âm thanh (chạy nền, màn hình khoá, ngắt khi có cuộc gọi). Thư viện này không đụng vào
+    // iPhone: let expo-audio manage the audio session (background, lock screen, interruption on calls). This library doesn't touch it
     if (Platform.OS === 'ios') A.AudioManager.disableSessionManagement();
     ctx = new A.AudioContext();
     input = ctx.createGain();
@@ -425,8 +425,8 @@ function context(): Ctx | null {
   return ctx;
 }
 
-// Tiếng vang giả lập: tiếng ồn tắt dần theo hàm mũ, tiếng cao tắt nhanh hơn tiếng trầm (giống phòng thật),
-// cộng vài tiếng dội sớm từ tường trong 80ms đầu. Hai kênh khác nhau một chút cho tiếng rộng ra hai bên
+// Simulated reverb: noise decaying exponentially, highs decaying faster than lows (like a real room),
+// plus a few early wall reflections in the first 80 ms. The two channels differ slightly so the sound widens
 // Built once per audio context and reused: generating one took a few hundred ms on the JS thread, on every mode change
 const impulses = new Map<string, Buf>();
 let impulseCtx: Ctx | null = null;
@@ -451,13 +451,13 @@ function makeImpulse(c: Ctx, seconds: number, early: number, damp: number): Buf 
     let lp = 0;
     for (let i = 0; i < len; i++) {
       const t = i / rate;
-      const env = Math.exp((-6.9 * t) / seconds); // -60dB ở cuối
-      // hệ số lọc giảm dần theo thời gian: đuôi vang tối dần
+      const env = Math.exp((-6.9 * t) / seconds); // -60dB at the end
+      // filter coefficient decreasing over time: the reverb tail darkens
       const a = Math.max(0.04, 1 - damp * (t / seconds));
       lp += a * (Math.random() * 2 - 1 - lp);
       data[i] = lp * env;
     }
-    // Tiếng dội sớm
+    // Early reflections
     for (let k = 0; k < 9; k++) {
       const at = Math.floor(rate * (0.008 + Math.random() * 0.075));
       if (at < len) data[at] += (Math.random() > 0.5 ? 1 : -1) * early * (1 - k / 10);
@@ -468,7 +468,7 @@ function makeImpulse(c: Ctx, seconds: number, early: number, damp: number): Buf 
 }
 
 function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
-  // Mỗi chuỗi có cổng vào / ra riêng: hai chuỗi chạy chồng lên nhau được trong lúc chuyển chế độ (morph)
+  // Each chain has its own input / output: two chains can overlap while switching modes (morph)
   const entry = c.createGain();
   const exit = c.createGain();
   exit.gain.value = startGain;
@@ -480,7 +480,7 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
   const sources: { stop: (when?: number) => void }[] = [];
   const keep = <T extends { disconnect: () => void }>(n: T) => (nodes.push(n), n);
 
-  // Slowed + reverb: tầng vang dài, ấm (đuôi vang tối) đặt trước chế độ âm thanh
+  // Slowed + reverb: a long, warm reverb stage (dark tail) placed before the audio mode
   if (reverb) {
     const stage = keep(c.createGain());
     const dry = keep(c.createGain());
@@ -505,32 +505,32 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
   }
 
   if (m === '8d') {
-    // Tiếng chạy vòng quanh đầu (khoảng 9 giây một vòng):
-    //  - trái ↔ phải: StereoPanner lắc theo sóng sin
-    //  - lúc vòng ra sau đầu: chuyển dần sang một nhánh đã lọc bớt tiếng cao (đục, nhỏ hơn), theo sóng cos (lệch 1/4 vòng).
-    //    Bộ lọc đứng yên, chỉ đổi âm lượng giữa hai nhánh. (Bản trước kéo tần số bộ lọc liên tục → tiếng bị rè)
-    //  - thêm chút vang phòng nhỏ cho có không gian
-    //  - tổng âm lượng luôn dưới mức tối đa một khoảng (không bị vỡ tiếng ở đoạn nhạc to)
+    // Sound circling the head (about one turn every 9 seconds):
+    //  - left ↔ right: StereoPanner swings on a sine wave
+    //  - when circling behind the head: gradually move to a branch with highs filtered out (muffled, quieter), on a cosine wave (a quarter turn off).
+    //    The filter stays fixed, only the volume between the two branches changes. (The earlier version swept the filter frequency constantly → crackling)
+    //  - plus a little small-room reverb for space
+    //  - total volume always stays a margin below max (no distortion in loud passages)
     const RATE = 1 / 9;
     const pan = keep(c.createStereoPanner());
     const sin = c.createOscillator();
     sin.frequency.value = RATE;
     const panDepth = keep(c.createGain());
-    // Lan dần ra hai bên tai: độ xoay tăng từ 0 lên hết trong ~2,5 giây
+    // Gradually spreads out to both ears: the rotation depth rises from 0 to full in ~2.5 seconds
     panDepth.gain.setValueAtTime(0, c.currentTime);
     panDepth.gain.linearRampToValueAtTime(0.9, c.currentTime + 2.5);
     sin.connect(panDepth);
     panDepth.connect(pan.pan);
 
-    // Nhánh trước mặt (trong) và nhánh sau đầu (đục)
+    // Front branch (clear) and behind-the-head branch (muffled)
     const front = keep(c.createGain());
     const back = keep(c.createGain());
     const lp = keep(c.createBiquadFilter());
     lp.type = 'lowpass';
     lp.frequency.value = 3800;
     lp.Q.value = 0.6;
-    front.gain.value = 0.42; // 0.42 ± 0.4 → 0.82 (trước) .. 0.02 (sau)
-    back.gain.value = 0.32; // 0.32 ∓ 0.3 → 0.02 (trước) .. 0.62 (sau)
+    front.gain.value = 0.42; // 0.42 ± 0.4 → 0.82 (front) .. 0.02 (behind)
+    back.gain.value = 0.32; // 0.32 ∓ 0.3 → 0.02 (front) .. 0.62 (behind)
     const cos = c.createOscillator();
     cos.setPeriodicWave(c.createPeriodicWave(new Float32Array([0, 1]), new Float32Array([0, 0])));
     cos.frequency.value = RATE;
@@ -566,9 +566,9 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
     room.connect(wet);
     wet.connect(out);
   } else if (m === 'hall') {
-    // Khán phòng: tiếng gốc + tiếng vang dài ~2,4s, đến muộn hơn một chút (phòng lớn), tiếng vang hơi tối
+    // Auditorium: the original sound + a long ~2.4 s reverb arriving slightly later (big room), slightly dark reverb
     const dry = keep(c.createGain());
-    dry.gain.value = 0.7; // chừa khoảng trống âm lượng cho tiếng vang cộng vào (không vỡ tiếng)
+    dry.gain.value = 0.7; // leave volume headroom for the added reverb (no distortion)
     inp.connect(dry);
     dry.connect(out);
 
@@ -616,7 +616,7 @@ function buildChain(c: Ctx, m: FxMode, reverb: boolean, startGain = 1) {
   };
 }
 
-// mix: 0 = tiếng ra từ trình phát chính, 1 = tiếng ra từ bộ hiệu ứng. Chuyển dần cho khỏi giật
+// mix: 0 = sound from the main player, 1 = sound from the effects engine. Moved gradually to avoid jumps
 let mix = 0;
 let mixTimer: ReturnType<typeof setInterval> | null = null;
 function setMix(target: number, seconds = 0.35) {
@@ -628,7 +628,7 @@ function setMix(target: number, seconds = 0.35) {
     master.gain.setValueAtTime(master.gain.value, now);
     master.gain.linearRampToValueAtTime(vol * target, now + Math.max(0.01, seconds));
   }
-  // Trình phát chính: đổi âm lượng theo từng bước nhỏ cùng lúc
+  // Main player: change volume in small steps at the same time
   if (mixTimer) clearInterval(mixTimer);
   const from = mix;
   const steps = Math.max(1, Math.round(seconds / 0.04));
@@ -648,14 +648,14 @@ function setMix(target: number, seconds = 0.35) {
   }, 40);
 }
 
-// ---------- Nhỏ xuống - to lên khi đổi chế độ ----------
+// ---------- Dip - rise when switching modes ----------
 let duck = 1;
 let duckTimer: ReturnType<typeof setInterval> | null = null;
 let transTok = 0;
-let swellNext = false; // bộ hiệu ứng sẵn sàng lần tới thì chuyển sang bằng kiểu nhỏ xuống - to lên
+let swellNext = false; // next time the effects engine is ready, switch over with a dip - rise
 let wantMix = 0;
 
-// Hạ / nâng âm lượng chung của cả hai đường tiếng (trình phát chính và bộ hiệu ứng) tới target trong seconds giây
+// Lower / raise the shared volume of both sound paths (main player and effects engine) to target over seconds
 function rampDuck(target: number, seconds: number): Promise<void> {
   if (duckTimer) clearInterval(duckTimer);
   duckTimer = null;
@@ -672,7 +672,7 @@ function rampDuck(target: number, seconds: number): Promise<void> {
   return new Promise((resolve) => {
     duckTimer = setInterval(() => {
       k++;
-      // to lên theo đường cong êm (chậm dần ở cuối), nhỏ xuống thì đều
+      // rise on a smooth curve (slowing at the end), dip evenly
       const x = k / steps;
       const e = target > from ? 1 - (1 - x) * (1 - x) : x;
       duck = from + (target - from) * e;
@@ -688,7 +688,7 @@ function rampDuck(target: number, seconds: number): Promise<void> {
   });
 }
 
-// Nhỏ xuống còn ~30% trong 0,3s → làm thay đổi (đổi chuỗi hiệu ứng / chuyển đường tiếng) → to dần lên trong 1,5s
+// Dip to ~30% in 0.3 s → make the change (swap effect chain / switch sound path) → rise back over 1.5 s
 async function transition(change: () => void) {
   const tok = ++transTok;
   await rampDuck(0.3, 0.3);
@@ -697,19 +697,19 @@ async function transition(change: () => void) {
   await rampDuck(1, 1.5);
 }
 
-// ---------- Bám theo trình phát chính ----------
-// Nguồn phát của bộ hiệu ứng. Ưu tiên ĐỌC DẦN file (giải mã từng đoạn khi phát, như thẻ <audio>): chỉ tốn vài MB.
-// Trước đây giải mã cả bài vào bộ nhớ (~80-100MB một bài): chạy nền lâu, iPhone thấy app tốn RAM nên tắt luôn app
-// → mất nhạc, mất cả trình phát trên Dynamic Island. Máy không đọc dần được định dạng này thì mới giải mã cả bài như cũ
+// ---------- Following the main player ----------
+// The effects engine's playback source. Prefers STREAMING the file (decoding chunks while playing, like an <audio> tag): only a few MB.
+// Before it decoded the whole song into memory (~80-100MB per song): during long background playback the iPhone saw the RAM use and killed the app
+// → music gone, even the Dynamic Island player gone. Only if the device can't stream this format is the whole song decoded as before
 interface FxSource {
   id: string;
-  rate: number; // tốc độ nguồn đang chạy
-  gain: Node; // âm lượng riêng của nguồn (để hoà hai nguồn khi crossfade)
-  setRate(r: number): boolean; // đổi tốc độ ngay khi đang phát; false = không đổi được
+  rate: number; // speed the source is running at
+  gain: Node; // the source's own volume (to blend two sources during crossfade)
+  setRate(r: number): boolean; // change speed while playing; false = can't change
   playing: boolean;
-  pos(): number; // vị trí đang phát trong bài (giây)
-  ended(): boolean; // đã phát tới cuối file (nguồn đọc dần hết file thì không tua / phát lại được nữa, phải mở lại)
-  play(at: number): void; // phát từ vị trí at
+  pos(): number; // playing position in the song (seconds)
+  ended(): boolean; // reached the end of the file (a streaming source that finished the file can't seek / replay anymore, must reopen)
+  play(at: number): void; // play from position at
   pause(): void;
   close(): void;
 }
@@ -724,7 +724,7 @@ function streamSource(c: Ctx, id: string, uri: string): FxSource | null {
   const r = liveRate;
   const node: any = (c as any).context?.createFileSource?.({ source: path, loop: false, volume: 1, playbackRate: r, preservesPitch: false });
   if (!node) return null;
-  // Đưa nguồn vào chuỗi hiệu ứng (không thì thư viện tự nối thẳng ra loa)
+  // Connect the source into the effect chain (otherwise the library connects it straight to the speaker)
   const media = new A.MediaElementAudioSourceNode(c as any, { mediaElement: { getFileSourceNode: () => node } as any });
   const g = c.createGain();
   media.connect(g);
@@ -745,7 +745,7 @@ function streamSource(c: Ctx, id: string, uri: string): FxSource | null {
     pos: () => (typeof node.currentTime === 'number' ? node.currentTime : -1),
     ended: () => typeof node.duration === 'number' && node.duration > 0 && node.currentTime >= node.duration - 0.3,
     play(at) {
-      // tua tới sát / quá cuối file thì thôi (nguồn đọc dần có thể kẹt xoay vòng ở cuối file)
+      // seeking to near / past the end of the file: skip (a streaming source can get stuck looping at the end of the file)
       if (typeof node.duration === 'number' && node.duration > 0 && at >= node.duration - 0.5) return;
       try {
         node.seekToTime(Math.max(0, at));
@@ -791,7 +791,7 @@ function bury(...objs: unknown[]) {
   if (graveyard.length > GRAVEYARD_MAX) graveyard.shift();
 }
 
-// Dự phòng: giải mã cả bài vào bộ nhớ (cách cũ)
+// Fallback: decode the whole song into memory (the old way)
 async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> {
   const A = lib()!;
   const buffer: Buf = await A.decodeAudioData(uri);
@@ -799,8 +799,8 @@ async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> 
   const g = c.createGain();
   g.connect(input!);
   let node: Src | null = null;
-  let start = 0; // ctx.currentTime lúc bắt đầu
-  let offset = 0; // vị trí trong bài lúc đó
+  let start = 0; // ctx.currentTime at start
+  let offset = 0; // position in the song at that time
   const stopNode = () => {
     if (!node) return;
     try {
@@ -815,7 +815,7 @@ async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> 
     id,
     rate: r,
     gain: g,
-    setRate: () => false, // nguồn giải mã cả bài: đổi tốc độ bằng cách mở lại (crossfade)
+    setRate: () => false, // whole-song decoded source: change speed by reopening (crossfade)
     playing: false,
     pos: () => (node ? offset + (c.currentTime - start) * r : -1),
     ended: () => !!node && offset + (c.currentTime - start) * r >= buffer.duration - 0.3,
@@ -824,7 +824,7 @@ async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> 
       if (!input || at >= buffer.duration - 0.05) return;
       const n = c.createBufferSource();
       n.buffer = buffer;
-      n.playbackRate.value = r; // đổi cả tốc độ lẫn cao độ
+      n.playbackRate.value = r; // changes both speed and pitch
       n.connect(g);
       const when = c.currentTime + 0.03;
       n.start(when, Math.max(0, at + 0.03 * r));
@@ -847,23 +847,23 @@ async function bufferSource(c: Ctx, id: string, uri: string): Promise<FxSource> 
   return src;
 }
 
-let curId: string | null = null; // bài trình phát chính đang phát
-let source: FxSource | null = null; // nguồn đã sẵn sàng (đúng bài curId thì mới dùng)
+let curId: string | null = null; // song the main player is playing
+let source: FxSource | null = null; // ready source (only used if it's song curId)
 let loadToken = 0;
 let failedId: string | null = null;
 let driftCount = 0;
-let stuck = { p: -1, at: 0 }; // vị trí nguồn hiệu ứng lần cuối còn nhích
+let stuck = { p: -1, at: 0 }; // the effect source's last position that was still moving
 let deadSince = 0;
-let lastLog = 0; // lúc bộ âm thanh bắt đầu không chạy (0 = đang chạy bình thường)
+let lastLog = 0; // when the audio engine stopped running (0 = running normally)
 let last = { playing: false, time: 0, at: 0 };
 let lastSeekAt = 0;
-let lastLagLog = 0; // lần báo gần nhất của trình phát chính
-// Nguồn hiệu ứng đã thật sự chạy chưa (vị trí nhích lên đều, không phải nhảy do tua). Chưa chạy thì KHÔNG chuyển tiếng sang
-// bộ hiệu ứng: trước đây (log 13/11 03:36) bấm phát lúc app đang chuyển xuống nền, nguồn mới mở đứng im ở 0s mà tiếng vẫn bị
-// chuyển sang nó → im lặng ~10 giây cho tới khi mở lại nguồn quá 4 lần mới trả tiếng về trình phát chính
+let lastLagLog = 0; // the main player's latest report
+// Whether the effect source has really started (position advancing steadily, not jumping from a seek). If not, DON'T move the sound to
+// the effects engine: before, tapping play while the app was going to the background left the new source stuck at 0 s but the sound was still
+// moved to it → ~10 seconds of silence until the source was reopened more than 4 times and the sound returned to the main player
 let prog: { src: FxSource | null; p: number; ok: boolean } = { src: null, p: -1, ok: false };
 
-// Vị trí trong bài lúc này theo trình phát chính (đang đổi tốc độ thì thời gian trong bài chạy nhanh / chậm hơn đồng hồ)
+// Position in the song right now per the main player (while changing speed, song time runs faster / slower than the clock)
 const expected = () => (last.playing ? last.time + ((Date.now() - last.at) / 1000) * liveRate : last.time);
 
 // ---- Which player keeps time ----
@@ -915,8 +915,8 @@ async function loadTrack(id: string) {
     }
     flog(`opening ${id} as ${s ? 'stream' : 'buffer'}`);
     if (!s) {
-      // Giải mã cả bài vào RAM chỉ dùng cho bài ngắn, khi app đang mở. Bài dài (mix 1-2 tiếng) mà giải mã cả bài thì
-      // tốn hàng GB RAM và chặn luồng JS cả phút → iOS tắt app (cpu_resource_fatal). Không được thì nghe tiếng thường
+      // Decoding the whole song into RAM is only for short songs while the app is open. Decoding a long song (1-2 hour mix) whole
+      // takes GBs of RAM and blocks the JS thread for a minute → iOS kills the app (cpu_resource_fatal). If it can't, use plain sound
       const dur = lastDuration;
       if (AppState.currentState !== 'active' || !(dur > 0) || dur > 600) {
         throw new Error(`will not decode the whole song (${AppState.currentState}, ${Math.round(dur)}s long)`);
@@ -951,8 +951,8 @@ async function loadTrack(id: string) {
 let morphUntil = 0; // a morph between two chains runs until then
 let morphTimer: ReturnType<typeof setTimeout> | null = null;
 
-// Đặt lại toàn bộ theo chế độ hiện tại
-// instant: đổi ngay (không morph)
+// Reset everything to the current mode
+// instant: switch immediately (no morph)
 function applyMode(instant = false) {
   if (!engineOn()) {
     wantMix = 0;
@@ -983,7 +983,7 @@ function applyMode(instant = false) {
     const old = chain;
     const live = !!old && mix > 0.5 && !!source && source.id === curId && last.playing && !instant;
     if (old && live) {
-      // Morph: chuỗi cũ tan dần, chuỗi mới hiện dần (~1,2s). 8D lan dần ra hai tai, đuôi vang cũ nhỏ dần chứ không bị cắt
+      // Morph: the old chain fades out, the new chain fades in (~1.2 s). 8D gradually spreads to both ears, the old reverb tail fades rather than being cut
       const MORPH = 1.2;
       const nw = buildChain(c, mode, reverbOn(), 0);
       const t0 = c.currentTime;
@@ -1005,8 +1005,8 @@ function applyMode(instant = false) {
   sync(true);
 }
 
-// Mở lại nguồn của bài đang phát (tiếng tạm về trình phát chính trong lúc mở)
-// Giới hạn mở lại nguồn: quá 4 lần / phút cho cùng một bài thì thôi, nghe tiếng thường (tránh vòng lặp mở lại tốn CPU)
+// Reopen the playing song's source (sound temporarily back to the main player meanwhile)
+// Reopen limit: over 4 times / minute for the same song, give up and use plain sound (avoids a CPU-heavy reopen loop)
 let reopenLog: number[] = [];
 let reopenFor: string | null = null;
 let deadOpens = 0; // sources in a row for this song that never moved at all
@@ -1041,7 +1041,7 @@ function reopen() {
   if (curId) loadTrack(curId);
 }
 
-// Đồng bộ với trình phát chính. force: chạy lại ngay cả khi không lệch
+// Sync with the main player. force: run again even if not off
 function sync(force = false) {
   bgStats.sync++;
   if (!engineOn()) return;
@@ -1049,7 +1049,7 @@ function sync(force = false) {
   if (!c || !chain) return;
   const src = source && source.id === curId ? source : null;
   if (!src) {
-    // Bài mới chưa sẵn: tiếng trả về trình phát chính, nguồn cũ tắt
+    // New song not ready: sound goes back to the main player, the old source stops
     if (source?.playing) source.pause();
     stuck = { p: -1, at: Date.now() };
     // song change while the effect is on: stay silent for a moment while the new source opens (see HOLD_MS)
@@ -1061,14 +1061,14 @@ function sync(force = false) {
     return;
   }
   if (!last.playing) {
-    // Dừng: chỉ dừng nguồn, KHÔNG tắt bộ âm thanh (tắt rồi bật lại khi app đang chạy nền có thể không lên tiếng nữa)
+    // Pause: only stop the source, DON'T stop the audio engine (stopping and restarting it while the app is in the background may never produce sound again)
     if (src.playing) src.pause();
     deadSince = 0;
     stuck = { p: -1, at: Date.now() };
     return;
   }
-  // Bộ âm thanh không chạy (bị hệ thống dừng khi chạy nền, có cuộc gọi...): thử bật lại; quá 1,5 giây vẫn không chạy
-  // thì trả tiếng về trình phát chính cho khỏi im lặng, chạy lại được thì tự chuyển về hiệu ứng
+  // Audio engine not running (stopped by the system in the background, a call...): try restarting; if still not running after 1.5 seconds
+  // hand the sound back to the main player to avoid silence, and switch back to effects automatically once it runs again
   if (c.state !== 'running') {
     c.resume().catch((e) => flog(`resume error: ${String(e)}`));
     if (!deadSince) {
@@ -1084,21 +1084,21 @@ function sync(force = false) {
     return;
   }
   deadSince = 0;
-  // Vừa đổi tốc độ: nguồn đang mở với tốc độ cũ → mở lại với tốc độ mới
-  if (gliding) return; // đang trượt tốc độ: đừng tua (thời gian hai bên đang đổi cùng nhịp)
+  // Speed just changed: the source is open at the old speed → reopen at the new speed
+  if (gliding) return; // gliding speed: don't seek (both sides' times are changing in step)
   if (Math.abs(src.rate - liveRate) > 0.001) {
     flog(`source at ${src.rate}x, needs ${liveRate}x → crossfade`);
-    src.rate = liveRate; // tránh gọi lại liên tục trong lúc chờ
+    src.rate = liveRate; // avoid calling again repeatedly while waiting
     crossfadeSource();
     return;
   }
   const want = expected();
   const now = Date.now();
-  // Nguồn đã phát hết file mà trình phát chính quay lại đầu bài (lặp lại bài, tua lùi sau khi hết...): nguồn đọc dần
-  // không tua lại được nữa → mở lại nguồn từ file (đã có sẵn trong máy, rất nhanh). Lúc mở lại tiếng tạm về trình phát chính
-  // Bài đã chạy tới cuối (trình phát chính đứng ở cuối bài, chờ sang bài sau): KHÔNG mở lại nguồn. File của nguồn thường dài hơn
-  // số giây trình phát chính báo một chút (vd 261,4 so với 260,0) nên trước đây chỗ này tưởng là "quay lại đầu bài" → mở lại
-  // nguồn rồi tua tới sát cuối file → luồng JS bận 100% gần một phút, iOS tắt app khi đang nghe nền (cpu_resource_fatal 13/11)
+  // The source finished the file but the main player went back to the start (repeat, seek back after the end...): a streaming source
+  // can't seek back anymore → reopen the source from the file (already on the device, very fast). Meanwhile sound temporarily goes to the main player
+  // The song reached the end (main player sitting at the end, waiting for the next song): DON'T reopen the source. The source file is usually slightly longer
+  // than the seconds the main player reports (e.g. 261.4 vs 260.0) so before this was mistaken for "back to the start" → reopened
+  // the source and seeked near the end of the file → JS thread at 100% for almost a minute, iOS killed the app during background listening (cpu_resource_fatal)
   const atEnd = lastDuration > 0 && want >= lastDuration - 2;
   if (atEnd && src.ended()) {
     if (src.playing) src.pause();
@@ -1110,18 +1110,18 @@ function sync(force = false) {
     return;
   }
   const drift = Math.abs(src.pos() - want);
-  // Lệch xa (tua, lặp lại bài) thì theo ngay; lệch ít thì phải lệch 2 lần liền mới theo (tránh giật vì số báo về bị trễ).
-  // Lúc app chạy nền số báo về thưa và trễ hơn → chỉ theo khi lệch hẳn (tua từ màn hình khoá), tránh tua tới tua lui làm mất tiếng
+  // A big difference (seek, repeat) is followed right away; a small one must happen twice in a row to follow (avoids jumps from delayed reports).
+  // In the background reports are sparser and later → only follow a clear difference (seeking from the lock screen), avoiding back-and-forth seeks that lose sound
   const bg = AppState.currentState !== 'active';
   driftCount = drift > (bg ? 2.5 : 0.35) ? driftCount + 1 : 0;
-  // Vừa tua xong thì chờ ~0,6s cho nguồn kịp nhảy tới chỗ mới (trước đây hết bài quay lại đầu là tua liền 4 lần)
+  // Just seeked: wait ~0.6 s for the source to jump to the new spot (before, looping back at song end seeked 4 times in a row)
   const settling = now - lastSeekAt < 600;
   // How far the effects source is behind the main player (only logged: a source that fell behind is no longer pulled
   // forward, which skipped part of the song; the silent main player is moved back to it instead, below)
   const lag = want - src.pos();
   if (src.playing && lag > 0.6 && now - lastLagLog > 3000) {
     lastLagLog = now;
-    // lệch vài chục giây ngay lúc mở bài = trình phát chính vừa nhảy tới chỗ nghe dở (không phải máy bận)
+    // tens of seconds off right at song open = the main player just jumped to the resume position (not the device being busy)
     flog(lag > 5 ? `music jumped to ${want.toFixed(1)}s (resume / seek) → effect source follows` : `source ${lag.toFixed(2)}s behind the music (phone busy / data missing)`);
   }
   // The source was told to play but has not moved yet: seeking it again every tick does not help and blocks the JS
@@ -1145,8 +1145,8 @@ function sync(force = false) {
     lastSeekAt = now;
     nudgeMain(src.pos());
   }
-  // Nguồn không nhích suốt 2,5 giây trong khi nhạc vẫn chạy (kể cả sau khi đã bảo nó phát / tua) → hỏng: mở lại nguồn.
-  // (Bản trước mỗi lần tua lại là đặt lại mốc, nên nguồn kẹt cứng mà không bao giờ bị phát hiện)
+  // The source hasn't moved for 2.5 seconds while music is playing (even after telling it to play / seek) → broken: reopen the source.
+  // (The earlier version reset the mark on each seek, so a fully stuck source was never detected)
   const p = src.pos();
   if (prog.src !== src) prog = { src, p, ok: false };
   else {
@@ -1161,12 +1161,12 @@ function sync(force = false) {
     reopen();
     return;
   }
-  if (now - lastLog > (bg ? 10000 : 2000)) { // app ở nền: ghi thưa hơn cho nhẹ máy
+  if (now - lastLog > (bg ? 10000 : 2000)) { // app in background: log less often to stay light
     lastLog = now;
     flog(`ctx=${c.state} t=${c.currentTime.toFixed(1)} pos=${p.toFixed(1)} want=${want.toFixed(1)} mix=${mix.toFixed(2)} duck=${duck.toFixed(2)} vol=${audio().getUserVolume().toFixed(2)} · ${audio().volumeDebug()}`);
   }
   if (wantMix !== 1 && !prog.ok) {
-    // nguồn chưa chạy: tiếng vẫn ở trình phát chính (lần sau đồng bộ, nguồn nhích rồi mới chuyển)
+    // source not running yet: sound stays with the main player (next sync, once the source moves, it switches)
     if (wantMix !== 0) {
       wantMix = 0;
       setMix(0, 0.15);
@@ -1177,16 +1177,16 @@ function sync(force = false) {
     flog('→ switched to the effects engine');
     wantMix = 1;
     if (swellNext) {
-      // Vừa bật chế độ: nhỏ xuống, chuyển sang bộ hiệu ứng, to dần lên
+      // Mode just turned on: dip, move to the effects engine, rise back
       swellNext = false;
       transition(() => setMix(1, 0.05));
-    } else setMix(1, 0.6); // sang bài mới: chuyển êm sang bộ hiệu ứng
+    } else setMix(1, 0.6); // new song: move smoothly to the effects engine
   }
 }
 
-// Gọi mỗi lần trình phát chính báo trạng thái (PlayerProvider)
-let waitId: string | null = null; // bài đang chờ bấm phát mới mở
-let lastDuration = 0; // độ dài bài đang phát (giây), theo trình phát chính
+// Called on each main player status report (PlayerProvider)
+let waitId: string | null = null; // song waiting for play to be tapped before opening
+let lastDuration = 0; // playing song length (seconds), per the main player
 export function fxTick(id: string | null, playing: boolean, time: number, duration = 0, buffering = false) {
   const now = Date.now();
   // The main player stopped to wait for data (network hiccup) while the effects source plays the song from a file on
@@ -1214,8 +1214,8 @@ export function fxTick(id: string | null, playing: boolean, time: number, durati
   else if (changed) lastDuration = 0;
   curId = id;
   if (!engineOn() || !fxSupported()) return;
-  if (changed && id && source?.id !== id) dropSource(); // bỏ bài cũ trước khi mở bài mới
-  // Chưa phát thì chưa mở file / dựng bộ hiệu ứng (vừa mở app mà đã mở stream → khựng ~1s lúc khởi động)
+  if (changed && id && source?.id !== id) dropSource(); // drop the old song before opening the new one
+  // Not playing yet: don't open the file / build the effects engine (opening a stream right at launch → ~1 s hitch at startup)
   if (!playing && !chain) {
     if (id && source?.id !== id) waitId = id;
     return;

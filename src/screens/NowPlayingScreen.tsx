@@ -36,7 +36,7 @@ import { useScreenSize } from '../components/ScreenSize';
 import { crumb } from '../data/applog';
 import { VinylPlayer } from './VinylPlayer';
 
-// Kiểu khai báo của thư viện chưa khớp React 19, ép kiểu để dùng như component bình thường
+// The library's type declarations don't match React 19 yet, cast to use it as a normal component
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
 const USE_NATIVE = Platform.OS !== 'web';
@@ -51,8 +51,8 @@ let SKL = false; // ... and that surface is a flat style's own light theme
 let POP = false; // Pop player: flat background, outlined art and buttons
 let POP_DARK = false; // Pop player on a dark cover colour
 const POP_INK_SHADOW = { off: 3, color: '#111111' }; // the 3px ink shadow of the small Pop player buttons
-// Màu nút đang bật (trộn, lặp, lời, chế độ âm thanh...): theo màu nhấn của theme, gán lại mỗi lần vẽ màn hình.
-// Màu nhấn tối quá (vd. nâu cà phê) thì pha trắng cho sáng lên, không thì chìm trên nền tối của player
+// Color of active buttons (shuffle, repeat, lyrics, audio mode...): follows the theme accent, reassigned on each render.
+// A too-dark accent (e.g. coffee brown) is mixed with white to brighten it, otherwise it disappears on the player's dark background
 let ON = '#1ED760';
 function onColor(hex: string) {
   const h = hex.replace('#', '').slice(0, 6);
@@ -111,26 +111,26 @@ const popRound = (on: boolean) => ({
 });
 const popPlayInk = () => (POP_DARK ? '#111111' : '#D4F25A');
 
-// Nút lặp: hai mũi tên chạy vòng quanh thành hình vuông bo góc (vẽ bằng Skia, khung 24×24).
-//  - tắt: trắng mờ
-//  - lặp cả danh sách: sáng màu nhấn
-//  - lặp 1 bài: sáng màu nhấn + số 1 nằm chính giữa hình vuông
+// Repeat button: two arrows running around a rounded square (drawn with Skia, 24×24 frame).
+//  - off: dim white
+//  - repeat all: lit in the accent
+//  - repeat one: lit in the accent + a 1 in the middle of the square
 const REPEAT_PATH = 'M4 12.5V8.5A3.5 3.5 0 0 1 7.5 5H18.5M15.5 2L18.5 5L15.5 8M20 11.5V15.5A3.5 3.5 0 0 1 16.5 19H5.5M8.5 22L5.5 19L8.5 16';
 const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
-// Mọi icon ở hàng dưới cùng dùng chung một cỡ khung để nhìn đều nhau
+// Every icon in the bottom row uses the same frame size so they look even
 const ICON = 24;
-const TITLE_SCALE = 0.72; // tên bài khi bay lên đầu (cạnh ảnh nhỏ) nhỏ lại còn chừng này
-const PLAY = 66; // đường kính nút phát
+const TITLE_SCALE = 0.72; // the title shrinks to this when it flies to the top (next to the small image)
+const PLAY = 66; // play button diameter
 const REPEAT_SIZE = ICON;
 
-// Nút lời bài hát: ba vạch (vạch cuối ngắn) + nốt nhạc móc đơn bên phải (theo mẫu Tyson gửi; trang thử "Seas – Icon lời & hàng chờ").
-// Thân nốt + móc là MỘT nét liền (không ghép mảnh), đầu nốt tiếp xúc đúng mép thân
+// Lyrics button: three lines (last one short) + an eighth note on the right (from the "Seas – Lyrics & queue icons" test page).
+// The note stem + flag is ONE continuous stroke (not pieced together), the note head touches the stem edge exactly
 const LYRICS_OPS: VectorOp[] = [
   { d: 'M2.5 5H12.5M2.5 8.6H12.5M2.5 12.2H8', stroke: 1.8, round: true },
   { d: 'M16 17.8V4.2A4.9 4.9 0 0 1 20.9 9.1', stroke: 1.8, round: true },
   { circle: [13.2, 17.8, 3.7] },
 ];
-// Nút hàng chờ: viên thuốc (bài đang phát) + hai vạch + dấu cộng (canh giữa theo hai vạch)
+// Queue button: a pill (playing song) + two lines + a plus sign (centered on the two lines)
 const QUEUE_OPS: VectorOp[] = [
   { d: 'M5.75 3.75H18.25A2.75 2.75 0 0 1 18.25 9.25H5.75A2.75 2.75 0 0 1 5.75 3.75Z', stroke: 1.8, round: true },
   { d: 'M3 14.5H11M3 19.5H11M17.5 13.5V20.5M14 17H21', stroke: 1.8, round: true },
@@ -142,7 +142,7 @@ function QueueIcon({ size = ICON, color = SOFT }: { size?: number; color?: strin
 function LyricsIcon({ on, color: forced }: { on: boolean; color?: string }) {
   const color = forced ?? (on ? ON : SOFT);
   if (!skia) return <Ionicons name="chatbox-ellipses-outline" size={ICON} color={color} />;
-  // Vẽ ra ảnh (không dùng khung Skia sống): khung Skia biến mất lúc player đang phóng to / thu nhỏ
+  // Drawn to an image (no live Skia canvas): a Skia canvas disappears while the player zooms in / out
   return <VectorIcon ops={LYRICS_OPS} size={ICON} color={color} />;
 }
 
@@ -169,8 +169,8 @@ function RepeatIcon({ mode, color: forced }: { mode: 'off' | 'all' | 'one'; colo
   );
 }
 
-// Chuyển bài: ảnh bìa và tên bài trượt vào từ phía bài mới (bấm tới / tự sang bài: từ phải; bấm lùi: từ trái),
-// mờ dần lên và về đúng cỡ (êm, không nảy)
+// Song change: cover and title slide in from the new song's side (next / auto-advance: from the right; previous: from the left),
+// fading in and settling to full size (smooth, no bounce)
 let swapDir = 1;
 function TrackSwap({ id, children, dist = 36, style }: { id: string; children: React.ReactNode; dist?: number; style?: any }) {
   const x = useSharedValue(0);
@@ -195,7 +195,7 @@ function TrackSwap({ id, children, dist = 36, style }: { id: string; children: R
   return <RAnimated.View style={[style, st]}>{children}</RAnimated.View>;
 }
 
-// Nút trong hàng điều khiển: thu nhỏ nhẹ khi nhấn, trở lại êm khi thả.
+// Control row button: shrinks slightly on press, eases back on release.
 // Pop player: the outlined box sinks onto its own hard shadow like every other Pop button (pop = its shadow size / colour)
 function CtlBtn({ onPress, style, children, pop }: { onPress: () => void; style?: any; children: React.ReactNode; pop?: { off: number; color: string } }) {
   const b = useBounce();
@@ -212,7 +212,7 @@ function CtlBtn({ onPress, style, children, pop }: { onPress: () => void; style?
   );
 }
 
-// Thả tim: biểu tượng phồng lên êm, 6 hạt nhỏ toả ra xung quanh rồi tan (chỉ lúc bật)
+// Like: the icon swells smoothly, 6 small particles burst out and fade (only when turning on)
 function LikePop({ on, color, children }: { on: boolean; color: string; children: React.ReactNode }) {
   const pop = useSharedValue(1);
   const burst = useSharedValue(0);
@@ -252,19 +252,19 @@ function Particle({ i, burst, color }: { i: number; burst: { value: number }; co
   return <RAnimated.View pointerEvents="none" style={[{ position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: color }, style]} />;
 }
 
-// Nhớ đang xem lời hay ảnh bìa, để vuốt xuống rồi mở lại player vẫn giữ nguyên
+// Remember whether lyrics or the cover was showing, so swiping down and reopening the player keeps it
 let lyricsOpen = false;
-// Kích thước bố cục player đo được (giữ qua các lần mở / đóng player)
+// Measured player layout sizes (kept across player opens / closes)
 const layoutMemo = { blockH: 52, slotW: 0, infoH: 0, headerH: 0 };
 const posMemo = { ax: 0, ay: 0, lx: 0, ly: 0, ok: false };
 
 
-// Màn player: chọn bố cục. Kiểu Đĩa than (màn dọc) là một component RIÊNG chỉ có đúng những gì nó cần — trước đây nó nằm chung
-// trong player thường nên mỗi lần vẽ lại phải chạy cả ~30 hook / hiệu ứng của bố cục thường (~50ms trên luồng JS mỗi lần)
+// Player screen: picks the layout. The Vinyl style (portrait) is a SEPARATE component with only what it needs — before it lived
+// inside the normal player so every render ran all ~30 hooks / effects of the normal layout (~50 ms on the JS thread each time)
 export function NowPlayingScreen({ onClose }: { onClose: () => void }) {
   const { theme } = useTheme();
   const win = useScreenSize();
-  // Đĩa than dùng cả khi xoay ngang (đĩa trái · lời phải, VinylPlayer tự đổi bố cục) → xoay máy không bị đổi sang player thường
+  // Vinyl is used in landscape too (disc left · lyrics right, VinylPlayer switches layout itself) → rotating doesn't switch to the normal player
   const tint = useCoverTint();
   POP = theme.style === 'pop' && theme.player.look !== 'vinyl';
   POP_DARK = POP && (tint ? tint.pop.dark : theme.colors.glassTint === 'dark');
@@ -297,7 +297,7 @@ function playerSkin(theme: PlayerTheme) {
   return { bg: '#0A0A0A', key: '#F2F2EE', onKey: '#0A0A0A', tonal: 'rgba(255,255,255,0.14)', track: 'rgba(255,255,255,0.22)', ink: '#FFFFFF', soft: 'rgba(255,255,255,0.65)' };
 }
 
-// Nút chọn chế độ âm thanh (dùng chung cho cả hai player): mở bảng âm thanh (SoundSheet)
+// Audio mode button (shared by both players): opens the sound sheet (SoundSheet)
 function useFxPicker() {
   const fxMode = useFxMode();
   const fxSpeed = useFxSpeed();
@@ -324,9 +324,9 @@ function VinylNowPlaying({ onClose }: { onClose: () => void }) {
   const title = idle ? t('np.idleTitle') : track.title;
   const artist = idle ? t('np.idleArtist') : track.artist;
   const swipe = usePlayerTransition();
-  // Lời: màn dọc nhớ theo người dùng; màn ngang lúc nào xoay vào cũng mở lời sẵn (đĩa trái · lời phải), xoay dọc lại thì về
-  // đúng như trước. Tính thẳng từ hướng màn hình ngay trong lần vẽ này — trước đây đổi bằng setState trong effect sau khi xoay
-  // → player vẽ lại thêm 1–2 lần (~60ms mỗi lần) đúng lúc đang xoay (log 20/11 12:29)
+  // Lyrics: portrait remembers the user's choice; landscape always opens with lyrics shown (disc left · lyrics right), rotating back to portrait restores
+  // the previous state. Computed straight from the orientation in this render — before it was changed with setState in an effect after rotating
+  // → the player redrew 1–2 extra times (~60 ms each) right while rotating
   const [portLyrics, setPortLyrics] = useState(() => lyricsOpen);
   const [landLyrics, setLandLyrics] = useState(true);
   const [seenLand, setSeenLand] = useState(landscape);
@@ -342,7 +342,7 @@ function VinylNowPlaying({ onClose }: { onClose: () => void }) {
     else setPortLyrics((p) => (lyricsOpen = typeof v === 'function' ? v(p) : v));
   }, []);
   const [queueOpen, setQueueOpen] = useState(false);
-  // tải lời sẵn ngay khi player hiện ra → vuốt đĩa lên là có chữ liền
+  // preload lyrics as soon as the player shows → swiping the disc up shows text right away
   const lyr = useLyrics(track, showLyrics || swipe.active, duration);
   useRenderProbe('Player', { theme, track, isPlaying, duration, loading, failed, shuffle, repeat, liked, active: swipe.active, moving: swipe.moving, showLyrics, queueOpen, lyr: lyr.lyrics, lyrSt: lyr.status, fxOn });
   const isLiked = liked.has(track.id);
@@ -351,7 +351,7 @@ function VinylNowPlaying({ onClose }: { onClose: () => void }) {
     prev();
   }, [prev]);
 
-  // Các phần dựng sẵn bằng useMemo: chỉ dựng lại khi chính nó đổi
+  // Parts prebuilt with useMemo: only rebuilt when they themselves change
   const lyricsNode = useMemo(() => <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} fadeStops={[0.3, 0.6]} />, [lyr.status, lyr.lyrics, seekTo]);
   const volume = useMemo(() => <VolumeBar vertical />, []);
   const likeNode = useMemo(
@@ -427,11 +427,11 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   ON = SKL ? (theme.style === 'material' ? theme.colors.accent : theme.colors.accentText) : POP && !POP_DARK ? theme.colors.accentText : onColor(theme.colors.accent);
   const popTint = useCoverTint();
   const sheet = useActionSheet();
-  // Đang mở hàng chờ / bảng thao tác: duỗi phẳng hai trang sách. Trang nghiêng 3D chồm ra phía trước nên iPhone vẽ nó
-  // đè lên mọi thứ ở trên (hàng chờ, bảng "Thêm vào playlist"), kể cả khi các bảng đó nằm ở lớp trên
+  // Queue / action sheet open: flatten the two book pages. A 3D-tilted page leans forward so the iPhone draws it
+  // over everything above it (queue, the "Add to playlist" sheet), even when those sheets are on a higher layer
   const sheetOpen = useSheetOpen();
   const t = useT();
-  // Chế độ âm thanh: bảng âm thanh dùng chung với player Đĩa than
+  // Audio mode: the sound sheet is shared with the Vinyl player
   const { fxOn, pickFx } = useFxPicker();
   const FxButton = (
     <Tap kind="button" radius={20} onPress={pickFx} hitSlop={10} style={styles.sideBtn}>
@@ -445,13 +445,13 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     track, isPlaying, duration, loading, failed,
     togglePlay, next, prev, seekTo, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike,
   } = usePlayerPick('track', 'isPlaying', 'duration', 'loading', 'failed', 'togglePlay', 'next', 'prev', 'seekTo', 'shuffle', 'repeat', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike');
-  // Chưa phát bài nào: hiện câu nhắc theo ngôn ngữ đang chọn
+  // Nothing played yet: show a hint in the chosen language
   const idle = track.id === 'none';
   const title = idle ? t('np.idleTitle') : track.title;
   const artist = idle ? t('np.idleArtist') : track.artist;
 
-  // Báo vị trí ảnh bìa lớn để lúc mở player, ảnh album từ mini player bay tới đúng chỗ này.
-  // Các vùng bọc <CloseZone> cho phép vuốt xuống để thoát.
+  // Report the big cover's position so when the player opens, the mini player's album image flies to exactly this spot.
+  // Areas wrapped in <CloseZone> allow swiping down to exit.
   const swipe = usePlayerTransition();
 
   const [showLyrics, setShowLyricsState] = useState(() => lyricsOpen);
@@ -459,7 +459,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     setShowLyricsState((p) => (lyricsOpen = typeof v === 'function' ? v(p) : v));
   const [queueOpen, setQueueOpen] = useState(false);
 
-  // Màn hình ngang: app tự xoay theo điện thoại (không còn nút xoay). Đóng player bằng cách vuốt xuống
+  // Landscape: the app rotates with the phone (no rotate button anymore). Close the player by swiping down
   const win = useScreenSize();
   const landscape = win.width > win.height;
   // Rotation timing marks (log 4/12: the player froze 0.6-1.7 s on rotation): the next freeze line lists these crumbs
@@ -477,9 +477,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     crumb(`player: ${landscape ? 'landscape' : 'portrait'} layout drawn`);
   }, [landscape]);
   const insets = useSafeAreaInsets();
-  const [landLyrics, setLandLyrics] = useState(true); // ở chế độ ngang, lời hiện mặc định
-  // Đo thời gian vẽ lại + ghi lại giá trị nào đổi (log 13/11: player vẽ lại ~2 lần / giây "trang cha vẽ lại / state riêng",
-  // cần biết cụ thể là giá trị nào)
+  const [landLyrics, setLandLyrics] = useState(true); // in landscape, lyrics show by default
+  // Measure render time + log which values changed (log: the player redrew ~2 times / second "parent redraw / own state",
+  // needed to know exactly which value)
   useRenderProbe('Player', {
     theme, sheet, sheetOpen, t, fxOn, track, isPlaying, duration, loading, failed, togglePlay, next, prev, seekTo,
     shuffle, repeat, liked, pad, songMenu, moving: swipe.moving, active: swipe.active, win, insets, showLyrics, queueOpen,
@@ -487,9 +487,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
 
   const lyr = useLyrics(track, landscape ? landLyrics : showLyrics, duration);
 
-  // ---- Chuyển ảnh bìa ⇄ lời (giống Apple Music): một giá trị lp chạy 0 → 1 trên UI thread, mọi thứ đi theo nó:
-  //  ảnh bìa lớn nhoè dần + tối đi, ảnh nhỏ hiện ra ở góc trên, tên bài bay từ dưới lên cạnh ảnh nhỏ (và nhỏ lại),
-  //  nút thích / menu ở dưới mờ đi, lời hiện dần từ dưới lên. Đóng lời thì chạy ngược lại
+  // ---- Cover ⇄ lyrics transition (like Apple Music): one value lp runs 0 → 1 on the UI thread, everything follows it:
+  //  the big cover blurs + darkens, a small image appears at the top, the title flies up next to the small image (and shrinks),
+  //  the like / menu buttons below fade, lyrics fade in from below. Closing lyrics runs it in reverse
   const lp = useSharedValue(showLyrics ? 1 : 0);
   const [lyricsMounted, setLyricsMounted] = useState(showLyrics);
   useEffect(() => {
@@ -499,7 +499,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     });
   }, [showLyrics]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- Lời toàn màn hình: phần đầu trượt lên, thanh thời gian + nút điều khiển trượt xuống và mờ đi, lời chiếm cả màn hình
+  // ---- Full-screen lyrics: the header slides up, the progress bar + controls slide down and fade, lyrics take the whole screen
   const [full, setFull] = useState(false);
   const fp = useSharedValue(0);
   const [bodyH, setBodyH] = useState(0);
@@ -511,15 +511,15 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     fp.value = withTiming(full ? 1 : 0, { duration: 380, easing: REasing.bezier(0.25, 0.8, 0.25, 1) });
   }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Vị trí của tên bài ở hai chỗ (đo bằng onLayout): dưới ảnh bìa (a) và trên đầu cạnh ảnh nhỏ (l)
+  // The title's position in two places (measured with onLayout): under the cover (a) and at the top next to the small image (l)
   const ax = useSharedValue(posMemo.ax), ay = useSharedValue(posMemo.ay), lx = useSharedValue(posMemo.lx), ly = useSharedValue(posMemo.ly);
-  const measured = useSharedValue(posMemo.ok ? 1 : 0); // đủ 2 vị trí thì mới hiện tên bài (tránh nháy ở góc trái trên)
-  // Các kích thước đo được nhớ lại cho lần mở player sau (layoutMemo, ngoài component): mở player là có số đúng ngay,
-  // không phải vẽ lại vài lần giữa lúc đang phóng to (mỗi lần vẽ lại giữa chừng làm hiệu ứng mở bị giật)
-  const [blockH, setBlockHRaw] = useState(layoutMemo.blockH); // chiều cao khối tên bài + nghệ sĩ (cỡ chữ lớn)
-  const [slotW, setSlotWRaw] = useState(layoutMemo.slotW); // bề ngang chỗ dành cho tên bài ở dưới ảnh bìa
-  const [infoH, setInfoHRaw] = useState(layoutMemo.infoH); // chiều cao phần tên bài ở dưới (ảnh bìa dừng ngay trên phần này)
-  const [headerH, setHeaderHRaw] = useState(layoutMemo.headerH); // phần đầu (thanh kéo + hàng ảnh nhỏ): lời bắt đầu ngay dưới
+  const measured = useSharedValue(posMemo.ok ? 1 : 0); // only show the title once both positions are known (avoids a flash at the top-left)
+  // Measured sizes are remembered for the next player open (layoutMemo, outside the component): opening the player has the right numbers at once,
+  // no redrawing several times mid-zoom (each mid-way redraw makes the open animation jerk)
+  const [blockH, setBlockHRaw] = useState(layoutMemo.blockH); // height of the title + artist block (large text)
+  const [slotW, setSlotWRaw] = useState(layoutMemo.slotW); // width reserved for the title under the cover
+  const [infoH, setInfoHRaw] = useState(layoutMemo.infoH); // height of the title area below (the cover stops right above it)
+  const [headerH, setHeaderHRaw] = useState(layoutMemo.headerH); // header (drag bar + small image row): lyrics start right below
   const remember = (k: keyof typeof layoutMemo, set: (v: number) => void) => (v: number) => {
     if (Math.abs(layoutMemo[k] - v) < 0.5) return;
     layoutMemo[k] = v;
@@ -533,10 +533,10 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   const updatePos = () => {
     const q = pos.current;
     const next = { ax: q.side + q.slotX, ay: q.wrapY + q.rowY + q.slotY, lx: q.side + q.hSlotX, ly: q.hRowY + q.hSlotY };
-    // Chỉ cập nhật khi vị trí thật sự đổi (mở player lần sau dùng luôn số đã nhớ, không làm hiệu ứng mở phải vẽ lại)
+    // Only update when the position really changes (the next player open reuses remembered numbers, the open animation doesn't redraw)
     const same = posMemo.ok && (['ax', 'ay', 'lx', 'ly'] as const).every((k) => Math.abs(posMemo[k] - next[k]) < 0.5);
     if (same) return;
-    // Lần đầu: đợi đo đủ cả 4 chỗ (hàng dưới, chỗ tên bài dưới, hàng đầu, chỗ tên bài trên) rồi mới hiện tên bài
+    // First time: wait until all 4 spots are measured (bottom row, title slot below, top row, title slot above) before showing the title
     if (!(q.wrapY > 0 && q.hRowY > 0 && q.slotX >= 0 && q.hSlotX > 0)) return;
     Object.assign(posMemo, next, { ok: true });
     ax.value = next.ax;
@@ -553,8 +553,8 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
       { scale: interpolate(lp.value, [0, 1], [1, TITLE_SCALE]) },
     ],
   }));
-  // Ảnh bìa phóng nhẹ khi mở lời. Chỉ phóng ẢNH, còn mặt nạ mờ dần ở mép dưới đứng yên: trước đây mặt nạ bị phóng theo
-  // nên phần mờ dần trôi xuống quá mép khung → ảnh bị cắt ngang ở mép dưới, thành một đường kẻ ngay trên thanh thời gian
+  // The cover zooms slightly when opening lyrics. Only the IMAGE zooms, the fade mask at the bottom edge stays put: before the mask zoomed too
+  // so the fade slid past the frame edge → the image was cut off at the bottom, making a line right above the progress bar
   const sharpArtStyle = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.65], [1, 0], 'clamp') }));
   const blurArtStyle = useAnimatedStyle(() => ({ opacity: interpolate(lp.value, [0, 0.45, 1], [0, 0.95, 0.45]) }));
   const artZoomStyle = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(lp.value, [0, 1], [1, 1.08]) }] }));
@@ -572,16 +572,16 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     opacity: 1 - fp.value,
     transform: [{ translateY: (bodyHV.value + 20) * fp.value }],
   }));
-  // Lời toàn màn hình: khung lời LUÔN to bằng cỡ toàn màn hình (mép trên sát tai thỏ, mép dưới tới chỗ thanh thời gian),
-  // chỉ có "cửa sổ" nhìn thấy (mặt nạ mờ mép) là rộng ra / hẹp lại. Lời không bị dựng lại bố cục, câu đang hát đứng yên
-  // đúng chỗ cũ; phần đầu trượt lên, phần dưới trượt xuống, lộ thêm các câu trên / dưới.
-  // (Trước đây đổi top/bottom của khung lời mỗi khung hình → máy tính lại bố cục liên tục, lời bị đẩy lệch → giật)
+  // Full-screen lyrics: the lyrics frame is ALWAYS full-screen size (top at the notch, bottom at the progress bar),
+  // only the visible "window" (fading edge mask) widens / narrows. The lyrics aren't re-laid out, the current line stays put
+  // in its old spot; the header slides up, the bottom slides down, revealing more lines above / below.
+  // (Before, the lyrics frame's top/bottom changed every frame → constant re-layout, lyrics pushed off → jank)
   const [stageH, setStageH] = useState(0);
   const stageHV = useSharedValue(0);
   const fullTop = pad.top + 8;
-  const fullBottomOver = Math.max(0, bodyH - pad.bottom - 44); // khung lời thò xuống dưới sân khấu (vào chỗ phần dưới)
+  const fullBottomOver = Math.max(0, bodyH - pad.bottom - 44); // the lyrics frame extends below the stage (into the bottom area)
   const boxH = Math.max(1, stageH - fullTop + fullBottomOver);
-  const lyricFocus = headerH - fullTop + (stageH - headerH) / 2; // giữa vùng lời lúc bình thường
+  const lyricFocus = headerH - fullTop + (stageH - headerH) / 2; // middle of the lyrics area normally
   const windowStyle = useAnimatedStyle(() => {
     const bh = Math.max(1, stageHV.value - fullTop + Math.max(0, bodyHV.value - pad.bottom - 44));
     const y0 = headerHV.value - fullTop;
@@ -593,7 +593,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
       ],
     };
   });
-  // Nút toàn màn hình: góc phải dưới khung lời, ngay trên thanh thời gian (chỉ dịch chuyển, không đổi bố cục)
+  // Full-screen button: bottom-right of the lyrics frame, just above the progress bar (only moves, no layout change)
   const lyricBtnsStyle = useAnimatedStyle(() => ({
     opacity: interpolate(lp.value, [0.5, 1], [0, 1], 'clamp'),
     transform: [{ translateY: fp.value * (bodyHV.value + 4 - (pad.bottom + 10)) }],
@@ -619,7 +619,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     </CtlBtn>
   );
 
-  // Kiểu Spotify: đã thích = vòng tròn xanh có dấu tích, chưa thích = vòng tròn viền có dấu cộng
+  // Spotify style: liked = green circle with a check, not liked = outlined circle with a plus
   const SaveButton = (
     <Tap kind="button" radius={20} haptic="light" onPress={() => track.id !== 'none' && toggleLike(track.id)} hitSlop={10} style={styles.flatBtn}>
       <LikePop on={isLiked} color={ON}>
@@ -633,21 +633,21 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     </Tap>
   );
 
-  // Nền kiểu Apple Music: màu của ảnh bìa nhoè thành những mảng màu lớn, chậm rãi trôi xoay.
-  // Hai lớp ảnh mờ xoay ngược chiều nhau nên màu cứ loang đổi liên tục mà rất nhẹ máy (chỉ là xoay ảnh)
-  // Trong lúc phóng to / thu nhỏ player thì tạm dừng xoay (màn player đang được chụp thành ảnh, có gì chuyển động là phải chụp lại mỗi khung hình)
+  // Apple Music-style background: the cover's colors blurred into big color patches, slowly drifting and rotating.
+  // Two blurred image layers rotate in opposite directions so the colors keep shifting while staying very light (just rotating images)
+  // While the player zooms in / out the rotation pauses (the player screen is being snapshotted, anything moving would have to be re-captured every frame)
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (swipe.moving || !swipe.active) return;
     let alive = true;
     let anim: Animated.CompositeAnimation | null = null;
-    // Xoay tiếp từ chỗ đang dừng tới hết vòng, rồi mới lặp vòng mới (không bị giật ngược về góc cũ)
+    // Continue rotating from where it stopped to the end of the turn, then loop a new turn (no jump back to the old angle)
     spin.stopAnimation((v) => {
       if (!alive) return;
       anim = Animated.timing(spin, { toValue: 1, duration: Math.max(1, (1 - v) * 60000), easing: Easing.linear, useNativeDriver: USE_NATIVE });
       anim.start(({ finished }) => {
         if (!finished || !alive) return;
-        spin.setValue(0); // 360° và 0° là cùng một góc nên không thấy nhảy
+        spin.setValue(0); // 360° and 0° are the same angle so no jump is visible
         anim = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 60000, easing: Easing.linear, useNativeDriver: USE_NATIVE }));
         anim.start();
       });
@@ -681,25 +681,25 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           />
         </>
       )}
-      {/* Phủ tối nhẹ để chữ trắng luôn đọc được */}
+      {/* Slight darkening so white text is always readable */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.32)' }]} />
     </View>
   );
 
-  // Thanh thời gian và âm lượng là component riêng (khai báo ngoài màn hình, bên dưới):
-  // kéo thanh / thời gian chạy chỉ vẽ lại đúng cái thanh đó, không vẽ lại cả màn player như trước (kéo âm lượng từng tụt còn 5 fps)
+  // The progress bar and volume are separate components (declared outside the screen, below):
+  // dragging the bar / time ticking only redraws that bar, not the whole player like before (dragging volume once dropped to 5 fps)
   const Progress = <ProgressBar duration={duration} loading={loading} failed={failed} seekTo={seekTo} />;
 
-  // ◀◀  ❚❚  ▶▶ to, trắng, ở giữa (giống Apple Music).
-  // Gọi như hàm thường (controls(true)), KHÔNG dùng như component <Controls />: component khai báo bên trong
-  // màn hình bị React coi là loại mới sau mỗi lần vẽ lại (thời gian bài hát đổi liên tục) nên nút bị gỡ ra
-  // dựng lại giữa lúc đang bấm → lúc ăn lúc không
+  // Big white ◀◀  ❚❚  ▶▶ in the middle (like Apple Music).
+  // Called as a plain function (controls(true)), NOT as a component <Controls />: a component declared inside
+  // the screen is seen by React as a new type after each render (the song time changes constantly) so buttons were unmounted
+  // and rebuilt mid-tap → taps sometimes didn't register
   const controls = (big = true) => (
     <View style={styles.spotRow}>{controlRow(big ? 1 : 0.8)}</View>
   );
 
-  // Hàng điều khiển kiểu mới: trộn | ◀◀ | ▶ to (không vòng tròn) | ▶▶ | lặp.
-  // Nút đang bật chỉ sáng lên màu nhấn của theme (không còn chấm bên dưới); lặp 1 bài có số 1. Bấm nút nào cũng nảy nhẹ
+  // New-style control row: shuffle | ◀◀ | big ▶ (no circle) | ▶▶ | repeat.
+  // Active buttons just light up in the theme accent (no more dot below); repeat one shows a 1. Every button bounces lightly on tap
   // Material: the transport is three solid shapes — a wide rounded block for play in the accent colour and two tonal
   // circles for skip (the Material 3 media controls)
   const MAT = skinMode.id === 'material' && !POP;
@@ -748,9 +748,9 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
 
   const Volume = <VolumeBar />;
 
-  // ================= Màn hình ngang =================
-  // Có lời: trái là ảnh + điều khiển, giữa là lời, mép phải là âm lượng và các nút.
-  // Không lời: ảnh bìa lớn bên trái, bên phải là tên bài + điều khiển + thanh thời gian (giống Apple Music khi xoay ngang)
+  // ================= Landscape =================
+  // With lyrics: left is the image + controls, middle is lyrics, right edge is volume and buttons.
+  // Without lyrics: big cover on the left, title + controls + progress bar on the right (like Apple Music in landscape)
   if (landscape) {
     const padT = Math.max(insets.top, 12);
     const padB = Math.max(insets.bottom, 12);
@@ -758,12 +758,12 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     const SideButtons = (
       <View style={{ width: 44, alignItems: 'center', gap: 14, justifyContent: 'center' }}>
         <Ionicons name="volume-high" size={18} color={SOFT} />
-        {/* Thanh âm lượng không chiếm hết chiều cao: phần trống trên / dưới để vuốt xuống thu nhỏ player */}
+        {/* The volume bar doesn't take the full height: the empty space above / below lets you swipe down to shrink the player */}
         <View style={{ flex: 1, maxHeight: Math.max(110, usableH - 250), alignItems: 'center' }}>
           <VolumeBar vertical />
         </View>
         <Ionicons name="volume-low" size={18} color={SOFT} />
-        {/* Lời | chế độ âm thanh | hàng chờ: ba ô cùng cỡ, cách đều nhau */}
+        {/* Lyrics | audio mode | queue: three equal cells, evenly spaced */}
         <View style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Tap kind="button" radius={20} haptic="select" onPress={() => setLandLyrics((v) => !v)} hitSlop={8} style={styles.sideBtn}>
             <LyricsIcon on={landLyrics} />
@@ -776,11 +776,11 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
         </View>
       </View>
     );
-    // Cột nút bên phải + khoảng trống quanh nó (kéo rộng sang trái và tới sát mép màn hình): vuốt xuống ở đây để thu nhỏ player.
-    // Trước đây vùng vuốt chỉ rộng đúng bằng cột 44px, gần như kín chỗ bởi thanh âm lượng nên không kéo được
+    // The right button column + space around it (extended left and to the screen edge): swipe down here to shrink the player.
+    // Before the swipe area was exactly the 44px column, almost fully taken by the volume bar so it couldn't be dragged
     const sideZone = { alignSelf: 'stretch' as const, flexDirection: 'row' as const, justifyContent: 'center' as const, marginLeft: -20, paddingLeft: 20, paddingRight: Math.max(10, insets.right - 16) }; // pushed closer to the right edge (28/11), still clear of the Dynamic Island
-    // Vuốt xuống để thoát khi nằm ngang: thanh ngang ở mép trên (cả dải trên cùng đều vuốt được),
-    // và mọi chỗ trống không phải lời / thanh trượt (trang trái, cột nút bên phải)
+    // Swipe down to exit in landscape: the bar at the top edge (the whole top strip is swipeable),
+    // and any empty space that isn't lyrics / a slider (left page, right button column)
     const GrabBar = (
       <CloseZone><View  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: padT + 14, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: SOFT }} />
@@ -797,7 +797,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     };
 
     if (!landLyrics) {
-      const art = Math.max(0, Math.round(usableH * 0.8)); // nhỏ lại một chút cho thoáng
+      const art = Math.max(0, Math.round(usableH * 0.8)); // a bit smaller for breathing room
       return (
         <View style={{ flex: 1 }}>
           {Background}
@@ -878,23 +878,23 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     );
   }
 
-  // ================= Màn hình dọc (kiểu Spotify) =================
-  // Bottom: tên bài + thích/menu, thanh thời gian, hàng điều khiển (trộn ở đầu, lặp ở cuối), âm lượng,
-  // hàng dưới cùng chỉ còn nút lời (trái) và hàng chờ (phải)
+  // ================= Portrait (Spotify style) =================
+  // Bottom: title + like/menu, progress bar, control row (shuffle first, repeat last), volume,
+  // the bottom row only has the lyrics button (left) and queue (right)
   const PlayerBody = (
     <>
       <View style={{ marginTop: 20 }}>{Progress}</View>
       <View style={{ marginTop: 10 }}>{spotifyControls}</View>
       <View style={{ marginTop: 18 }}>{Volume}</View>
-      {/* Hàng dưới dựng y hệt khung của hàng điều khiển (cùng các ô rộng bằng nhau) nên nút lời nằm
-          thẳng dưới nút lùi, nút hàng chờ thẳng dưới nút tới, đối xứng hai bên nút phát */}
+      {/* The bottom row is built exactly like the control row's frame (same equal-width cells) so the lyrics button sits
+          right under the previous button, the queue button right under next, symmetric around the play button */}
       {/* Material: the row is one toolbar (a recessed pill), and the item that is on is the only filled one */}
       <View style={[styles.spotRow, { marginTop: 14 }, MAT && { height: 56, borderRadius: 28, paddingHorizontal: 6, backgroundColor: ps.track }]}>
         <View style={styles.sideBtn} />
         <Tap kind="button" radius={20} haptic="select" onPress={() => setShowLyrics((v) => !v)} hitSlop={10} style={[styles.skipSlot, MAT && showLyrics && { width: 60, height: 40, borderRadius: 20, backgroundColor: ps.key }]}>
           <LyricsIcon on={showLyrics} color={MAT && showLyrics ? ps.onKey : undefined} />
         </Tap>
-        {/* Chế độ âm thanh: giữa nút lời và nút hàng chờ, thẳng dưới nút phát */}
+        {/* Audio mode: between the lyrics and queue buttons, right under the play button */}
         <View style={{ width: PLAY, alignItems: 'center' }}>{FxButton}</View>
         <Tap kind="button" radius={20} onPress={() => setQueueOpen(true)} hitSlop={10} style={styles.skipSlot}>
           <QueueIcon />
@@ -910,15 +910,15 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   pos.current.side = side;
   const artMask = <LinearGradient colors={['#000', '#000', 'transparent']} locations={[0, 0.72, 1]} style={{ flex: 1 }} />;
 
-  // Một bố cục duy nhất cho cả ảnh bìa và lời: các phần chỉ đổi vị trí / độ hiện theo lp (không dựng lại màn hình)
+  // One layout for both cover and lyrics: parts only change position / opacity with lp (no screen rebuild)
   return (
     <View style={{ flex: 1 }}>
       {Background}
-      {/* Tối nhẹ cả màn hình khi xem lời để chữ trắng dễ đọc (phủ cả màn, không chỉ phần trên → không có đường kẻ ngang) */}
+      {/* Darken the whole screen slightly while viewing lyrics so white text is easy to read (covers the whole screen, not just the top → no horizontal line) */}
       {!POP && <RAnimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dimStyle]} />}
       <StatusBar barStyle={LIGHT ? 'dark-content' : 'light-content'} />
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-        {/* Sân khấu: ảnh bìa, phần đầu, lời, tên bài */}
+        {/* Stage: cover, header, lyrics, title */}
         <View
           style={{ flex: 1 }}
           onLayout={(e) => {
@@ -954,7 +954,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
             })()
           ) : (
           <>
-          {/* Ảnh bìa tràn ngang: bản rõ (mờ dần khi mở lời) và bản nhoè (hiện lên làm nền cho lời) */}
+          {/* Full-width cover: a sharp copy (fades when opening lyrics) and a blurred copy (shows as the lyrics background) */}
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: infoH, overflow: 'hidden' }}>
             <RAnimated.View style={[StyleSheet.absoluteFill, sharpArtStyle]}>
               <MaskedView style={StyleSheet.absoluteFill} maskElement={artMask}>
@@ -967,7 +967,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
                 </RAnimated.View>
               </MaskedView>
             </RAnimated.View>
-            {/* Bản nhoè chỉ dựng khi đang xem lời (hoặc đang chuyển): bình thường không tốn thêm một lớp ảnh có mặt nạ */}
+            {/* The blurred copy is only built while viewing lyrics (or transitioning): normally no extra masked image layer */}
             {!!track.thumb && lyricsMounted && (
               <RAnimated.View style={[StyleSheet.absoluteFill, blurArtStyle]}>
                 <MaskedView style={StyleSheet.absoluteFill} maskElement={artMask}>
@@ -985,7 +985,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           </>
           )}
 
-          {/* Lời: từ ngay dưới phần đầu tới hết sân khấu */}
+          {/* Lyrics: from right under the header to the end of the stage */}
           {lyricsMounted && stageH > 0 && (
             <RAnimated.View
               pointerEvents={showLyrics ? 'auto' : 'none'}
@@ -1002,14 +1002,14 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
                 }
               >
                 <View style={{ flex: 1, marginHorizontal: 30 }}>
-                  {/* Lời có ngay từ lần vẽ đầu (đã tải thì lấy từ bộ nhớ), không phải chờ */}
+                  {/* Lyrics ready from the first render (taken from memory if already loaded), no wait */}
                   <LyricsView status={lyr.status} lyrics={lyr.lyrics} onSeek={seekTo} focus={lyricFocus} fade={false} ink={LIGHT ? FG : undefined} mark={POP && !POP_DARK ? '#D4F25A' : undefined} />
                 </View>
               </MaskedView>
             </RAnimated.View>
           )}
 
-          {/* Phần đầu: thanh kéo + hàng ảnh nhỏ (khi xem lời). Vuốt xuống ở đây để thu player lại */}
+          {/* Header: drag bar + small image row (while viewing lyrics). Swipe down here to shrink the player */}
           <RAnimated.View style={headerFullStyle} pointerEvents={full ? 'none' : 'box-none'}>
           <CloseZone><View
             
@@ -1035,7 +1035,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
                   <Ionicons name="musical-notes" size={22} color="rgba(255,255,255,0.8)" />
                 </Cover>
               </RAnimated.View>
-              {/* Chỗ tên bài sẽ bay tới */}
+              {/* Where the title will fly to */}
               <View
                 style={{ flex: 1, height: blockH * TITLE_SCALE }}
                 onLayout={(e) => {
@@ -1048,12 +1048,12 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           </View></CloseZone>
           </RAnimated.View>
 
-          {/* Khoảng trống giữa (vuốt xuống để thu player khi đang xem ảnh bìa) */}
+          {/* Middle empty space (swipe down to shrink the player while viewing the cover) */}
           <CloseZone><View style={{ flex: 1 }} pointerEvents={showLyrics ? 'none' : 'auto'}  /></CloseZone>
 
-          {/* Hàng tên bài dưới ảnh bìa: chỉ giữ chỗ cho tên bài + nút thích / menu.
-              Vùng vuốt (CloseZone) bọc BÊN TRONG: bộ nhận cử chỉ thêm một lớp bao, bọc ở ngoài thì toạ độ đo (wrapY)
-              bị tính theo lớp bao đó (= 0) → tên bài bay sai chỗ, mất hẳn khỏi màn hình */}
+          {/* Title row under the cover: only reserves room for the title + like / menu buttons.
+              The swipe area (CloseZone) wraps INSIDE: the gesture detector adds a wrapper layer, wrapping outside makes the measured coordinates (wrapY)
+              relative to that wrapper (= 0) → the title flies to the wrong spot, off screen entirely */}
           <View
             style={{ paddingLeft: side, paddingRight: pad.right + 24 }}
             pointerEvents={showLyrics ? 'none' : 'auto'}
@@ -1087,7 +1087,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
             </View></CloseZone>
           </View>
 
-          {/* Tên bài + nghệ sĩ: một khối duy nhất bay giữa hai chỗ trên */}
+          {/* Title + artist: one block flying between the two spots above */}
           <RAnimated.View
             pointerEvents="none"
             onLayout={(e) => setBlockH(e.nativeEvent.layout.height)}
@@ -1100,7 +1100,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           </RAnimated.View>
         </View>
 
-        {/* Thanh thời gian, nút điều khiển, âm lượng, hàng dưới: đứng yên khi chuyển ảnh bìa ⇄ lời */}
+        {/* Progress bar, controls, volume, bottom row: stay put during the cover ⇄ lyrics transition */}
         <CloseZone><RAnimated.View
           style={[{ paddingLeft: side, paddingRight: pad.right + 24, paddingBottom: pad.bottom + 8 }, bodyFullStyle]}
           pointerEvents={full ? 'none' : 'auto'}
@@ -1113,7 +1113,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
           {PlayerBody}
         </RAnimated.View></CloseZone>
 
-        {/* Kiểu lời + toàn màn hình: chỉ là ký hiệu, không nền */}
+        {/* Lyrics style + full screen: just symbols, no background */}
         {lyricsMounted && bodyH > 0 && (
           <RAnimated.View
             pointerEvents={showLyrics ? 'box-none' : 'none'}
@@ -1131,7 +1131,7 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Thanh thời gian: chỉ phần này đọc thời gian đã phát (đổi vài lần mỗi giây)
+// Progress bar: only this part reads the played time (changes a few times per second)
 const ProgressBar = React.memo(function ProgressBar({
   duration, loading, failed, seekTo,
 }: { duration: number; loading: boolean; failed: boolean; seekTo: (s: number) => void }) {
@@ -1139,7 +1139,7 @@ const ProgressBar = React.memo(function ProgressBar({
   const progress = useProgress();
   const { theme } = useTheme();
   const { isPlaying } = usePlayerPick('isPlaying');
-  const [scrub, setScrub] = useState<number | null>(null); // 0..1 khi đang kéo
+  const [scrub, setScrub] = useState<number | null>(null); // 0..1 while dragging
   const pct = duration > 0 ? Math.min(1, progress / duration) : 0;
   const elapsed = (scrub ?? pct) * duration;
   return (
@@ -1166,7 +1166,7 @@ const ProgressBar = React.memo(function ProgressBar({
   );
 });
 
-// Âm lượng: tự giữ giá trị của mình, kéo chỉ vẽ lại thanh này
+// Volume: keeps its own value, dragging only redraws this bar
 const VolumeBar = React.memo(function VolumeBar({ vertical = false }: { vertical?: boolean }) {
   const [vol, setVol] = useState(() => (musicSupported ? audio().getUserVolume() : 1));
   const onVolume = (v: number) => {
@@ -1233,7 +1233,7 @@ const styles = StyleSheet.create({
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
   bottomBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', bottom: 0, width: 4, height: 4, borderRadius: 2 },
-  // Chấm "đang bật" của nút trộn / lặp (nút nằm trong hàng giãn đều nên chấm đặt theo mép trái / phải hàng)
+  // "On" dot of the shuffle / repeat buttons (the buttons are in an evenly spread row so the dot is placed by the row's left / right edge)
   dotLeft: { left: 18, bottom: -2 },
   dotRight: { right: 18, bottom: -2 },
 });

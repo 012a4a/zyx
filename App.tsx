@@ -72,20 +72,20 @@ const DockSettingsScreen = lazyScreen(() => (require('./src/screens/DockSettings
 
 loadFonts();
 
-// Các màn hình tab không nhận props: bọc memo để App vẽ lại (đổi tab, mở trang...) thì chúng không phải vẽ lại theo.
-// Chúng vẫn tự cập nhật khi theme, dữ liệu, player... đổi (qua context)
+// Tab screens take no props: wrapped in memo so App redraws (tab change, page open...) don't redraw them too.
+// They still update themselves when theme, data, player... change (via context)
 const HomeTab = React.memo(HomeScreen);
-// Màn player nặng (~55ms mỗi lần vẽ): trước đây mỗi lần khung app vẽ lại (đổi tab, mở / đóng player, bật tắt hiệu ứng nền)
-// là player vẽ lại theo, 2–3 lần cho mỗi lần mở / đóng → luồng JS khựng ~300ms. Giờ chỉ vẽ lại khi chính nó cần
+// The player screen is heavy (~55 ms per render): before, every app frame redraw (tab change, player open / close, background effect toggle)
+// redrew the player too, 2–3 times per open / close → JS thread stalled ~300 ms. Now it only redraws when it needs to
 const NowPlayingMemo = React.memo(NowPlayingScreen);
 const SearchTab = React.memo(SearchScreen);
 const LibraryTab = React.memo(LibraryScreen);
 const SettingsTab = React.memo(SettingsScreen);
 
-// Xoay theo điện thoại: dọc, ngang trái, ngang phải (không lộn ngược)
+// Rotate with the phone: portrait, landscape left, landscape right (not upside down)
 ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.DEFAULT).catch(() => {});
 
-// Khoá cố định cho mỗi trang trong chồng (theo vị trí + nội dung), để mở thêm trang không làm trang cũ bị dựng lại
+// A fixed key for each page in the stack (by position + content), so opening another page doesn't rebuild the old ones
 function pageKey(pg: Page, i: number) {
   if (pg.type === 'collection') return `${i}:col:${pg.source}:${pg.id}`;
   if (pg.type === 'artist') return `${i}:artist:${pg.id}`;
@@ -94,12 +94,12 @@ function pageKey(pg: Page, i: number) {
   return `${i}:${pg.type}`;
 }
 
-// ---- Chuyển tab trên dock: trượt nhẹ + mờ (kiểu Android 14 / Material "shared axis")
-// 4 tab coi như nằm thành hàng ngang: Home, Search, Library, Settings.
-//  - sang tab bên phải: tab cũ trượt sang trái ~30px và mờ đi, tab mới từ bên phải 30px trượt vào và hiện dần (và ngược lại)
-//  - nhảy xa (Home → Settings): đi thẳng, chỉ thấy 2 tab, các tab ở giữa vẫn đóng băng
-//  - bấm liên tục: mỗi tab có độ mờ / vị trí riêng, mỗi lần bấm là chạy tiếp từ đúng chỗ đang dở (không giật, không chạy lại từ đầu)
-// Tất cả chạy trên UI thread. Tab ẩn hẳn (mờ xong) thì đóng băng lại như trước.
+// ---- Tab switch on the dock: slight slide + fade (Android 14 / Material "shared axis" style)
+// The 4 tabs count as a horizontal row: Home, Search, Library, Settings.
+//  - to a tab on the right: the old tab slides left ~30px and fades, the new tab slides in 30px from the right and fades in (and vice versa)
+//  - far jumps (Home → Settings): go directly, only 2 tabs shown, the tabs in between stay frozen
+//  - rapid taps: each tab has its own opacity / position, each tap continues from where it was (no jump, no restart)
+// All on the UI thread. A fully hidden tab (fade done) freezes as before.
 type PageTab = Exclude<TabId, 'player'>;
 const TAB_ORDER: PageTab[] = ['home', 'search', 'library', 'live', 'settings'];
 // Feel pass 05/12: tabs are peers, so no slide any more (TAB_SHIFT 0), only a short cross-fade
@@ -124,11 +124,11 @@ function TabPane({ id, o, x, visible, active, pre, keepLayout, children }: { id:
         importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
         style={[StyleSheet.absoluteFill, keepLayout ? (visible ? null : PARKED) : { display: visible ? 'flex' : 'none' }, style]}
       >
-        {/* Tab đang ẩn: đóng băng, không vẽ lại cho tới khi quay lại tab đó */}
+        {/* Hidden tab: frozen, no redraw until returning to it */}
         {/* Home keeps its layout while hidden (opacity 0, frozen): putting its big tree back from display none stalled the
             screen ~110 ms on every return to Home (log 07/12 20:10) */}
-        {/* pre: đang được dựng sẵn lúc rảnh → cho vẽ một lần (vẫn ẩn), xong thì đóng băng như tab ẩn khác */}
-        {/* Kính trong tab dùng kính tự vẽ (xem GlassInside trong Glass.tsx) */}
+        {/* pre: being prebuilt while idle → allowed to render once (still hidden), then frozen like other hidden tabs */}
+        {/* Glass inside tabs uses self-drawn glass (see GlassInside in Glass.tsx) */}
         <GlassInside>
           <LiquidTabCtx.Provider value={id}>
             <TabFadeCtx.Provider value={o}>
@@ -141,7 +141,7 @@ function TabPane({ id, o, x, visible, active, pre, keepLayout, children }: { id:
   );
 }
 
-// Trang mở chồng (playlist, album...): kính bên trong dùng kính tự vẽ như trong tab (xem GlassInside trong Glass.tsx)
+// Stacked pages (playlist, album...): glass inside uses self-drawn glass like in tabs (see GlassInside in Glass.tsx)
 function PageGlass({ children }: { children: React.ReactNode }) {
   return (
     <GlassInside>
@@ -158,7 +158,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     settings: { o: useSharedValue(shown === 'settings' ? 1 : 0), x: useSharedValue(0) },
     live: { o: useSharedValue(shown === 'live' ? 1 : 0), x: useSharedValue(0) },
   };
-  // Các tab đang hiện trên màn hình (tab đích + các tab đang mờ dần)
+  // Tabs currently on screen (target tab + tabs still fading)
   const [visible, setVisible] = useState<Set<PageTab>>(() => new Set([shown]));
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
@@ -191,7 +191,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     prev.current = shown;
     if (from === shown) return;
     const dir = Math.sign(TAB_ORDER.indexOf(shown) - TAB_ORDER.indexOf(from)) || 1;
-    // Tab mới: đang ẩn hẳn thì đặt ở bên phía nó đi vào; đang mờ dở thì chạy tiếp từ chỗ đó
+    // New tab: if fully hidden, put it on the side it enters from; if mid-fade, continue from there
     const t = sv[shown];
     if (t.o.value < 0.01) t.x.value = dir * TAB_SHIFT;
     // 08/12 (Tyson's recording: tabs cut over with no fade): the fade-in used to start here, one render BEFORE the
@@ -200,7 +200,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
     // after the tab is really there. A tab that is still on screen (fading out) turns round at once.
     fadeInFor.current = null;
     if (visibleRef.current.has(shown)) startFadeIn(shown);
-    // Mọi tab khác đang hiện: trượt ra phía ngược lại và mờ đi, mờ xong thì ẩn + đóng băng
+    // Every other shown tab: slide out the opposite way and fade, then hide + freeze once faded
     for (const id of TAB_ORDER) {
       if (id === shown) continue;
       const s = sv[id];
@@ -236,7 +236,7 @@ function TabStage({ shown, render, pre }: { shown: PageTab; render: (id: PageTab
   );
 }
 
-// Bộ màu "Theo ảnh bìa": mỗi lần đổi bài thì lấy màu từ ảnh bìa mới
+// "From cover art" palette: on each song change take colors from the new cover
 function CoverTintSync() {
   const { theme } = useTheme();
   const { track } = usePlayerPick('track');
@@ -257,7 +257,7 @@ function Root() {
   const [tab, setTab] = useState<TabId>('home');
   useEffect(() => emitTabShown(tab), [tab]);
   const [lastTab, setLastTab] = useState<TabId>('home');
-  // Player đang hiện (kể cả lúc đang thu nhỏ về bong bóng)
+  // Player showing (including while shrinking back to the bubble)
   const [playerUp, setPlayerUp] = useState(false);
   useEffect(() => {
     if (tab === 'player') {
@@ -270,12 +270,12 @@ function Root() {
     const id = setTimeout(() => setAmbientOff(false), 1500);
     return () => clearTimeout(id);
   }, [tab]);
-  // Hiệu ứng nền chỉ dừng khi player đã phóng to xong hẳn (đang phóng to vẫn chạy, chỉ bị mờ đi)
+  // The background effect only stops once the player has fully zoomed in (still runs while zooming, just faded)
   const [ambientOff, setAmbientOff] = useState(false);
   const navActions = useNav();
   const stack = useNavStack();
   const nav = { ...navActions, stack };
-  // Độ hiện của tab phía dưới các trang mở chồng (1 = hiện rõ, 0 = ẩn). SwipeBack điều khiển giá trị này trên UI thread
+  // Opacity of the tab under the stacked pages (1 = fully shown, 0 = hidden). SwipeBack drives this on the UI thread
   const tabFade = useSharedValue(1);
   const depth = nav.stack.length;
   // Liquid (iOS) glass: re-create every glass view once things above it are fully opaque again (liquidEpoch.ts).
@@ -313,7 +313,7 @@ function Root() {
     bumpLiquid('launch 3', 4000);
     return () => sub.remove();
   }, []);
-  // Độ hiện của từng trang trong chồng (trang phía trên điều khiển độ hiện của trang ngay dưới nó)
+  // Opacity of each page in the stack (the page above drives the opacity of the page just below it)
   const pageFades = useRef(new Map<string, SharedValue<number>>()).current;
   const fadeOf = (k: string) => {
     let v = pageFades.get(k);
@@ -323,13 +323,13 @@ function Root() {
     }
     return v;
   };
-  // Trang đã đóng thì bỏ giá trị của nó (mở lại sẽ hiện đầy đủ từ đầu)
+  // Drop the value of a closed page (reopening shows it fully from the start)
   useEffect(() => {
     const alive = new Set(nav.stack.map((pg, i) => pageKey(pg, i)));
     for (const k of [...pageFades.keys()]) if (!alive.has(k)) pageFades.delete(k);
   }, [nav.stack, pageFades]);
   useLayoutEffect(() => {
-    // Đóng hết trang (đổi tab trên dock, hoặc quay lại tới tab): tab hiện rõ ngay
+    // All pages closed (tab change on the dock, or back to the tab): the tab shows fully right away
     if (depth === 0) {
       cancelAnimation(tabFade);
       tabFade.value = 1;
@@ -340,7 +340,7 @@ function Root() {
     if (t === 'home' && tab === 'home' && depth === 0) emitHomeReselect();
     if (t !== 'player') {
       setLastTab(t);
-      nav.reset(); // đổi tab thì đóng các trang đang mở (playlist, album...)
+      nav.reset(); // changing tabs closes open pages (playlist, album...)
     }
     setTab(t);
   };
@@ -372,11 +372,11 @@ function Root() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, lastTab, depth]);
   const page = nav.stack[nav.stack.length - 1];
-  // Ghi vào nhật ký đang ở tab / trang nào (để biết chỗ khựng, chỗ lỗi)
+  // Log which tab / page we're on (to know where stalls and errors happen)
   useEffect(() => {
     setLogContext(tab === 'player' ? 'player' : page ? `${tab} › ${page.type}${'title' in page ? ` "${page.title}"` : 'name' in page ? ` "${page.name}"` : ''}` : tab);
   }, [tab, page]);
-  // Đổi tab trên dock (không tính mở player — đã có đo riêng): đo như một chuyển động (tab mờ dần, trượt vào)
+  // Tab change on the dock (not counting the player — measured separately): measured as a motion (tab fade, slide in)
   const prevTab = useRef(tab);
   useEffect(() => {
     const from = prevTab.current;
@@ -386,33 +386,33 @@ function Root() {
     const id = setTimeout(() => endMotion(), 600);
     return () => clearTimeout(id);
   }, [tab]);
-  // Thông tin kèm theo mỗi dòng "Hiệu năng" trong Nhật ký: theme, hiệu ứng nền, kính, kiểu player, hướng màn hình
+  // Info attached to each "Performance" line in the Log: theme, background effect, glass, player style, orientation
   useEffect(() => {
     const fx = theme.background.type !== 'preset' ? `background ${theme.background.type}` : (theme.effects.ambient as Record<string, boolean>)[theme.preset] ? 'effect on' : 'effect off';
     setPerfInfo(
       `theme ${theme.preset}${theme.preset === 'smoke' ? `/${theme.effects.smokeTone}` : ''} (${fx}${ambientOff ? ', paused' : ''}) · glass ${theme.glass.material} · player ${theme.player.look ?? 'classic'} · ${landscape ? 'landscape' : 'portrait'}`
     );
   }, [theme, ambientOff, landscape]);
-  const shown = tab === 'player' ? lastTab : tab; // đang mở player thì vẫn vẽ tab phía sau
-  // Hàm đóng player cố định (không tạo mới mỗi lần vẽ) để màn player không phải vẽ lại theo khung app
+  const shown = tab === 'player' ? lastTab : tab; // with the player open, keep drawing the tab behind
+  // Stable close-player function (not recreated each render) so the player screen doesn't redraw with the app frame
   const lastTabRef = useRef(lastTab);
   lastTabRef.current = lastTab;
   const closePlayer = useCallback(() => setTab(lastTabRef.current), []);
   useRenderProbe('khung app', { tab, lastTab, playerUp, ambientOff, stack: nav.stack, theme, landscape });
-  // Tab đã mở thì giữ lại (chỉ ẩn đi), không dựng lại từ đầu mỗi lần bấm dock.
-  // Trước đây mỗi lần đổi tab là dựng lại cả màn hình (Home, Thư viện...), luồng JS bận một lúc nên bấm dock tiếp bị "đơ"
+  // Opened tabs are kept (just hidden), not rebuilt from scratch on every dock tap.
+  // Before, each tab change rebuilt the whole screen (Home, Library...), the JS thread was busy a while so the next dock tap "froze"
   const visited = useRef(new Set<TabId>()).current;
   visited.add(shown);
-  // Dựng sẵn các tab chưa mở lúc app rảnh (từ ~4 giây sau khi mở app, mỗi tab cách nhau ~1 giây), để lần đầu bấm dock
-  // sang Thư viện / Tìm kiếm / Cài đặt không phải đợi dựng cả trang (Thư viện lần đầu từng mất ~1,1 giây).
-  // startTransition: React dựng từng chút một, nhường máy khi cậu đang chạm / cuộn → không gây khựng
+  // Prebuild unopened tabs while the app is idle (from ~4 seconds after launch, ~1 second apart), so the first dock tap
+  // to Library / Search / Settings doesn't wait for the whole page to build (Library's first open used to take ~1.1 seconds).
+  // startTransition: React builds bit by bit, yielding while you touch / scroll → no hitches
   const [preTab, setPreTab] = useState<PageTab | null>(null);
   useEffect(() => {
     let off = false;
     let timer: ReturnType<typeof setTimeout>;
-    // Chờ lúc rảnh, nhưng tối đa 1,5 giây: requestIdleCallback có thể KHÔNG BAO GIỜ chạy khi màn hình luôn có chuyển động
-    // (hiệu ứng nền, đĩa xoay...) → trước đây tab dựng sẵn cuối cùng (Tìm kiếm) bị kẹt ở trạng thái "đang dựng sẵn", không được
-    // đóng băng, nên bị vẽ lại 3 lần mỗi lần xoay máy / đổi theme dù không ai thấy (log 20/11 12:29: 60–80ms mỗi lần)
+    // Wait for idle, but at most 1.5 seconds: requestIdleCallback may NEVER run when the screen always has motion
+    // (background effect, spinning disc...) → before, the last prebuilt tab (Search) got stuck "prebuilding", never
+    // frozen, so it redrew 3 times on every rotation / theme change even though no one saw it (60–80 ms each)
     const ric = (cb: () => void) => {
       let done = false;
       const once = () => {
@@ -447,15 +447,15 @@ function Root() {
     !visited.has(id) ? null : id === 'home' ? <HomeTab /> : id === 'search' ? <SearchTab /> : id === 'library' ? <LibraryTab /> : <SettingsTab />;
 
   return (
-    // Bảng thao tác (nút ... của bài hát / album) nằm trên cùng, kể cả trên Player
+    // The action sheet (a song's / album's ... button) sits on top, even above the Player
     // Glass refraction: one off-screen copy of the app background that every glass samples (components/glass/backdrop.tsx)
     <GlassBackdropProvider>
     <ActionSheetProvider closePlayer={() => tab === 'player' && setTab(lastTab)}>
     <View style={{ flex: 1, backgroundColor: theme.background.color }}>
       <StatusBar barStyle={theme.colors.statusBar} />
-      {/* Nền chung: màu của bộ màu, ảnh/GIF hoặc video người dùng chọn */}
+      {/* Shared background: palette color, image/GIF or video the user picked */}
       <AppBackground />
-      {/* Hiệu ứng nền (tuyết, lá, cá, hạt cà phê): chạy liên tục sau mọi trang, chỉ dừng khi mở Player */}
+      {/* Background effect (snow, leaves, fish, coffee beans): runs constantly behind every page, stops only when the Player is open */}
       <AmbientEffect paused={ambientOff} />
       <CoverTintSync />
       {/* Hidden web view that makes YouTube PO tokens when a network gets the bot check (src/music/poToken.tsx) */}
@@ -464,21 +464,21 @@ function Root() {
       <AccountDrawer />
       <View style={{ flex: 1 }}>
         <ContentArea>
-        {/* Tab hiện tại. Có trang mở chồng thì tab mờ dần đi theo vị trí trang (vuốt quay lại thì hiện lại dần),
-            để trang trong suốt phía trên chỉ thấy nền chung, không thấy chữ của tab chồng lên */}
+        {/* The current tab. With a stacked page, the tab fades with the page position (swiping back brings it back gradually),
+            so the transparent page above only shows the shared background, not the tab's text underneath */}
         <FadeLayer value={tabFade} pointerEvents={page ? 'none' : 'auto'} style={{ flex: 1 }}>
           <TabStage shown={shown as PageTab} render={tabEl} pre={preTab} />
         </FadeLayer>
-        {/* Các trang mở chồng lên tab (playlist, album, nghệ sĩ, thể loại...). Dock và mini player vẫn nằm trên.
-            Mọi trang trong chồng đều được giữ lại (không dựng lại khi quay về), nhưng chỉ trang trên cùng hiện rõ:
-            trang bên dưới mờ hẳn đi, và hiện lại dần theo ngón tay khi vuốt trang trên cùng để quay lại.
-            (Trước đây chỉ vẽ trang trên cùng: vuốt quay lại thì phía dưới trống trơn, thả tay ra trang cũ mới dựng lại → giật) */}
+        {/* Pages stacked on the tab (playlist, album, artist, genre...). The dock and mini player stay on top.
+            Every page in the stack is kept (not rebuilt when going back), but only the top page is fully shown:
+            the page below fades out fully, and comes back gradually with the finger when swiping the top page back.
+            (Before, only the top page was drawn: swiping back showed nothing below, and the old page rebuilt on release → jank) */}
         {nav.stack.map((pg, i) => {
           const k = pageKey(pg, i);
           const top = i === nav.stack.length - 1;
           return (
             <FadeLayer key={k} value={fadeOf(k)} pointerEvents={top ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
-              {/* Trang nằm sâu hơn trang ngay dưới trang trên cùng thì không nhìn thấy được: đóng băng */}
+              {/* Pages deeper than the one just below the top page can't be seen: frozen */}
               <PageGlass>
               <Freeze freeze={i < nav.stack.length - 2}>
               <SwipeBack onBack={nav.pop} fade={i === 0 ? tabFade : fadeOf(pageKey(nav.stack[i - 1], i - 1))}>
@@ -517,23 +517,23 @@ function Root() {
         </ContentArea>
         <DropPreview />
         <DeepLinks />
-        {/* Bong bóng ẩn từ lúc bấm mở player tới khi player thu hẳn về (playerUp), để không thấy hai ảnh cùng lúc */}
-        {/* Bấm mở player: nền phía sau (tab + hiệu ứng) mờ dần theo độ mở; đóng thì từ mờ trở lại rõ dần */}
-        {/* Luôn nằm sẵn (trong suốt khi player đóng): không phải dựng / gỡ lớp kính mờ mỗi lần mở, đóng player */}
+        {/* The bubble hides from tapping to open the player until the player fully shrinks back (playerUp), so two images never show at once */}
+        {/* Opening the player: the background (tab + effect) fades with openness; closing brings it back gradually */}
+        {/* Always mounted (transparent when the player is closed): no building / removing the frosted layer on every player open, close */}
         <BackdropBlur />
         <OfflineBanner />
-        {/* Dock Apple Music có mini player riêng (viên thuốc) → không dựng bong bóng mini player */}
+        {/* The Apple Music dock has its own mini player (pill) → don't build the mini player bubble */}
         {!(theme.dock.mode === 'apple' || theme.dock.mode === 'zyx') && <MiniPlayer hidden={tab === 'player' || playerUp} onOpen={() => setTab('player')} />}
-          {/* Dock: kiểu Apple Music hoặc dạng thanh (kéo đổi chỗ được) — Cài đặt → Kiểu dock */}
+          {/* Dock: Apple Music style or bar style (draggable) — Settings → Dock style */}
           {theme.dock.mode === 'apple' && !landscape ? (
             <AppleDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
           ) : theme.dock.mode === 'apple' ? (
-            // xoay ngang: dock dọc bên phải, nút tìm kiếm góc dưới phải, mini player viên thuốc giữa đáy
+            // landscape: vertical dock on the right, search button bottom-right, pill mini player centered at the bottom
             <AppleDockLand active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
           ) : theme.dock.mode === 'zyx' && !landscape ? (
             <ZyxDock active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
           ) : theme.dock.mode === 'zyx' ? (
-            // xoay ngang: cùng bố cục với Apple Music, góc vuông vức của Seas
+            // landscape: same layout as Apple Music, with Seas's square corners
             <AppleDockLand square active={tab} onChange={go} onOpenPlayer={() => setTab('player')} hidden={tab === 'player' || playerUp} />
           ) : (
             <FloatingDock active={tab} onChange={go} hidden={tab === 'player'} />
@@ -549,7 +549,7 @@ function Root() {
   );
 }
 
-// Vùng nội dung (tab + các trang mở chồng). Màn hình ngang: chừa tai thỏ bên trái và chỗ của dock dọc bên phải,
+// Content area (tab + stacked pages). Landscape: reserve the notch on the left and room for the vertical dock on the right,
 
 // seas:// links (shared playlists, 05/12): open the page they point to, when the app starts from a link and while it runs
 function DeepLinks() {
@@ -571,8 +571,8 @@ function DeepLinks() {
   return null;
 }
 
-// rồi đo lại kích thước vùng còn lại (ScreenSizeProvider lồng bên trong) → mọi màn hình bên trong tự xếp theo đúng bề rộng
-// còn lại, nội dung nằm giữa, không bị dock che
+// then re-measure the remaining area (nested ScreenSizeProvider) → every inner screen lays out to the exact remaining width,
+// content centered, not covered by the dock
 function ContentArea({ children }: { children: React.ReactNode }) {
   const { theme, landscape } = useTheme();
   const insets = useSafeAreaInsets();
@@ -586,16 +586,16 @@ function ContentArea({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Màn hình chờ lúc mở app: chuẩn bị sẵn mọi thứ của YouTube Music trước khi hiện giao diện.
-//  - nạp thư viện youtubei.js (nặng)
-//  - tạo phiên duyệt (tìm kiếm, Home...) và phiên phát nhạc (tải + phân tích player của YouTube để giải mã link)
-// Nhờ vậy khi giao diện hiện ra: bấm dock không đơ, bấm bài là phát ngay.
-// Player đã phân tích được lưu vào file, nên từ lần mở app thứ hai thường nhanh hơn hẳn.
-// Chờ tối đa BOOT_MAX_MS (mạng chậm): quá thì vẫn vào app, phần còn lại chạy tiếp phía sau.
-// Mở app nhanh hơn: chỉ chờ phần CẦN để hiện Home (thư viện youtubei.js + phiên duyệt), tối đa BOOT_MAX_MS.
-// Phiên phát nhạc (tải + phân tích player của YouTube, nặng nhất) chạy SAU khi giao diện đã hiện và đứng yên một chút,
-// nên màn chờ ngắn hơn hẳn; bấm bài sớm quá thì phiên phát tự được tạo lúc đó như bình thường.
-// Thời gian từng phần được ghi vào Nhật ký ("khởi động: ...") để biết phần nào chậm.
+// Launch screen: prepare everything for YouTube Music before showing the UI.
+//  - load the youtubei.js library (heavy)
+//  - create the browse session (search, Home...) and the playback session (download + parse YouTube's player to decode links)
+// So when the UI shows: dock taps don't freeze, tapping a song plays right away.
+// The parsed player is saved to a file, so from the second launch it's usually much faster.
+// Wait at most BOOT_MAX_MS (slow network): past that, enter the app anyway, the rest keeps running behind.
+// Faster launch: only wait for what's NEEDED to show Home (youtubei.js library + browse session), at most BOOT_MAX_MS.
+// The playback session (download + parse YouTube's player, the heaviest) runs AFTER the UI has shown and settled a moment,
+// so the launch screen is much shorter; tapping a song too early just creates the playback session then, as usual.
+// Each part's time is written to the Log ("startup: ...") to know which part is slow.
 // 12/12: the launch screen of the installed app (same logo, same background) stays up until the opening screen below has
 // its logo decoded. Without this the launch screen left first, the opening screen showed its background with no logo for
 // a few frames, then the logo popped in: one logo, a blink, the logo again. Builds from before the launch screen was
@@ -630,7 +630,7 @@ function Boot({ children }: { children: React.ReactNode }) {
       done = true;
       setReady(true);
       const shownAt = Date.now() - t0;
-      // phiên phát nhạc: đợi giao diện vẽ xong và đứng yên rồi mới tạo
+      // playback session: wait until the UI has drawn and settled before creating it
       setTimeout(() => {
         const idle: (cb: () => void) => void = (globalThis as any).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 0));
         idle(() => {
@@ -650,7 +650,7 @@ function Boot({ children }: { children: React.ReactNode }) {
       }, 1200);
     };
     const cap = setTimeout(() => finish('timed out'), BOOT_MAX_MS);
-    // Chờ một khung hình để màn hình chờ hiện ra trước, rồi mới nạp
+    // Wait one frame so the launch screen shows first, then load
     const id = setTimeout(() => {
       try {
         const r0 = Date.now();
@@ -696,7 +696,7 @@ function Boot({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Nhật ký dò lỗi: bật sớm nhất có thể để bắt cả lỗi lúc khởi động
+// Debug log: start as early as possible to catch startup errors too
 installAppLog();
 // Daily device health for the admin dashboard (only with "Send diagnostics" on)
 // Black box: if the previous run crashed or was killed in the foreground, send its log (after startup settles)
@@ -710,9 +710,9 @@ export default function App() {
         <ThemeProvider>
           <PlayerProvider>
             <NavProvider>
-              {/* Đổi bộ màu mượt cho cả app (chụp màn hình rồi tan dần) */}
+              {/* Smooth palette change for the whole app (snapshot then dissolve) */}
               <Boot>
-                {/* Tự kiểm tra và tải bản cập nhật (không cần cài lại app) */}
+                {/* Check for and download updates automatically (no reinstall needed) */}
                 <AppUpdater />
                 <RAnimated.View entering={FadeIn.duration(350)} style={{ flex: 1 }}>
                   <ThemeTransition>

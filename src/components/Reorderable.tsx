@@ -16,18 +16,18 @@ import { computeSlots, Geometry, GridResult, moveId, slotIndexAt } from './gridL
 import { useReorderContext } from './ReorderableScrollView';
 import { useScreenSize } from './ScreenSize';
 
-// Danh sách/lưới kéo thả đổi thứ tự. Phải nằm trong ReorderableScrollView.
+// Drag-to-reorder list/grid. Must be inside a ReorderableScrollView.
 //
-// Mọi thứ liên quan tới kéo chạy trên UI thread:
-//  - Mỗi ô có toạ độ (px, py) là shared value, luôn là toạ độ tuyệt đối trong container.
-//    Đổi thứ tự chỉ là đổi toạ độ đích, không có thay đổi layout thật nào.
-//  - Ngón giữ thẻ do ReorderableScrollView theo dõi riêng (theo id), nên ngón thứ hai
-//    chạm vào màn hình để cuộn không làm thẻ bị giật.
-//  - JS thread chỉ được gọi khi thả tay xong (onReorder).
+// Everything drag-related runs on the UI thread:
+//  - Each cell has coordinates (px, py) as shared values, always absolute within the container.
+//    Reordering only changes target coordinates, never the real layout.
+//  - The holding finger is tracked separately by ReorderableScrollView (by id), so a second finger
+//    touching the screen to scroll doesn't make the card jump.
+//  - The JS thread is only called once released (onReorder).
 
 const LONG_PRESS_MS = 300;
-const CARD_INSET = 8; // thẻ nổi lớn hơn ô gốc mỗi phía bấy nhiêu px
-const MOVE_SPRING = { damping: 20, stiffness: 220, mass: 1, overshootClamping: true }; // các ô trượt chừa chỗ / thẻ vừa thả bay vào ô
+const CARD_INSET = 8; // the floating card is this many px bigger than the cell on each side
+const MOVE_SPRING = { damping: 20, stiffness: 220, mass: 1, overshootClamping: true }; // cells sliding to make room / the dropped card flying into its cell
 const LIFT_SPRING = { damping: 14, stiffness: 220, mass: 1, overshootClamping: true };
 const LIFT_SCALE = 1.05;
 // One-column lists (10/12): the lifted row spans the page, so it grows less and reaches only 4 pt past the row, and
@@ -36,31 +36,31 @@ const LIST_LIFT_SCALE = 1.02;
 const LIST_CARD_INSET = 4;
 const EPS = 0.5;
 
-// Các shared value dùng chung giữa Reorderable và từng ô
+// Shared values used by both Reorderable and each cell
 interface Shared {
-  hypOrder: SharedValue<string[]>; // thứ tự giả định theo vị trí ngón tay hiện tại
-  layout: Readonly<SharedValue<GridResult>>; // toạ độ các ô theo hypOrder
-  dragId: SharedValue<string | null>; // ô đang bám theo ngón tay
-  activeId: SharedValue<string | null>; // ô đang nổi (kể cả lúc đang bay vào chỗ sau khi thả)
+  hypOrder: SharedValue<string[]>; // hypothetical order from the current finger position
+  layout: Readonly<SharedValue<GridResult>>; // cell coordinates by hypOrder
+  dragId: SharedValue<string | null>; // cell following the finger
+  activeId: SharedValue<string | null>; // floating cell (including while flying into place after release)
   dragX: SharedValue<number>;
   dragY: SharedValue<number>;
   scale: SharedValue<number>;
-  lift: SharedValue<number>; // 0 = nằm trên mặt bàn, 1 = đã nhấc lên
-  animate: SharedValue<boolean>; // false khi chưa đo xong: đặt ô thẳng vào chỗ, không animate
+  lift: SharedValue<number>; // 0 = resting on the table, 1 = lifted
+  animate: SharedValue<boolean>; // false before measuring: place cells directly, no animation
 }
 
 interface Props<T extends { id: string }> {
   data: T[];
   enabled: boolean;
-  // Mô tả lưới (columns = 1 là dạng danh sách)
+  // Grid description (columns = 1 is the list view)
   columns: number;
   cellWidth: number;
   gapX: number;
   gapY: number;
   renderItem: (item: T) => React.ReactNode;
   onReorder: (ids: string[]) => void;
-  // Chiều cao dự đoán của mỗi ô (khi các ô cao bằng nhau): có số này thì hiện danh sách ngay từ khung hình đầu,
-  // không phải ẩn đi chờ đo xong rồi mới hiện (đỡ cảm giác "nháy")
+  // Estimated cell height (when cells are equal height): with it the list shows from the first frame,
+  // instead of hiding until measured (less "flash")
   estimatedHeight?: number;
   // Only mount the rows near the screen (one column of equal-height rows, needs estimatedHeight). A long playlist
   // used to mount every row: 300 rows x (1 reaction + 2 animated styles + 1 gesture), ~900 worklets on the first
@@ -87,7 +87,7 @@ interface CellProps {
   width: number;
   enabled: boolean;
   accent: string;
-  cardColor: string; // màu thẻ nổi khi nhấc lên (theo theme)
+  cardColor: string; // floating card color when lifted (from the theme)
   sh: Shared;
   begin: (id: string) => void; // worklet
   onMeasure: (id: string, height: number) => void;
@@ -100,12 +100,12 @@ function Cell({ id, fallbackIndex, width, enabled, accent, cardColor, noShadow, 
   const px = useSharedValue(0);
   const py = useSharedValue(0);
 
-  // Quyết định toạ độ của ô này: bám theo ngón tay nếu đang kéo, ngược lại trượt tới ô đích của nó
+  // Decide this cell's coordinates: follow the finger while dragging, otherwise slide to its target cell
   useAnimatedReaction(
     () => {
       if (dragId.value === id) return { drag: true, x: dragX.value, y: dragY.value };
       let idx = hypOrder.value.indexOf(id);
-      if (idx < 0) idx = fallbackIndex; // ô mới, hypOrder chưa kịp cập nhật
+      if (idx < 0) idx = fallbackIndex; // new cell, hypOrder not updated yet
       const r = layout.value.rects[idx];
       return r ? { drag: false, x: r.x, y: r.y } : null;
     },
@@ -118,7 +118,7 @@ function Cell({ id, fallbackIndex, width, enabled, accent, cardColor, noShadow, 
       }
       if (!prev.drag && Math.abs(prev.x - t.x) < EPS && Math.abs(prev.y - t.y) < EPS) return;
       if (animate.value) {
-        // Lúc vừa thả, ô đang ở chỗ ngón tay nên sẽ bay thẳng từ đó vào ô của nó, không có bước nhảy
+        // Right after release the cell is at the finger, so it flies straight from there into its cell, no jump
         px.value = withSpring(t.x, MOVE_SPRING);
         py.value = withSpring(t.y, MOVE_SPRING);
       } else {
@@ -136,12 +136,12 @@ function Cell({ id, fallbackIndex, width, enabled, accent, cardColor, noShadow, 
     };
   });
 
-  // Thẻ nổi: nền sáng hơn, bo 4 góc, có bóng đổ, lớn hơn ô gốc một chút
+  // Floating card: brighter background, 4 rounded corners, drop shadow, slightly bigger than the cell
   const cardStyle = useAnimatedStyle(() => ({
     opacity: activeId.value === id ? lift.value : 0,
   }));
 
-  // Giữ lâu để nhấc ô lên. Cho phép chạy cùng lúc với gesture theo dõi ngón tay ở ScrollView.
+  // Long-press to lift the cell. Allowed to run alongside the ScrollView's finger-tracking gesture.
   const press = useLongPressGesture({
     enabled,
     minDuration: LONG_PRESS_MS,
@@ -191,12 +191,12 @@ export function Reorderable<T extends { id: string }>({
     [columns, cellWidth, gapX, gapY]
   );
 
-  // ----- Đo chiều cao thật của từng ô (phụ thuộc cỡ chữ, kiểu hiển thị...) -----
+  // ----- Measure each cell's real height (depends on font size, view style...) -----
   const heights = useRef<Record<string, number>>({});
-  const lastH = useRef(estimatedHeight ?? 0); // dùng tạm cho ô mới chưa đo
+  const lastH = useRef(estimatedHeight ?? 0); // temporary for new unmeasured cells
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [version, setVersion] = useState(0);
-  const [ready, setReady] = useState(!!estimatedHeight); // ẩn danh sách tới khi đo xong lần đầu
+  const [ready, setReady] = useState(!!estimatedHeight); // hide the list until the first measurement
 
   const heightsSV = useSharedValue<Record<string, number>>({});
   const fallbackH = useSharedValue(estimatedHeight ?? 0);
@@ -211,11 +211,11 @@ export function Reorderable<T extends { id: string }>({
   const scale = useSharedValue(1);
   const lift = useSharedValue(0);
 
-  // Trạng thái lúc bắt đầu kéo
-  const baseOrder = useSharedValue<string[]>([]); // thứ tự lúc bắt đầu kéo (để huỷ)
-  const originX = useSharedValue(0); // toạ độ ô của mục đang kéo lúc bắt đầu
+  // State at drag start
+  const baseOrder = useSharedValue<string[]>([]); // order at drag start (for cancel)
+  const originX = useSharedValue(0); // the dragged item's cell coordinates at start
   const originY = useSharedValue(0);
-  const startFX = useSharedValue(0); // vị trí ngón tay lúc bắt đầu
+  const startFX = useSharedValue(0); // finger position at start
   const startFY = useSharedValue(0);
   const scrollStart = useSharedValue(0);
 
@@ -223,7 +223,7 @@ export function Reorderable<T extends { id: string }>({
     computeSlots(hypOrder.value, heightsSV.value, fallbackH.value, geomSV.value)
   );
 
-  // Gom các lần onLayout trong cùng một nhịp thành một lần cập nhật
+  // Batch onLayout calls in the same tick into one update
   const flush = useCallback(() => {
     flushTimer.current = null;
     heightsSV.value = { ...heights.current };
@@ -248,14 +248,14 @@ export function Reorderable<T extends { id: string }>({
     []
   );
 
-  // Chiều cao container theo thứ tự hiện tại của data (đo xong mới có số đúng)
+  // Container height from the data's current order (correct once measured)
   const totalHeight = useMemo(
     () => computeSlots(ids, heights.current, lastH.current, geom).totalHeight,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ids, geom, version]
   );
 
-  // Đồng bộ khi data hoặc hình học đổi từ bên ngoài (đổi kiểu hiển thị, lọc, A-Z, thả xong...)
+  // Sync when data or geometry changes from outside (view style, filter, A-Z, after a drop...)
   useLayoutEffect(() => {
     hypOrder.value = ids;
   }, [ids, hypOrder]);
@@ -264,7 +264,7 @@ export function Reorderable<T extends { id: string }>({
     geomSV.value = geom;
   }, [geom, geomSV]);
 
-  // Hiện danh sách sau khi mọi ô đã được đo lần đầu, từ đó mới animate khi ô đổi chỗ
+  // Show the list once every cell has been measured the first time; from then on animate when cells move
   useEffect(() => {
     if (!ready && ids.every((id) => heights.current[id] !== undefined)) setReady(true);
   }, [ready, ids, version]);
@@ -273,14 +273,14 @@ export function Reorderable<T extends { id: string }>({
     animate.value = ready;
   }, [ready, animate]);
 
-  // Báo thứ tự mới ra ngoài (gọi ở JS thread khi thả tay)
+  // Report the new order outward (called on the JS thread on release)
   const onReorderRef = useRef(onReorder);
   onReorderRef.current = onReorder;
   const commit = useCallback((order: string[]) => {
     onReorderRef.current(order);
   }, []);
 
-  // Giữ đủ lâu trên một ô: nhấc lên và gắn với ngón tay vừa chạm xuống
+  // Held long enough on a cell: lift it and attach it to the finger that just touched down
   const begin = (id: string) => {
     'worklet';
     const tid = candidateId.value;
@@ -307,8 +307,8 @@ export function Reorderable<T extends { id: string }>({
     scale.value = withSpring(liftLook?.scale ?? (columns === 1 ? LIST_LIFT_SCALE : LIFT_SCALE), LIFT_SPRING);
   };
 
-  // Mỗi khi ngón tay hoặc vị trí cuộn đổi: thẻ bám theo ngón tay và tính lại thứ tự giả định.
-  // Vị trí cuộn được cộng thêm nên ngón thứ hai cuộn danh sách thì thẻ vẫn nằm dưới ngón thứ nhất.
+  // Whenever the finger or scroll position changes: the card follows the finger and the hypothetical order is recomputed.
+  // The scroll position is added, so when a second finger scrolls the list the card stays under the first finger.
   useAnimatedReaction(
     () => (dragId.value === null ? null : { fx: fingerX.value, fy: fingerY.value, sy: scrollY.value }),
     (cur) => {
@@ -320,7 +320,7 @@ export function Reorderable<T extends { id: string }>({
       dragX.value = geomSV.value.columns === 1 ? originX.value : originX.value + dx;
       dragY.value = originY.value + dy;
 
-      // Ô đích là ô có tâm gần tâm của thẻ đang kéo nhất
+      // The target cell is the one whose center is closest to the dragged card's center
       const order = hypOrder.value;
       const h = heightsSV.value[id] ?? fallbackH.value;
       const idx = slotIndexAt(
@@ -332,7 +332,7 @@ export function Reorderable<T extends { id: string }>({
     }
   );
 
-  // Nhả tay (hoặc bị huỷ): chốt thứ tự, thẻ bay vào ô của nó
+  // Released (or cancelled): commit the order, the card flies into its cell
   useAnimatedReaction(
     () => trackedId.value,
     (cur, prev) => {
@@ -343,7 +343,7 @@ export function Reorderable<T extends { id: string }>({
       const base = baseOrder.value;
       const finalOrder = cancelled.value ? base : hypOrder.value;
       hypOrder.value = finalOrder;
-      dragId.value = null; // từ đây ô tự trượt từ chỗ ngón tay vào đúng ô của nó
+      dragId.value = null; // from here the cell slides from the finger into its own cell
       if (windowed) scheduleOnRN(setDragging, null);
       scale.value = withSpring(1, LIFT_SPRING);
       lift.value = withTiming(0, { duration: 260 }, (finished) => {

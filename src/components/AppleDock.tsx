@@ -1,10 +1,10 @@
-// Dock kiểu Apple Music (Cài đặt → Kiểu dock → Apple Music), dựng theo trang thử "Seas – Dock kiểu Apple Music":
-//  - thanh tab kính hình viên thuốc + nút Tìm kiếm tròn tách riêng bên phải + mini player dạng viên thuốc nằm trên
-//  - chạm tab: vệt chọn trượt sang (giãn nhẹ rồi co lại)
-//  - giữ / kéo trên thanh: vệt chọn phồng thành kính lúp nổi lên, phóng to icon bên dưới, trượt theo tay, kéo nhanh thì giãn
-//    ngang dẹt dọc; thả tay hít vào tab gần nhất
-//  - cuộn trang xuống: thanh tab thu thành nút tròn (icon tab đang mở), mini player chui xuống nằm giữa; cuộn lên thì mở lại
-// Chỉ dùng khi màn hình dọc; xoay ngang thì App dùng AppleDockLand (AppleDockLand.tsx)
+// Apple Music-style dock (Settings → Dock style → Apple Music), built from the "Seas – Apple Music dock" test page:
+//  - glass pill tab bar + separate round Search button on the right + pill-shaped mini player above
+//  - tapping a tab: the selection slides over (stretches slightly then shrinks)
+//  - holding / dragging on the bar: the selection swells into a floating magnifier, enlarging the icon below, following the finger; fast drags stretch it
+//    wide and flat; release snaps to the nearest tab
+//  - scrolling down: the tab bar shrinks to a round button (open tab's icon), the mini player slides down into the middle; scrolling up opens it again
+// Portrait only; in landscape App uses AppleDockLand (AppleDockLand.tsx)
 import React, { useEffect, useRef, useState } from 'react';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -30,9 +30,9 @@ import { playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition'
 import { dockCollapse, setDockCollapsed } from './dockCollapse';
 
 export const AM = { M: 20, H: 62, GAP: 10, MH: 52, MGAP: 8, CH: 54 };
-// Khoảng cách từ mép dưới màn hình tới dock
+// Distance from the bottom edge of the screen to the dock
 export const amBottom = (insetBottom: number) => Math.max(14, insetBottom - 8);
-// Phần cuối trang cần chừa để mục cuối kéo lên được khỏi dock + mini player
+// Bottom space pages must leave so the last item can scroll clear of the dock + mini player
 export const amEndPadding = (insetBottom: number) => amBottom(insetBottom) + AM.H + AM.MGAP + AM.MH + 12 - insetBottom;
 
 const SNAP = { stiffness: 420, damping: 32, mass: 1 };
@@ -41,8 +41,8 @@ const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
 
 type Tab = Exclude<TabId, 'player'>;
 
-// Ô tab của hàng thật: ô nằm dưới kính lúp mờ đi (kính lúp đã hiện bản phóng to của nó) → kính trong suốt được mà
-// không bị thấy hai icon chồng nhau
+// The real row's tab cell: the cell under the magnifier fades (the magnifier already shows its enlarged version) → the glass can be clear
+// without showing two overlapping icons
 function BaseCell({ i, tw, lensX, lensOn, children }: { i: number; tw: number; lensX: SharedValue<number>; lensOn: SharedValue<number>; children: React.ReactNode }) {
   const st = useAnimatedStyle(() => {
     const d = Math.abs(i * tw - lensX.value) / (tw * 0.8);
@@ -75,7 +75,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const noRim = !hasLiquidGlass;
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
-  const reduced = useReducedMotion(); // iPhone bật "Giảm chuyển động": không giãn, không phồng, chỉ đổi vị trí / mờ
+  const reduced = useReducedMotion(); // iPhone "Reduce Motion" on: no stretch, no swell, only position / fade
   const { M, H, GAP, MH, MGAP } = AM;
   const bottom = amBottom(insets.bottom);
   const labels = theme.dock.labels;
@@ -89,7 +89,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const idx = tabs.indexOf(active as Tab);
   const shown = idx >= 0 ? idx : tabs.indexOf((lastRef.current ?? 'home') as Tab);
 
-  // ---- vệt chọn + kính lúp (mọi giá trị chạy trên luồng giao diện)
+  // ---- selection + magnifier (all values run on the UI thread)
   const pillX = useSharedValue(Math.max(0, idx) * tw);
   const pillSX = useSharedValue(1);
   const lensOn = useSharedValue(0);
@@ -98,7 +98,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const lensSY = useSharedValue(1);
   const lensIdx = useSharedValue(-1);
   const barPress = useSharedValue(1);
-  const down = useSharedValue(0); // ngón tay đang đặt trên thanh (1) — để "giữ yên" cũng bật kính lúp
+  const down = useSharedValue(0); // finger resting on the bar (1) — so "holding still" also shows the magnifier
   const startX = useSharedValue(0);
   const twV = useSharedValue(tw);
   const nV = useSharedValue(n);
@@ -113,8 +113,8 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     }
   }, [idx, tw]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // đổi tab → mở dock lại. Mở / đóng player thì KHÔNG: player thu về đúng chỗ viên mini player lúc mở — nếu dock
-  // tự giãn ra trong lúc player đang mở thì viên đã dời chỗ, player thu về chỗ cũ → còn sót một ảnh "ma" ở đó
+  // tab change → reopen the dock. Opening / closing the player does NOT: the player shrinks back to where the mini player pill was when opened — if the dock
+  // expanded while the player was open the pill would have moved, the player shrinks to the old spot → a leftover "ghost" image there
   const prevActive = useRef(active);
   useEffect(() => {
     const prev = prevActive.current;
@@ -133,7 +133,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   chooseRef.current = choose;
   const pick = (i: number, stretch: boolean) => chooseRef.current(i, stretch);
 
-  // Giữ yên ~170ms (không di ngón) cũng bật kính lúp: hẹn giờ một lần ở luồng JS, rồi bật trên luồng giao diện
+  // Holding still ~170 ms (finger not moving) also shows the magnifier: one timer on the JS thread, then enabled on the UI thread
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const armHold = () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
@@ -151,11 +151,11 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     lensX.value = withSpring(Math.max(0, Math.min((nV.value - 1) * w, x - 4 - w / 2)), LENS);
   }
 
-  // Cử chỉ trên thanh tab (luồng giao diện):
-  //  - chạm rồi nhấc = chọn tab (tap)
-  //  - kéo ngang quá 6px = kính lúp theo tay (pan); giữ yên ~170ms cũng bật kính lúp
-  //  - thả = hít vào tab gần nhất
-  // tapOk: lần chạm này là một cú chạm (không kéo) → được chọn tab dưới ngón tay
+  // Gestures on the tab bar (UI thread):
+  //  - touch then lift = select a tab (tap)
+  //  - horizontal drag past 6px = magnifier follows the finger (pan); holding still ~170 ms also shows the magnifier
+  //  - release = snap to the nearest tab
+  // tapOk: this touch is a tap (no drag) → the tab under the finger may be selected
   function release(x: number, tapOk: boolean) {
     'worklet';
     if (down.value !== 1) return;
@@ -164,7 +164,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     const w = twV.value;
     const i = Math.max(0, Math.min(nV.value - 1, Math.floor((x - 4) / w)));
     if (lensOn.value > 0.01) {
-      pillX.value = lensX.value; // vệt chọn hiện lại đúng chỗ kính lúp vừa thả
+      pillX.value = lensX.value; // the selection reappears exactly where the magnifier was released
       pillX.value = withSpring(i * w, SNAP);
       lensX.value = withSpring(i * w, LENS);
       lensOn.value = withSpring(0, LENS);
@@ -179,8 +179,8 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const begin = (x: number) => {
     'worklet';
     if (dockCollapse.value > 0.5) {
-      setDockCollapsed(false); // đang thu: chạm là mở dock ra
-      down.value = 2; // bỏ qua phần còn lại của lần chạm này
+      setDockCollapsed(false); // collapsed: a touch opens the dock
+      down.value = 2; // ignore the rest of this touch
       return;
     }
     if (down.value === 1) return;
@@ -192,7 +192,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   };
   const drag = usePanGesture({
     activeOffsetX: [-6, 6],
-    activeOffsetY: [-12, 12], // kéo dọc ra khỏi thanh cũng nhận (để thả tay còn dọn dẹp), nhưng không bật kính lúp
+    activeOffsetY: [-12, 12], // dragging vertically off the bar is still received (so release can clean up), but doesn't show the magnifier
     onBegin: (e) => {
       'worklet';
       begin(e.x);
@@ -207,11 +207,11 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
       const w = twV.value;
       lensX.value = withSpring(Math.max(0, Math.min((nV.value - 1) * w, e.x - 4 - w / 2)), LENS);
       if (!reduced) {
-        const st = Math.min(0.35, (Math.abs(e.velocityX) / 1000) * 0.22); // kéo nhanh: giãn ngang, dẹt dọc
+        const st = Math.min(0.35, (Math.abs(e.velocityX) / 1000) * 0.22); // fast drag: stretch wide, flatten vertically
         lensSX.value = withSpring(1 + st, { stiffness: 420, damping: 18 });
         lensSY.value = withSpring(1 - st * 0.55, { stiffness: 420, damping: 18 });
       }
-      // lướt qua tab khác: tách nhẹ một cái (chỉ lúc đổi ô, không phải mỗi khung hình)
+      // gliding over another tab: a small split (only when the cell changes, not every frame)
       const i = Math.max(0, Math.min(nV.value - 1, Math.floor((e.x - 4) / w)));
       if (i !== lensIdx.value) {
         if (lensIdx.value !== -1) scheduleOnRN(hapticTick);
@@ -224,7 +224,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     },
   });
   const tap = useTapGesture({
-    maxDuration: 1500, // giữ yên rồi nhấc (kính lúp đã bật) vẫn tính là chọn
+    maxDuration: 1500, // hold still then lift (magnifier shown) still counts as a selection
     onBegin: (e) => {
       'worklet';
       begin(e.x);
@@ -235,15 +235,15 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     },
     onFinalize: () => {
       'worklet';
-      // chạm bị huỷ (kéo đi chỗ khác / bị cử chỉ khác giành): trả thanh về như cũ
+      // touch cancelled (dragged away / taken by another gesture): restore the bar
       if (down.value === 2) down.value = 0;
     },
   });
   const gesture = useSimultaneousGestures(drag, tap);
 
-  // ---- kiểu chuyển động
-  // Thu / mở dock khi cuộn: KHÔNG đổi kích thước hay vị trí của cả khối (bắt tính lại bố cục mỗi khung hình) —
-  // chỉ lớp kính nền (không có nội dung bên trong) đổi bề rộng, hàng tab chỉ mờ đi, mini player chỉ dịch chuyển
+  // ---- motion styles
+  // Collapsing / expanding the dock on scroll does NOT change the whole block's size or position (forces a layout every frame) —
+  // only the background glass layer (no content inside) changes width, the tab row only fades, the mini player only moves
   const c = dockCollapse;
   // 11/12 (measured on a 16 Pro Max: every shrink / open of the dock lost ~40 frames; Software Mansion's rule: animating
   // width forces a layout pass on every frame — and here the resized views were glass, with its rim, shadow and blur).
@@ -277,7 +277,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     const s = 0.86 + 0.14 * lensOn.value;
     return { opacity: lensOn.value, transform: [{ translateX: lensX.value }, { scaleX: s * lensSX.value }, { scaleY: s * lensSY.value }] };
   });
-  // hàng tab trong kính lúp: trùng đúng vị trí hàng thật, rồi phóng to quanh tâm kính
+  // tab row inside the magnifier: exactly over the real row, then enlarged around the magnifier center
   const lensRow = useAnimatedStyle(() => {
     const k = 1 + (reduced ? 0 : 0.18) * lensOn.value;
     const lx = 4 + lensX.value - 5;
@@ -291,7 +291,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
   const searchPress = useSharedValue(1);
   const fullMW = W - M * 2;
   const colW = W - M * 2 - H * 2 - GAP * 2 + (hasSearch ? 0 : H + GAP);
-  const dropY = H + MGAP - (H - MH) / 2; // đầy đủ: nằm trên thanh; thu: hạ xuống ngang hàng thanh
+  const dropY = H + MGAP - (H - MH) / 2; // full: sits above the bar; collapsed: drops down level with the bar
   const pp = playerProgress;
   // two pills laid out once (11/12): the full-width one above the bar and the short one beside the round button.
   // The full one sinks and fades out, the short one settles in from above — no width changes, no text re-flow per frame
@@ -304,15 +304,15 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
     transform: [{ translateY: -dropY * (1 - c.value) }, { scale: miniPress.value }],
   }));
   const searchStyle = useAnimatedStyle(() => ({ transform: [{ scale: searchPress.value }] }));
-  // Theo độ mở của player (0 → 1): thanh tab + nút tìm kiếm trượt xuống khỏi màn hình, đóng thì trượt lên từ từ;
-  // viên mini player mờ đi ngay lúc đầu (ảnh bìa của nó chính là chỗ player nở ra), lúc thu về thì hiện lại ở đoạn cuối
+  // Follows player openness (0 → 1): the tab bar + search button slide off the bottom, closing slides them up gently;
+  // the mini player pill fades right at the start (its cover is where the player grows from), and reappears at the end of closing
   const sink = bottom + H + 24;
   const barsOut = useAnimatedStyle(() => ({
     opacity: interpolate(pp.value, [0, 0.7], [1, 0], 'clamp'),
     transform: [{ translateY: interpolate(pp.value, [0, 1], [0, sink]) }],
   }));
-  // Player nở ra từ CẢ viên mini player (như Apple Music): khung player = viên thuốc giãn ra, ảnh bìa bay riêng
-  // từ ô ảnh nhỏ lên chỗ ảnh lớn; đóng thì ngược lại, co về đúng hình viên thuốc
+  // The player grows from the WHOLE mini player pill (like Apple Music): the player frame = the pill expanding, the cover flies separately
+  // from the small image cell to the big image spot; closing reverses it, shrinking back to the pill shape
   const pillRef = useRef<ViewRef>(null);
   const artRefS = useRef<ViewRef>(null); // the short pill's own cover and frame
   const pillRefS = useRef<ViewRef>(null);
@@ -327,7 +327,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
       });
     });
   };
-  // nhấn: phản hồi ngay lúc chạm (không đợi nhấc tay)
+  // press: respond right on touch (don't wait for lift)
   const squish = (sv: typeof miniPress, k: number, onIn?: () => void) => ({
     onPressIn: () => {
       onIn?.();
@@ -410,7 +410,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
                 lensStyle,
               ]}
             >
-              {/* kính lúp là kính trong thật (Liquid Glass trong), không phủ màu đục */}
+              {/* the magnifier is real clear glass (clear Liquid Glass), no opaque tint */}
               <GlassFill radius={lh / 2} solid={0} slab dock chrome noRim={noRim} />
               <Animated.View style={[styles.row, { left: 0, top: 0, width: fullW, height: H, transformOrigin: 'left top' }, lensRow]}>
                 {tabs.map((id) => (
@@ -421,7 +421,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
           </Animated.View>
         </Animated.View>
 
-        {/* nút tìm kiếm tròn tách riêng */}
+        {/* separate round search button */}
         {hasSearch && (
           <Animated.View pointerEvents="box-none" style={[styles.abs, { right: M, bottom: 0, width: H, height: H }, barsOut]}>
           <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: H / 2 }, glassShadow(1, light), searchStyle]}>
@@ -437,7 +437,7 @@ export function AppleDock({ active, onChange, onOpenPlayer, hidden }: { active: 
             <Pressable
               testID="dock-search"
               onPress={() => {
-                // giống dock Seas: sang trang Tìm kiếm và bật luôn ô tìm kiếm (lịch sử trượt xuống, bàn phím hiện)
+                // like the Seas dock: go to Search and open the search field right away (history slides down, keyboard shows)
                 onChange('search');
                 // no keyboard on arrival (08/12): Search opens on its discover page; tap the field to type
                 void requestSearchFocus;
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   row: { position: 'absolute', left: 4, top: 0, bottom: 0, flexDirection: 'row' },
   pill: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: 999 },
   lens: { position: 'absolute', top: -5, borderRadius: 999, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
-  // ảnh bìa lùi vào trong: mép trái viên thuốc là nửa vòng tròn, sát quá thì góc ảnh chạm vào đường cong
+  // cover inset: the pill's left edge is a half circle, too close and the image corner hits the curve
   miniRow: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 6, gap: 10 },
   miniArt: { width: 36, height: 36, borderRadius: 8, overflow: 'hidden' },
   miniBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },

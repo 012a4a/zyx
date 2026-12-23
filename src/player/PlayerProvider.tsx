@@ -15,28 +15,28 @@ import { engineOn, flog, fxPrefetch, fxTick, getLiveRate, setFxResolver } from '
 import { startAutoDownload } from '../data/autoDownload';
 import { isSoundcloud, searchSoundcloud, soundcloudRelated, soundcloudStreamUrl } from '../music/soundcloud';
 import { archiveRelated, archiveUrl, isArchive } from '../music/archive';
-import './crossfade'; // nạp cài đặt Chuyển bài mượt
+import './crossfade'; // load the crossfade setting
 import { bgStats, checkFrameLoop } from '../data/applog';
 import { noteListen, suggestNext, type SuggestReason } from '../music/recommend';
 import { useTheme } from '../theme/ThemeProvider';
 import { makeT } from '../i18n';
 
-// ---- Link phát của từng bài, lấy sẵn trước khi cần
-// Ở chế độ nền (tắt màn hình), iPhone chỉ cho app chạy tiếp khi đang PHÁT âm thanh. Hết bài mà phải đợi vài giây lấy link
-// bài sau (gọi mạng) thì lúc đó im lặng → iOS cho app "ngủ" → bài sau không bao giờ phát (nghe được 1 bài rồi tắt).
-// Vì vậy bài sau được lấy link sẵn trong lúc bài hiện tại đang phát: hết bài là phát ngay, không có khoảng im lặng.
-const URL_TTL = 3 * 60 * 60 * 1000; // link YouTube hết hạn sau ~6 tiếng, giữ 3 tiếng cho chắc
+// ---- Each song's playback link, fetched ahead of time
+// In the background (screen off), the iPhone only lets the app keep running while it's PLAYING audio. If a song ends and we wait seconds for the next
+// song's link (network call), there's silence → iOS puts the app to "sleep" → the next song never plays (one song then stops).
+// So the next song's link is fetched while the current one plays: the song ends and the next plays right away, no silence.
+const URL_TTL = 3 * 60 * 60 * 1000; // YouTube links expire after ~6 hours, keep 3 hours to be safe
 const urlCache = new Map<string, { url: string; at: number }>();
 const SC_TTL = 4 * 60 * 1000; // SoundCloud stream links last only minutes
 const ttlOf = (id: string) => (isSoundcloud(id) ? SC_TTL : URL_TTL);
 const urlPending = new Map<string, Promise<string>>();
 function resolveUrl(id: string): Promise<string> {
-  const local = localUri(id); // bài đã tải về máy: phát thẳng từ file
+  const local = localUri(id); // downloaded song: play straight from the file
   if (local) return Promise.resolve(local);
   const c = urlCache.get(id);
   if (c && Date.now() - c.at < ttlOf(id)) return Promise.resolve(c.url);
   const pending = urlPending.get(id);
-  if (pending) return pending; // đang lấy dở (vd. lấy sẵn) thì dùng chung, không gọi lần hai
+  if (pending) return pending; // already being fetched (e.g. prefetch): share it, don't call twice
   if (isArchive(id)) return Promise.resolve(archiveUrl(id)); // a plain MP3 on archive.org
   if (isSoundcloud(id)) {
     const sc = soundcloudStreamUrl(id)
@@ -49,7 +49,7 @@ function resolveUrl(id: string): Promise<string> {
     urlPending.set(id, sc);
     return sc;
   }
-  // muxed=true: link mp4 có hình, iPhone phát được (link chỉ âm thanh bị lỗi trên iOS)
+  // muxed=true: mp4 link with video, the iPhone plays it (audio-only links failed on iOS)
   const job = ytmusic()
     .getAudio(id, undefined, true)
     .then((a) => {
@@ -81,7 +81,7 @@ async function soundcloudStandIn(t: { title: string; artist?: string; duration?:
   flog(`YouTube refused → playing "${hit.title}" from SoundCloud`, 'music');
   return s.url;
 }
-// Link đã có sẵn chưa (không gọi mạng): dùng để xếp bài trước vào trình phát cho nút Bài trước ở màn hình khoá
+// Whether the link is already available (no network call): used to queue the previous song in the player for the lock screen Previous button
 function cachedUrl(id: string): string | null {
   const local = localUri(id);
   if (local) return local;
@@ -97,9 +97,9 @@ const IDLE: Track = { id: 'none', title: '', artist: '', color: '#333333', durat
 
 export type Repeat = 'off' | 'all' | 'one';
 
-// Một bài trong hàng đợi. qid là mã riêng của lần xếp hàng này (cùng một bài thêm 2 lần vẫn phân biệt được).
-// auto = bài do app tự thêm (radio khi hết hàng đợi).
-// ctx = bài này được phát từ đâu (playlist, album, mix...), để ghi vào lịch sử nghe.
+// A song in the queue. qid is this queue entry's own id (the same song added twice is still distinguishable).
+// auto = a song the app added itself (radio when the queue runs out).
+// ctx = where this song was played from (playlist, album, mix...), for the listening history.
 // auto: added by suggestions (not chosen by the user); why: reason shown in the Queue for suggested songs
 export type QueueItem = Track & { qid: string; auto?: boolean; why?: SuggestReason; ctx: PlayContext };
 let qidSeq = 0;
@@ -139,25 +139,25 @@ function smartPick(q: QueueItem[], cur: number): number {
   return pool[pool.length - 1];
 }
 const AUTOPLAY_KEY = 'zyx:autoplay';
-// Phiên nghe gần nhất (hàng đợi, bài đang phát, đang nghe tới giây nào, trộn/lặp) để mở lại app nghe tiếp
+// The last listening session (queue, playing song, position, shuffle/repeat) to resume on app reopen
 const SESSION_KEY = 'zyx:session';
-const SESSION_MAX = 300; // lưu tối đa 300 bài quanh bài đang phát
+const SESSION_MAX = 300; // save at most 300 songs around the playing one
 type SavedSession = { queue: QueueItem[]; index: number; position: number; shuffle: boolean; repeat: Repeat };
 
-// Thông tin bài cho màn hình khoá / thông báo nhạc chạy nền.
-// Ảnh: lấy bản lớn (600px). Trước đây đưa thẳng ảnh nhỏ của danh sách (60–120px) nên ảnh trên thông báo bị mờ
+// Song info for the lock screen / background music notification.
+// Image: take the big version (600px). Before the small list image (60–120px) was passed directly so the notification image was blurry
 const nowPlayingMeta = (t: Track) => ({ title: t.title, artist: t.artist, artworkUrl: t.thumb ? bigThumb(t.thumb, 600) : undefined });
 
-// Còn mạng không: hỏi một địa chỉ siêu nhẹ của Google (trả về rỗng), quá 3 giây coi như mất mạng
+// Still online: ping a tiny Google address (returns empty), over 3 seconds counts as offline
 
 interface PlayerContextValue {
   track: Track;
   isPlaying: boolean;
-  duration: number; // tổng giây
+  duration: number; // total seconds
   loading: boolean;
   togglePlay: () => void;
   pause: () => void; // stop playback if it is playing, without logging it as a user action (used by the app lock)
-  failed: boolean; // bài hiện tại không lấy được link phát (bấm nút phát để thử lại)
+  failed: boolean; // couldn't get a playback link for the current song (tap play to retry)
   next: () => void;
   prev: () => void;
   seekTo: (seconds: number) => void;
@@ -166,22 +166,22 @@ interface PlayerContextValue {
   toggleShuffle: () => void;
   cycleRepeat: () => void;
   liked: Set<string>;
-  toggleLike: (id: string, t?: Track) => void; // t: thông tin bài (khi bài không nằm trong hàng đợi)
-  // ctx: phát từ đâu (để hiện ở mục Recent). Bỏ trống = bài lẻ.
+  toggleLike: (id: string, t?: Track) => void; // t: song info (when the song isn't in the queue)
+  // ctx: where it was played from (shown under Recent). Empty = single song.
   playTrack: (t: Track, list?: Track[], ctx?: PlayContext) => void;
-  // Hàng đợi
+  // Queue
   queue: QueueItem[];
-  index: number; // vị trí bài đang phát trong queue
-  playNext: (t: Track) => void; // chèn ngay sau bài đang phát
-  addToQueue: (t: Track) => void; // thêm vào cuối phần người dùng tự thêm (trước các bài radio)
+  index: number; // position of the playing song in the queue
+  playNext: (t: Track) => void; // insert right after the playing song
+  addToQueue: (t: Track) => void; // add to the end of the user-added part (before the radio songs)
   removeFromQueue: (qid: string) => void;
-  reorderUpNext: (qids: string[]) => void; // thứ tự mới của các bài phía sau bài đang phát
+  reorderUpNext: (qids: string[]) => void; // new order of the songs after the playing one
   jumpTo: (qid: string) => void;
-  autoplay: boolean; // hết hàng đợi thì tự phát bài liên quan
+  autoplay: boolean; // when the queue runs out, play related songs automatically
   setAutoplay: (v: boolean) => void;
   radioLoading: boolean;
   loadMoreSuggestions: () => void; // Queue scrolled to the bottom: add the next batch of suggestions
-  // Phần dưới dùng cho kéo thả / hợp nhất / tách dock và mini player
+  // The rest is for dragging / merging / detaching the dock and mini player
   dockRef: React.RefObject<ViewRef | null>;
   playerRef: React.RefObject<ViewRef | null>;
   emergeFrom: { cx: number; cy: number } | null;
@@ -189,18 +189,18 @@ interface PlayerContextValue {
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
-// Thời gian đã phát nằm riêng một chỗ: nó đổi liên tục (vài lần mỗi giây). Trước đây nằm chung với mọi thứ khác
-// nên mỗi lần đổi là cả app (mọi màn hình dùng usePlayer) vẽ lại → tụt khung hình khi đang phát nhạc.
-// Giờ chỉ thanh tiến trình đọc nó (useProgress)
+// Played time lives on its own: it changes constantly (several times per second). Before it lived with everything else
+// so each change redrew the whole app (every screen using usePlayer) → dropped frames while music played.
+// Now only the progress bar reads it (useProgress)
 const ProgressContext = createContext(0);
-// Đồng hồ phát nhạc phía JS: lần báo gần nhất của trình phát (thời gian, lúc báo, đang phát?).
-// Lời bài hát nội suy từ đây thay vì hỏi thẳng trình phát 12 lần/giây (hỏi trình phát có lúc bị chặn cả giây
-// khi đang nạp bài dài → luồng JS đứng hình)
+// JS-side playback clock: the player's last report (time, when reported, playing?).
+// Lyrics interpolate from here instead of asking the player 12 times/second (asking the player sometimes blocked for a whole second
+// while loading a long song → JS thread froze)
 export const playClock = { t: 0, at: 0, playing: false };
 
-// Kho trạng thái phát nhạc để màn hình "chọn" đúng phần mình cần (usePlayerPick).
-// usePlayer() kiểu cũ làm màn hình vẽ lại mỗi khi BẤT KỲ thứ gì đổi (hàng chờ, đang tải, trộn bài...);
-// usePlayerPick('track', 'playTrack') chỉ vẽ lại khi đúng hai thứ đó đổi
+// Playback state store so screens "pick" just the part they need (usePlayerPick).
+// The old usePlayer() redraws a screen whenever ANYTHING changes (queue, loading, shuffle...);
+// usePlayerPick('track', 'playTrack') only redraws when exactly those two change
 type Store = { value: PlayerContextValue | null; listeners: Set<() => void>; subscribe: (l: () => void) => () => void };
 function makeStore(): Store {
   const st: Store = {
@@ -215,7 +215,7 @@ function makeStore(): Store {
 }
 const StoreContext = createContext<Store | null>(null);
 
-// Trạng thái đang kéo dock/mini player tách riêng: nó đổi liên tục lúc kéo, để chung thì cả app vẽ lại theo từng cử động ngón tay
+// Dock/mini player drag state is separate: it changes constantly while dragging, sharing it would redraw the whole app on every finger move
 interface DragContextValue {
   drag: DragState | null;
   setDrag: (d: DragState | null) => void;
@@ -227,7 +227,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [index, setIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
-  bgStats.renders++; // đếm số lần vẽ lại (nhật ký nền)
+  bgStats.renders++; // count redraws (background log)
   const [duration, setDuration] = useState(0);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -242,27 +242,27 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const dockRef = useRef<ViewRef>(null);
   const playerRef = useRef<ViewRef>(null);
 
-  // Bản sao dùng trong callback để không bị đọc giá trị cũ
+  // Copies used in callbacks to avoid reading stale values
   const queueRef = useRef<QueueItem[]>([]);
   const indexRef = useRef(0);
   const loadingRef = useRef(false);
-  const endedFor = useRef(-1); // lần tải nào đã báo hết bài rồi, tránh nhảy bài hai lần
-  const reqId = useRef(0); // chống chạy lộn khi bấm bài liên tục
+  const endedFor = useRef(-1); // which load already reported song end, avoids skipping twice
+  const reqId = useRef(0); // guards against races when tapping songs rapidly
   const shuffleRef = useRef(false);
-  // Đang trộn bài: bài kế tiếp được chọn sẵn (để lấy link trước), tới lúc chuyển bài thì dùng đúng bài đó
+  // Shuffling: the next song is picked ahead (to fetch its link early), and that exact song is used at the switch
   const shuffleNext = useRef<{ from: number; to: number } | null>(null);
   const repeatRef = useRef<Repeat>('off');
   const advanceRef = useRef<(auto: boolean) => void>(() => {});
   const autoplayRef = useRef(true);
   const radioBusy = useRef<Promise<boolean> | null>(null);
-  // Mở lại app: hàng đợi cũ đã hiện lại nhưng CHƯA nạp nhạc (bấm phát mới nạp, rồi tua tới chỗ đang nghe dở)
+  // App reopened: the old queue is shown again but music is NOT loaded yet (loads on play, then seeks to where you left off)
   const needsLoad = useRef(false);
   const resumeAt = useRef(0);
   const pendingSeek = useRef<{ qid: string; at: number } | null>(null);
   const goToRef = useRef<(i: number) => void>(() => {});
-  const skipStreak = useRef(0); // số bài hỏng (đã xoá / riêng tư) bị bỏ qua liên tiếp
+  const skipStreak = useRef(0); // number of broken songs (deleted / private) skipped in a row
 
-  // Đổi hàng đợi: luôn cập nhật cả bản sao (ref) lẫn state
+  // Change the queue: always update both the copy (ref) and the state
   const commitQueue = useCallback((q: QueueItem[], i = indexRef.current) => {
     queueRef.current = q;
     indexRef.current = i;
@@ -270,7 +270,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setIndex(i);
   }, []);
 
-  // Nhớ lựa chọn tự phát
+  // Remember the autoplay choice
   useEffect(() => {
     AsyncStorage.getItem(AUTOPLAY_KEY)
       .then((v) => {
@@ -296,16 +296,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [language]);
   const track = queue[index] ?? idleTrack;
 
-  // Canh nhạc bị đứng (xem phần "Lưới an toàn" ở dưới). Khai báo trước load() để load() đặt lại được
+  // Watch for stalled music (see "Safety net" below). Declared before load() so load() can reset it
   const stallRef = useRef({ t: -1, at: 0 });
-  const loadAtRef = useRef(0); // lúc vừa đưa link vào trình phát (0 = không chờ bài nào nạp)
+  const loadAtRef = useRef(0); // when the link was just handed to the player (0 = not waiting for any load)
   const load = useCallback(async (t: QueueItem) => {
     if (!musicSupported) return;
     needsLoad.current = false;
     if (pendingSeek.current && pendingSeek.current.qid !== t.qid) pendingSeek.current = null;
     const id = ++reqId.current;
     loadingRef.current = true;
-    // Tải trước ảnh bìa lớn để lúc mở player ảnh đã sẵn, không bị giật
+    // Preload the big cover so it's ready when the player opens, no jerk
     if (t.thumb && musicSupported) ExpoImage.prefetch(bigThumb(t.thumb, 1200), 'memory-disk').catch(() => {});
     setLoading(true);
     setFailed(false);
@@ -313,7 +313,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setProgress(0);
     setDuration(t.duration);
     const t0 = Date.now();
-    // Bài mới: đồng hồ "đứng im" tính lại từ đầu (trước đây còn giữ mốc từ lúc mở app → vừa bấm bài đã báo đứng im 12s)
+    // New song: the "stalled" clock restarts (before it kept the mark from app launch → tapping a song immediately reported a 12 s stall)
     stallRef.current = { t: -1, at: t0 };
     loadAtRef.current = 0;
     flog(`loading: ${t.title}${t.artist ? ` — ${t.artist}` : ''}`, 'music');
@@ -338,9 +338,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (id === reqId.current) showToast('player.scStandIn');
         uri = alt;
       }
-      if (id !== reqId.current) return; // đã bấm bài khác
+      if (id !== reqId.current) return; // another song was tapped
       flog(`got link after ${Date.now() - t0}ms${uri.startsWith('file:') ? ' (downloaded song)' : ''}`, 'music');
-      // Bài ngay trước trong hàng đợi (nếu đã có link) cũng được xếp vào trình phát, để nút Bài trước ở màn hình khoá dùng được
+      // The song right before in the queue (if its link is ready) is also queued in the player, so the lock screen Previous button works
       const q = queueRef.current;
       const k = q.findIndex((x) => x.qid === t.qid);
       const before = k > 0 ? q[k - 1] : null;
@@ -349,17 +349,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       loadAtRef.current = Date.now();
       skipStreak.current = 0;
       stallRef.current = { t: -1, at: loadAtRef.current };
-      // Màn hình khoá / thanh thông báo (Android: cần cái này để nhạc chạy nền lâu dài)
+      // Lock screen / notification bar (Android: needed for long background playback)
       audio().showNowPlaying(nowPlayingMeta(t));
-      // Ghi lịch sử nghe sau khi bài đã phát được vài giây (bấm lướt qua nhiều bài liên tục thì không ghi:
-      // mỗi lần ghi làm Home / Thư viện tính lại, lướt nhanh 10 bài là khựng cả mấy giây)
+      // Write listening history after the song has played a few seconds (skimming through many songs doesn't log them:
+      // each write makes Home / Library recompute, skimming 10 songs fast stalled for several seconds)
       setTimeout(() => {
         if (id === reqId.current) recordPlay({ ...t, duration: t.duration }, t.ctx);
       }, 4000);
     } catch (e) {
       console.warn('Could not play', t.title, e);
-      // Bài đã bị xoá / riêng tư trên YouTube: báo rõ và tự sang bài kế trong hàng đợi (tối đa bằng độ dài hàng đợi, tránh
-      // lặp mãi khi cả danh sách đều hỏng)
+      // Song deleted / private on YouTube: say so clearly and move to the next song in the queue (at most the queue length, to avoid
+      // looping forever when the whole list is broken)
       if (id === reqId.current && (e as { unavailable?: boolean })?.unavailable) {
         const q = queueRef.current;
         const k = q.findIndex((x) => x.qid === t.qid);
@@ -373,7 +373,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
         showToast('player.unavailable');
       }
-      // Mất mạng: tự chuyển sang bài kế tiếp ĐÃ TẢI VỀ trong hàng đợi (nếu có), không thì báo cho người dùng biết
+      // Offline: automatically move to the next DOWNLOADED song in the queue (if any), otherwise tell the user
       if (id === reqId.current && !(await isOnline()) && id === reqId.current) {
         const q = queueRef.current;
         const k = q.findIndex((x) => x.qid === t.qid);
@@ -400,8 +400,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Bấm Bài sau / Bài trước liên tục: giao diện đổi bài ngay, nhưng chỉ nạp nhạc bài cuối cùng khi ngừng bấm ~0,3s.
-  // (Trước đây mỗi lần bấm đều nạp bài, ghi lịch sử, đổi màn hình khoá... → bấm nhanh là luồng JS khựng tới 8 giây)
+  // Tapping Next / Previous repeatedly: the UI changes song right away, but only the last song's music loads after ~0.3 s of no taps.
+  // (Before, each tap loaded the song, wrote history, updated the lock screen... → fast taps stalled the JS thread up to 8 seconds)
   const lastGo = useRef(0);
   const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const goTo = useCallback(
@@ -421,7 +421,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         load(q[n]);
         return;
       }
-      ++reqId.current; // bỏ lần tải đang dở của bài vừa lướt qua
+      ++reqId.current; // drop the in-progress load of the song just skimmed past
       loadingRef.current = true;
       setLoading(true);
       goTimer.current = setTimeout(() => {
@@ -460,7 +460,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     (t: Track) => {
       const q = queueRef.current;
       if (q.length === 0) return playTrack(t);
-      // Giống Spotify: bài tự thêm vào nằm trước các bài radio app tự nối
+      // Like Spotify: user-added songs go before the radio songs the app appends
       const i = indexRef.current;
       let at = q.findIndex((x, k) => k > i && x.auto);
       if (at < 0) at = q.length;
@@ -474,7 +474,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const q = queueRef.current;
       const k = q.findIndex((x) => x.qid === qid);
       const i = indexRef.current;
-      if (k < 0 || k === i) return; // không xoá bài đang phát
+      if (k < 0 || k === i) return; // don't remove the playing song
       commitQueue(
         q.filter((x) => x.qid !== qid),
         k < i ? i - 1 : i
@@ -490,7 +490,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const byId = new Map(q.map((x) => [x.qid, x]));
       const head = q.slice(0, i + 1);
       const moved = qids.map((id) => byId.get(id)).filter((x): x is QueueItem => !!x && !head.includes(x));
-      // Bài nào không có trong danh sách mới (phòng hờ) thì giữ ở cuối
+      // Songs missing from the new list (just in case) stay at the end
       const rest = q.slice(i + 1).filter((x) => !qids.includes(x.qid));
       commitQueue([...head, ...moved, ...rest]);
     },
@@ -558,7 +558,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (autoplayRef.current && repeatRef.current === 'off') extendRadio();
   }, [extendRadio]);
 
-  // Sắp hết hàng đợi thì lấy sẵn bài liên quan, để chuyển bài không phải chờ
+  // Near the end of the queue, fetch related songs ahead so the switch doesn't wait
   useEffect(() => {
     if (!autoplay || repeat !== 'off' || queue.length === 0) return;
     // 4 songs left (song 6 of a batch of 10): get the next batch ready so it never runs dry.
@@ -570,9 +570,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [index, queue.length, autoplay, repeat, extendRadio]);
 
-  // Bài sẽ phát tiếp: lấy sẵn link rồi xếp ngay sau bài đang phát trong trình phát. Nhờ vậy:
-  //  - hết bài là chuyển ngay, kể cả khi tắt màn hình (không có khoảng im lặng để iPhone cho app "ngủ")
-  //  - nút Bài sau ở màn hình khoá / Dynamic Island dùng được
+  // The song that plays next: fetch its link ahead and queue it right after the playing song in the player. So:
+  //  - the song ends and switches immediately, even with the screen off (no silence for the iPhone to put the app to "sleep")
+  //  - the Next button on the lock screen / Dynamic Island works
   const offline = useOfflineState();
   const offlineRef = useRef(offline);
   offlineRef.current = offline;
@@ -585,7 +585,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       shuffleNext.current = { from: index, to: n };
       return queue[n];
     }
-    // Offline: bài sau là bài ĐÃ TẢI gần nhất phía sau (bài chưa tải không phát được, bỏ qua luôn)
+    // Offline: the next song is the nearest DOWNLOADED song after (undownloaded songs can't play, skip them)
     if (offline) {
       for (let j = 1; j < queue.length; j++) {
         const c = index + j;
@@ -662,10 +662,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       audio().setNext(null);
       return;
     }
-    fxPrefetch(nextTrackId); // Chế độ âm thanh đang bật: tải trước file bài sau
+    fxPrefetch(nextTrackId); // Audio mode on: preload the next song's file
     const items = next2Item ? [nextItem, next2Item] : [nextItem];
-    // App đang mở: đợi bài hiện tại chạy được một chút rồi mới lấy link bài sau (không tranh mạng với bài đang mở).
-    // App ở nền (màn hình khoá): lấy ngay, để nút Bài sau ở màn hình khoá dùng được
+    // App open: wait until the current song has played a bit before fetching the next link (don't compete for the network with the song just opened).
+    // App in background (lock screen): fetch right away, so the lock screen Next button works
     const run = (why: string) => queueUpcomingRef.current(curQid, items, why);
     if (AppState.currentState !== 'active') {
       run('app in background');
@@ -684,7 +684,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   }, [curQid, nextQid, nextTrackId, next2Qid, loading]);
 
-  // auto=true: bài tự hết; auto=false: người dùng bấm Next
+  // auto=true: the song ended by itself; auto=false: the user tapped Next
   const advance = useCallback(
     (auto: boolean) => {
       const q = queueRef.current;
@@ -706,14 +706,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       const atEnd = cur === q.length - 1;
       if (atEnd && repeatRef.current !== 'all' && autoplayRef.current) {
-        // Hết hàng đợi: nối bài liên quan rồi phát tiếp. Không lấy được thì bấm Next quay về đầu, còn tự hết thì dừng.
+        // Queue ran out: append related songs and keep playing. If that fails, Next goes back to the start, while an auto end stops.
         extendRadio().then((ok) => {
           if (ok) goTo(indexRef.current + 1);
           else if (!auto) goTo(0);
         });
         return;
       }
-      if (auto && repeatRef.current === 'off' && atEnd) return; // hết hàng chờ thì dừng
+      if (auto && repeatRef.current === 'off' && atEnd) return; // queue finished: stop
       goTo(cur + 1);
     },
     [goTo, extendRadio]
@@ -732,10 +732,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const cycleRepeat = useCallback(() => {
     repeatRef.current = repeatRef.current === 'off' ? 'all' : repeatRef.current === 'all' ? 'one' : 'off';
     setRepeat(repeatRef.current);
-    // Lặp một bài: để chính trình phát lặp, chắc chắn hơn tự tua về đầu
+    // Repeat one: let the player itself loop, more reliable than seeking back to the start
     if (musicSupported) audio().setLoopOne(repeatRef.current === 'one');
   }, []);
-  // Thả tim: lưu vào máy (SQLite) để tắt app mở lại vẫn còn, và để có playlist Liked Songs
+  // Like: save on the device (SQLite) so it survives app restarts, and to have the Liked Songs playlist
   const likedRef = useRef(liked);
   likedRef.current = liked;
   const toggleLike = useCallback((id: string, track?: Track) => {
@@ -772,7 +772,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!musicSupported || queueRef.current.length === 0) return;
     flog('tapped play / pause in the app', 'music');
     userToggleAt.current = Date.now();
-    // Hàng đợi khôi phục từ lần mở app trước: nạp bài rồi tua tới chỗ đang nghe dở
+    // Queue restored from the last session: load the song then seek to where you left off
     if (needsLoad.current) {
       const cur = queueRef.current[indexRef.current];
       if (!cur) return;
@@ -780,7 +780,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       load(cur);
       return;
     }
-    // Bài trước đó không phát được: bấm phát là thử tải lại
+    // The previous song couldn't play: tapping play retries loading it
     if (failedRef.current) {
       const cur = queueRef.current[indexRef.current];
       if (cur) load(cur);
@@ -803,7 +803,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const seekTo = useCallback((s: number) => {
     if (!musicSupported || queueRef.current.length === 0) return;
-    // Chưa nạp bài (vừa mở lại app): chỉ nhớ chỗ muốn nghe, bấm phát sẽ tua tới đó
+    // Song not loaded yet (app just reopened): just remember the wanted position, play will seek there
     if (needsLoad.current) {
       resumeAt.current = Math.max(0, s);
       setProgress(resumeAt.current);
@@ -815,12 +815,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const lastPst = useRef('');
-  // Lưới an toàn khi nhạc tự đứng:
-  //  - bài đã nạp, trình phát đang "phát" (hoặc đang chờ tải) mà thời gian không nhích suốt 12 giây → link bị ngắt / hết hạn
-  //  - đưa link vào rồi mà 25 giây vẫn chưa nạp xong
-  // → lấy link mới rồi phát tiếp đúng chỗ đang nghe.
-  // Chạy cả khi có báo trạng thái lẫn mỗi 3 giây (lúc kẹt thật, trình phát không báo gì nữa nên chỉ dựa vào báo là không bắt được).
-  // Chưa nạp bài (vừa mở app, chưa bấm phát) thì không tính.
+  // Safety net when music stalls on its own:
+  //  - the song is loaded, the player is "playing" (or waiting to load) but the time hasn't moved for 12 seconds → link cut / expired
+  //  - the link was handed over but still hasn't loaded after 25 seconds
+  // → fetch a new link and continue from the current position.
+  // Runs both on status reports and every 3 seconds (when truly stuck, the player stops reporting so relying on reports alone misses it).
+  // Not counted when no song is loaded (just opened the app, play not tapped yet).
   const checkStallRef = useRef(() => {});
   checkStallRef.current = () => {
     const s = lastStatus.current;
@@ -855,7 +855,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         pendingSeek.current = null;
         flog(`player status is for another song (${s.qid ?? '?'} ≠ ${cur.qid}) → reloading from the start, no seek`, 'music');
       }
-    } // chưa nạp thì giữ chỗ nghe dở cũ (nếu có)
+    } // not loaded: keep the old resume position (if any)
     load(cur);
   };
   useEffect(() => {
@@ -864,7 +864,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(id);
   }, []);
   const listenRef = useRef<{ id: string | null; secs: number; t: number }>({ id: null, secs: 0, t: 0 });
-  // Xuống nền / tắt app: ghi tạm số giây đã nghe của bài đang phát (lỡ app bị tắt hẳn)
+  // Going to background / closing the app: save the seconds listened for the playing song (in case the app gets killed)
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       const L = listenRef.current;
@@ -878,7 +878,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // Where the song was when it was paused (cleared by any seek or song change)
   const pausedAt = useRef<{ qid: string | null; t: number } | null>(null);
   const loadStartedAt = useRef(0); // when the current song started loading
-  // Theo dõi trạng thái thật của trình phát
+  // Track the player's real state
   useEffect(() => {
     if (!musicSupported) return;
     setFxResolver(resolveUrl);
@@ -890,18 +890,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     startAutoDownload(); // liked songs download on Wi-Fi (Settings › Listening)
     const p = audio().getPlayer();
     const sub = p.addListener('playlistStatusUpdate', (s) => {
-      // Nghe tiếp từ lần trước: bài đã nạp xong thì tua tới chỗ đang nghe dở
+      // Resume from last time: once the song has loaded, seek to where you left off
       const ps = pendingSeek.current;
       if (ps && s.isLoaded && s.duration > 0 && queueRef.current[indexRef.current]?.qid === ps.qid) {
         pendingSeek.current = null;
-        // Lần trước nghe gần hết bài (còn < 8s) thì nghe lại từ đầu, không tua tới sát cuối rồi hết bài ngay
+        // If last time you were near the end of the song (< 8 s left), start over instead of seeking near the end and finishing immediately
         if (ps.at > 0.5 && ps.at < s.duration - 8) {
           const curTitle = queueRef.current[indexRef.current]?.title ?? '?';
           flog(`auto seek (resume / new link) ${curTitle} [${ps.qid}]: ${s.currentTime.toFixed(1)} → ${ps.at.toFixed(1)}s`, 'music');
           p.seekTo(ps.at).catch(() => {});
         } else if (ps.at >= s.duration - 8) flog(`stopped at ${ps.at.toFixed(1)}s (near the end) → playing from the start`, 'music');
       }
-      // Nhật ký (dò lỗi "nhạc tự dừng"): ghi mỗi lần đổi giữa phát / dừng / đang chờ tải
+      // Log (debugging "music stops by itself"): write each change between playing / paused / waiting to load
       const pst = `${s.playing ? 'playing' : 'paused'}${s.isBuffering ? '+buffering' : ''}${s.isLoaded ? '' : '+not loaded'}`;
       if (pst !== lastPst.current) {
         flog(`player: ${lastPst.current || '-'} → ${pst} at ${s.currentTime.toFixed(1)}/${(s.duration ?? 0).toFixed(1)}s (${queueRef.current[indexRef.current]?.title ?? '?'})`, 'music');
@@ -909,8 +909,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       bgStats.status++;
       setIsPlaying(s.playing);
-      // App ở nền: không cập nhật thanh thời gian / lời bài hát (không ai thấy) — trước đây cả player vẽ lại mỗi 0,5 giây
-      // ngay cả khi tắt màn hình, cộng dồn làm iOS tắt app vì dùng CPU quá mức (cpu_resource_fatal)
+      // App in background: don't update the progress bar / lyrics (no one sees them) — before the whole player redrew every 0.5 s
+      // even with the screen off, adding up until iOS killed the app for excessive CPU use (cpu_resource_fatal)
       // While the next song is loading, the player still reports the OLD song: keep its time out of the progress (the
       // saved session would pair the new song with the old song's second, and the new song's bar would show it)
       if (!loadingRef.current) progressRef.current = s.currentTime;
@@ -946,12 +946,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       }
       lastStatus.current = { playing: s.playing, isBuffering: s.isBuffering, isLoaded: s.isLoaded, currentTime: s.currentTime, qid: qidNow };
-      if (s.isLoaded) loadAtRef.current = 0; // bài đã nạp xong
+      if (s.isLoaded) loadAtRef.current = 0; // the song finished loading
       checkStallRef.current();
-      // Chế độ âm thanh (8D / Phòng hoà nhạc) bám theo trình phát chính
+      // Audio mode (8D / Concert hall) follows the main player
       fxTick(queueRef.current[indexRef.current]?.id ?? null, s.playing, s.currentTime, s.duration ?? 0, s.isBuffering);
       // Last.fm logging (Seas, off unless turned on in Settings)
-      // Chuyển bài mượt (crossfade 6 giây) — chỉ khi không bật bộ hiệu ứng
+      // Crossfade (6 seconds) — only when the effects engine is off
       if (s.isLoaded) audio().crossfadeTick(s.currentTime, s.duration ?? 0, s.playing, !engineOn() && !sleepBlocksCrossfade(), (m) => flog(m, 'music'));
       // Sleep timer (fade out, then pause; or pause at the end of this song). Counted as an app pause, not "stopped by the system"
       if (s.isLoaded) {
@@ -961,7 +961,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         });
         if (why) flog(why, 'music');
       }
-      // Đếm số giây thật sự nghe của bài này (cho trang Thống kê); đổi bài thì ghi lại cho bài trước
+      // Count the seconds actually listened to this song (for the Stats page); on song change write them for the previous song
       const curId = queueRef.current[indexRef.current]?.id ?? null;
       const L = listenRef.current;
       if (L.id !== curId) {
@@ -975,11 +975,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (s.playing && dt > 0 && dt < 3) L.secs += dt / (getLiveRate() || 1);
         L.t = s.currentTime;
       }
-      // Độ dài bài khi phát qua mạng hay nhích lên xuống vài phần trăm giây mỗi lần báo:
-      // chỉ cập nhật khi lệch thật (> 0,5s), không thì cả app vẽ lại liên tục chỉ vì con số lẻ
+      // When streaming, the song length often wobbles by a few hundredths of a second per report:
+      // only update on a real difference (> 0.5 s), otherwise the whole app keeps redrawing over a rounding digit
       if (s.isLoaded && s.duration > 0) setDuration((d) => (Math.abs(d - s.duration) > 0.5 ? s.duration : d));
-      // Hết bài mà trình phát KHÔNG có bài kế tiếp xếp sẵn (có thì nó tự chuyển, app chỉ cập nhật theo ở onTrackChange):
-      // báo của thư viện, hoặc tự nhận biết khi đã chạy tới cuối và dừng
+      // Song ended and the player has NO next song queued (if it has, it switches itself and the app just follows in onTrackChange):
+      // the library's report, or detect it ourselves when it reached the end and stopped
       // Android: when a new song is loaded, the player sometimes reports "finished" for it after 0.2 s
       // (log 23/11, Galaxy S21 FE: the app skipped through songs on its own, several times a second).
       // Trust "finished" only near the real end of the song.
@@ -1002,8 +1002,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Trình phát tự đổi bài (hết bài thì sang bài đã xếp sẵn, hoặc bấm Bài trước / Bài sau ở màn hình khoá):
-  // app cập nhật theo (bài đang phát, thời gian, màn hình khoá, lịch sử) mà KHÔNG tải lại bài
+  // The player changed song itself (song ended and moved to the queued one, or Previous / Next on the lock screen):
+  // the app follows (playing song, time, lock screen, history) WITHOUT reloading the song
   useEffect(() => {
     if (!musicSupported) return;
     audio().onTrackChange((key) => {
@@ -1012,7 +1012,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const k = q.findIndex((x) => x.qid === key);
       if (k < 0) return;
       const t = q[k];
-      ++reqId.current; // bỏ qua mọi lần tải đang dở
+      ++reqId.current; // ignore any in-progress loads
       loadingRef.current = false;
       setLoading(false);
       failedRef.current = false;
@@ -1037,11 +1037,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => audio().onTrackChange(null);
   }, []);
 
-  // ---- Nhớ phiên nghe để mở lại app nghe tiếp
+  // ---- Remember the listening session to resume on app reopen
   const restored = useRef(false);
   const progressRef = useRef(0);
   if (AppState.currentState === 'active') progressRef.current = progress;
-  // Quay lại app: thanh thời gian nhảy tới đúng chỗ đang phát
+  // Back in the app: the progress bar jumps to the exact playing position
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') setProgress(progressRef.current);
@@ -1049,7 +1049,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, []);
   const saveSession = useCallback(() => {
-    if (!restored.current) return; // chưa đọc xong phiên cũ thì đừng ghi đè
+    if (!restored.current) return; // don't overwrite before the old session has been read
     const q = queueRef.current;
     if (q.length === 0) return;
     const i = indexRef.current;
@@ -1064,11 +1064,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(SESSION_KEY, JSON.stringify(data)).catch(() => {});
   }, []);
 
-  // Mở app: đọc phiên cũ, hiện lại bài đang nghe (đang dừng) + hàng đợi, chưa nạp nhạc cho tới khi bấm phát
+  // App open: read the old session, show the song you were on (paused) + the queue, don't load music until play is tapped
   useEffect(() => {
     AsyncStorage.getItem(SESSION_KEY)
       .then((raw) => {
-        if (!raw || queueRef.current.length > 0) return; // đã kịp bấm phát bài khác thì thôi
+        if (!raw || queueRef.current.length > 0) return; // already started another song: skip
         const d = JSON.parse(raw) as SavedSession;
         if (!Array.isArray(d.queue) || d.queue.length === 0) return;
         const q = d.queue.map(({ qid: _q, auto, ctx, ...tr }) => enqueue(tr as Track, ctx ?? single(tr as Track), !!auto));
@@ -1085,7 +1085,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         resumeAt.current = Math.max(0, Number(d.position) || 0);
         setDuration(q[i].duration);
         setProgress(resumeAt.current);
-        // Lấy sẵn link bài đó để bấm phát là chạy ngay
+        // Fetch that song's link ahead so tapping play starts right away
         if (musicSupported) setTimeout(() => resolveUrl(q[i].id).catch(() => {}), 2500);
       })
       .catch(() => {})
@@ -1094,13 +1094,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ghi lại khi đổi bài / hàng đợi / trộn / lặp, mỗi 10 giây khi đang phát, và khi app chuyển xuống nền
+  // Save on song / queue / shuffle / repeat changes, every 10 seconds while playing, and when the app goes to background
   useEffect(() => {
     saveSession();
   }, [queue, index, shuffle, repeat, saveSession]);
   useEffect(() => {
     if (!isPlaying) {
-      saveSession(); // vừa dừng: ghi đúng chỗ đang dừng
+      saveSession(); // just paused: save the exact paused position
       return;
     }
     const id = setInterval(saveSession, 10000);
@@ -1147,7 +1147,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 }
 
 
-// Chỉ lấy vài phần của trạng thái phát nhạc; màn hình chỉ vẽ lại khi đúng những phần đó đổi
+// Only take some parts of the playback state; the screen only redraws when exactly those parts change
 export function usePlayerPick<K extends keyof PlayerContextValue>(...keys: K[]): Pick<PlayerContextValue, K> {
   const store = useContext(StoreContext);
   if (!store) throw new Error('usePlayerPick must be used inside PlayerProvider');
@@ -1164,7 +1164,7 @@ export function usePlayerPick<K extends keyof PlayerContextValue>(...keys: K[]):
   return useSyncExternalStore(store.subscribe, get);
 }
 
-// Số giây đã phát của bài hiện tại (chỉ dùng ở chỗ thật sự cần hiện thời gian)
+// Seconds played of the current song (only used where the time really needs to be shown)
 export function useProgress() {
   return useContext(ProgressContext);
 }

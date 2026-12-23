@@ -31,7 +31,7 @@ import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import type { Card, GenreGroup, SearchKind, SearchResults, SuggestItem, Suggestions } from '../music/ytmusic';
 import { cacheGet, cacheSet, kvGet, kvSet, useDbVersion } from '../data/db';
 
-// Lịch sử tìm kiếm: các từ khoá gần đây (mới nhất trước), hiện khi bấm vào ô tìm kiếm còn trống
+// Search history: recent queries (newest first), shown when tapping the empty search field
 // the library's types do not match React 19 yet, so it is cast to use it as a normal component
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 const HISTORY = 'search:history';
@@ -60,11 +60,11 @@ import { popEdge } from '../theme/pop';
 
 const H_PAD = 16;
 const GAP = 12;
-const SUGGEST_DELAY = 120; // ms sau lần gõ cuối thì lấy gợi ý
-const PREFETCH_DELAY = 450; // ms ngừng gõ thì tải sẵn kết quả đầy đủ, để bấm Search là hiện ngay
+const SUGGEST_DELAY = 120; // ms after the last keystroke before fetching suggestions
+const PREFETCH_DELAY = 450; // ms of no typing before preloading full results, so tapping Search shows them instantly
 const CACHE_MAX = 60;
 
-// Độ dài kiểu YouTube: 3:25, 1:02:15
+// YouTube-style duration: 3:25, 1:02:15
 const fmtLong = (sec: number) => {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
@@ -73,7 +73,7 @@ const fmtLong = (sec: number) => {
 };
 const KINDS: SearchKind[] = ['all', 'song', 'album', 'artist', 'youtube', 'soundcloud', 'free'];
 
-// Thể loại & tâm trạng thật của YouTube Music (lưu lại trên máy, mỗi ngày làm mới một lần)
+// YouTube Music's real genres & moods (saved on the device, refreshed once a day)
 const GENRES_KEY = 'genres:v1';
 const GENRES_TTL = 24 * 3600 * 1000;
 function useGenres() {
@@ -99,7 +99,7 @@ function useGenres() {
       dead = true;
     };
   }, []);
-  // Tải sẵn trang của vài thể loại đầu mỗi nhóm (chạy ngầm, từng cái một) để bấm vào là hiện ngay
+  // Preload the pages of the first few genres in each group (in the background, one at a time) so tapping is instant
   useEffect(() => {
     if (!groups) return;
     const id = setTimeout(() => warmGenres(groups.flatMap((g) => g.items.slice(0, 4).map((i) => i.params))), 1500);
@@ -108,8 +108,8 @@ function useGenres() {
   return { groups, failed };
 }
 
-// ---------- Bộ nhớ đệm dùng chung cho cả app (sống tới khi tắt app) ----------
-// Lưu Promise thay vì kết quả: gõ lại đúng chữ đang chờ thì dùng chung request, không gửi thêm.
+// ---------- App-wide shared cache (lives until the app closes) ----------
+// Stores the Promise instead of the result: retyping the exact pending text shares the request, no extra send.
 const suggestCache = new Map<string, Promise<Suggestions>>();
 const searchCache = new Map<string, Promise<SearchResults>>();
 // All (Seas): SoundCloud and free music too, loaded next to YouTube's results and shown under them when they arrive
@@ -126,13 +126,13 @@ const getExtra = (q: string) =>
 function cached<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit) {
-    // Đưa lên cuối để giữ những từ hay dùng
+    // Move to the end to keep frequently used ones
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
   const p = load();
-  p.catch(() => cache.delete(key)); // lỗi thì lần sau thử lại
+  p.catch(() => cache.delete(key)); // on error, retry next time
   cache.set(key, p);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
   return p;
@@ -140,7 +140,7 @@ function cached<T>(cache: Map<string, Promise<T>>, key: string, load: () => Prom
 
 const norm = (q: string) => q.trim().toLowerCase();
 const getSuggest = (q: string) => cached(suggestCache, norm(q), () => ytmusic().getSuggestions(q.trim()));
-// Kết quả theo loại (Tất cả / Bài hát / Album / Nghệ sĩ), lưu riêng từng loại
+// Results by kind (All / Songs / Albums / Artists), stored per kind
 // SoundCloud and Free (Internet Archive) give songs only, shown like the Songs filter
 const songsOnly = (songs: Track[]): SearchResults => ({ songs, videos: [], albums: [], artists: [] });
 const getResults = (q: string, kind: SearchKind) =>
@@ -152,8 +152,8 @@ const getResults = (q: string, kind: SearchKind) =>
         : ytmusic().searchMusic(q.trim(), kind)
   );
 
-// Tạo sẵn phiên YouTube khi mở tab Tìm kiếm (không làm lúc mở app nữa: nạp youtubei.js làm luồng JS bận ~1 giây,
-// trong lúc đó dock không bấm được). Mở tab Tìm kiếm là sắp gõ, nên tạo phiên lúc này vẫn kịp cho lần tìm đầu.
+// Create the YouTube session when the Search tab opens (no longer at app launch: loading youtubei.js keeps the JS thread busy ~1 second,
+// during which the dock can't be tapped). Opening Search means typing is coming, so creating it now is still in time for the first search.
 let warmed = false;
 function warmUp() {
   if (warmed || !musicSupported) return;
@@ -163,7 +163,7 @@ function warmUp() {
 
 export function SearchScreen() {
   const df = useDisplayFont();
-  // dock Seas: chạm thanh "Search" → sang đây và bật bàn phím
+  // Seas dock: tapping the "Search" bar → come here and open the keyboard
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   useEffect(
     () =>
@@ -172,7 +172,7 @@ export function SearchScreen() {
       }),
     []
   );
-  // dock Apple Music: cuộn xuống thì thu dock, cuộn lên thì mở lại
+  // Apple Music dock: scroll down collapses it, scroll up opens it again
   const searchY = useRShared(0);
   const dockScroll = useAnimatedScrollHandler((e) => {
     searchY.value = e.contentOffset.y;
@@ -182,43 +182,43 @@ export function SearchScreen() {
   const disc = useDiscover(landscape); // sideways: the discover block is split over the two columns
   const rotEnter = useRotateEnter();
   useEffect(() => {
-    const id = setTimeout(warmUp, 250); // để màn hình Tìm kiếm hiện ra trước rồi mới làm
+    const id = setTimeout(warmUp, 250); // let the Search screen show first
     return () => clearTimeout(id);
   }, []);
   const { track, playTrack } = usePlayerPick('track', 'playTrack');
-  const tr = useT(); // chữ theo ngôn ngữ (đặt tên tr vì biến t đang dùng cho bài hát)
-  const songMenu = useSongMenu(); // nhấn giữ một bài: phát tiếp, hàng đợi, thích, thêm vào playlist
+  const tr = useT(); // localized strings (named tr because t is used for songs)
+  const songMenu = useSongMenu(); // long-press a song: play next, queue, like, add to playlist
   const { push } = useNav();
   const pad = useContentInsets();
   const { width } = useFrame();
   const genreList = useGenres();
 
   const [query, setQuery] = useState('');
-  // 'typing': đang gõ, hiện gợi ý. 'results': đã bấm Search hoặc chọn một gợi ý, hiện kết quả đầy đủ.
+  // 'typing': typing, show suggestions. 'results': tapped Search or picked a suggestion, show full results.
   const [mode, setMode] = useState<'typing' | 'results'>('typing');
   const [suggest, setSuggest] = useState<Suggestions | null>(null);
   const [suggestBusy, setSuggestBusy] = useState(false);
-  const [kind, setKind] = useState<SearchKind>('all'); // đang lọc theo loại nào
+  const [kind, setKind] = useState<SearchKind>('all'); // current kind filter
   const [results, setResults] = useState<SearchResults | null>(null);
   const [extra, setExtra] = useState<(Extra & { key: string }) | null>(null);
-  const [resultsFor, setResultsFor] = useState<string | null>(null); // kết quả đang hiện là của từ khoá + loại nào ("all:abc")
+  const [resultsFor, setResultsFor] = useState<string | null>(null); // which query + kind the shown results are for ("all:abc")
   const [resultsBusy, setResultsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Mục "Người dùng": chỉ tìm người dùng khi bấm vào mục này
+  // "Users" item (old online feature): only searched users when tapped
   const [focused, setFocused] = useState(false);
   const searchAnim = useRef(false);
   const dbv = useDbVersion();
   const history = useMemo(() => kvGet<string[]>(HISTORY) ?? [], [dbv]); // eslint-disable-line react-hooks/exhaustive-deps
-  // đo thời gian vẽ lại (vào trang + bật bàn phím từng làm luồng JS đứng 2,5 giây)
+  // measure redraw time (entering the page + opening the keyboard once stalled the JS thread 2.5 seconds)
   useRenderProbe('Search', { focused, query, mode, suggest, results, track, dbv, kind });
 
-  // Từ khoá mới nhất: kết quả về muộn của từ khoá cũ thì bỏ qua.
-  // Tách riêng cho gợi ý (lúc gõ) và kết quả (sau khi bấm Search): trước đây dùng chung một biến,
-  // lúc chuyển sang xem kết quả thì phần gợi ý ghi đè lên, kết quả về bị bỏ qua → quay mãi không xong
+  // Latest query: late results for old queries are ignored.
+  // Separate for suggestions (while typing) and results (after tapping Search): before they shared one variable,
+  // switching to results let the suggestions overwrite it, the results arrived and were ignored → spinner forever
   const latest = useRef('');
   const latestSearch = useRef('');
 
-  // Đang gõ: lấy gợi ý sau một nhịp ngắn, và tải sẵn kết quả đầy đủ khi ngừng gõ lâu hơn
+  // Typing: fetch suggestions after a short beat, and preload full results after a longer pause
   useEffect(() => {
     const q = query.trim();
     latest.current = q;
@@ -248,13 +248,13 @@ export function SearchScreen() {
 
   const runSearch = (raw: string, k0: SearchKind = kind) => {
     const q = raw.trim();
-    // Dán link YouTube: tìm thẳng video đó ở thẻ YouTube
+    // Pasting a YouTube link: search that exact video in the YouTube tab
     const k: SearchKind = musicSupported && ytmusic().youtubeId(q) ? 'youtube' : k0;
     const key = `${k}:${q}`;
     if (!q) return;
     if (!musicSupported) return;
     addHistory(q);
-    Keyboard.dismiss(); // đã chọn xong từ khoá thì cất bàn phím đi để thấy hết danh sách
+    Keyboard.dismiss(); // query chosen: hide the keyboard to see the whole list
     latestSearch.current = key;
     setQuery(q);
     setKind(k);
@@ -304,7 +304,7 @@ export function SearchScreen() {
     setError(null);
   };
 
-  // Bấm vào một gợi ý: bài hát thì phát luôn, album/playlist/nghệ sĩ thì mở trang của nó
+  // Tapping a suggestion: songs play right away, albums/playlists/artists open their page
   const onSuggestItem = (it: SuggestItem) => {
     Keyboard.dismiss();
     if (it.song) {
@@ -313,7 +313,7 @@ export function SearchScreen() {
       playTrack(toTrack(it.song), [toTrack(it.song)]);
       return;
     }
-    // Album / playlist: mở trang danh sách bài. Nghệ sĩ: mở trang nghệ sĩ
+    // Album / playlist: open the song list page. Artist: open the artist page
     if (it.kind === 'album' || it.kind === 'playlist') {
       push({ type: 'collection', source: 'yt', kind: it.kind, id: it.id, title: it.title, thumb: it.thumb });
       return;
@@ -327,17 +327,17 @@ export function SearchScreen() {
 
   const { text, textSecondary, accent, accentText } = theme.colors;
   const glass = useGlass();
-  // Màn hình ngang: thể loại nằm ở cột phải (khoảng 58% bề rộng)
-  // Màn hình ngang: thể loại nằm ở cột phải của SplitPane (58% phần còn lại sau khe 8px), trừ lề 2 bên.
-  // Tính đúng từng điểm ảnh (trước đây tính dư vài điểm nên ô thứ hai bị đẩy xuống dòng → chỉ còn 1 cột)
-  // Màn hình ngang: đo bề rộng thật của cột phải rồi chia ô theo đó (tính ước lượng dễ lệch vài điểm → ô thứ hai rớt dòng)
+  // Landscape: genres sit in the right column (about 58% width)
+  // Landscape: genres sit in the SplitPane's right column (58% of what's left after the 8px gap), minus both margins.
+  // Computed pixel-exact (before it was a few points too wide so the second cell wrapped → only 1 column)
+  // Landscape: measure the right column's real width and size cells by it (estimates can be off a few points → second cell wraps)
   const [rightW, setRightW] = useState(0);
   const innerW = landscape && rightW > 0 ? Math.floor(rightW) - 1 : Math.floor((landscape ? (width - 8) * 0.64 : width) - H_PAD * 2) - 1;
   const cols = landscape ? Math.max(2, Math.floor(innerW / 200)) : Math.max(2, Math.floor(innerW / 180));
   const tileW = Math.floor((innerW - GAP * (cols - 1)) / cols);
   const tileH = landscape ? 78 : 96;
 
-  // Mục trong Thư viện khớp từ khoá (hiện ở cuối khi xem Tất cả)
+  // Library items matching the query (shown at the end under All)
   const library = useLibrary();
   const libResults = useMemo<LibraryEntry[]>(() => {
     const q = query.trim().toLowerCase();
@@ -356,7 +356,7 @@ export function SearchScreen() {
   };
 
   const searching = query.trim().length > 0;
-  // Gợi ý đang hiện có khớp chữ đang gõ không (gợi ý cũ vẫn để đó cho đỡ nháy cho tới khi có cái mới)
+  // Whether the shown suggestions match the typed text (old suggestions stay to avoid flashing until new ones arrive)
   const showResults = mode === 'results';
   const resultsReady = showResults && resultsFor === `${kind}:${query.trim()}` && !resultsBusy && !!results;
 
@@ -368,7 +368,7 @@ export function SearchScreen() {
     playlist: tr('kind.playlist'),
   };
 
-  // Kết quả hàng đầu: thẻ lớn
+  // Top result: big card
   // compact (sideways, 12/12): one line high — cover, text, a round Play on the right — so the short screen keeps room
   // for the artists under it
   const renderTop = (top: Card, playable: Track[], compact = false) => {
@@ -440,9 +440,9 @@ export function SearchScreen() {
 
   const searchBox = (
     <>
-        {/* Ô tìm kiếm: kính mờ, viền màu nhấn của theme, chữ theo màu theme (hợp với mọi nền: trời sao, hoa rơi, ảnh...) */}
+        {/* Search field: frosted glass, theme accent border, theme text color (fits any background: starry sky, petals, images...) */}
         <View style={styles.searchBox}>
-          {/* tấm kính + viền màu nhấn của theme */}
+          {/* glass panel + theme accent border */}
           <FrostFill radius={16} sunk />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 16, borderCurve: 'continuous', borderWidth: 1.4, borderColor: focused ? accent : accent.slice(0, 7) + '88' }]} />
           <Ionicons name="search" size={20} color={text} />
@@ -474,7 +474,7 @@ export function SearchScreen() {
   const browse = (
     <>
           <>
-            {/* Thể loại & tâm trạng của YouTube Music: bấm vào mở trang thể loại (các playlist đúng thể loại đó) */}
+            {/* YouTube Music genres & moods: tap to open the genre page (that genre's playlists) */}
             {genreList.groups ? (
               genreList.groups.map((grp, gi) => (
                 <View key={`${gi}:${grp.title}`}>
@@ -496,7 +496,7 @@ export function SearchScreen() {
                 </View>
               ))
             ) : genreList.failed ? (
-              // Không tải được (mất mạng...): ô cố định, bấm vào thì tìm theo tên
+              // Couldn't load (offline...): fixed tiles, tapping searches by name
               <>
                 <Text style={{ color: text, fontSize: 18, fontWeight: '700', marginTop: 28, marginBottom: 14 }}>{tr('search.browseAll')}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
@@ -516,7 +516,7 @@ export function SearchScreen() {
   );
   void browse; // the genre tiles are kept in the file, unused, since the discover view replaced them (08/12)
   const suggestions = (
-          // ---------- Đang gõ: gợi ý ----------
+          // ---------- Typing: suggestions ----------
           <View style={{ marginTop: 12 }}>
             {!musicSupported && <Text style={{ color: textSecondary }}>{tr('search.phoneOnly')}</Text>}
             {(suggest?.queries ?? []).slice(0, 6).map((q) => (
@@ -525,7 +525,7 @@ export function SearchScreen() {
                 <Text numberOfLines={1} style={{ flex: 1, color: text, fontSize: 15 }}>
                   {q}
                 </Text>
-                {/* Chép từ khoá lên ô tìm kiếm để gõ tiếp */}
+                {/* Copy the query into the search field to keep typing */}
                 <Tap kind="button" radius={12} onPress={() => onChangeText(q + ' ')} hitSlop={10}>
                   <Ionicons name="arrow-up" size={18} color={textSecondary} style={{ transform: [{ rotate: '-45deg' }] }} />
                 </Tap>
@@ -592,9 +592,9 @@ export function SearchScreen() {
   // Field focused and still empty (11/12): recent searches in a recessed tray, trending and the user's artists beside it
   const historyList = <SearchFocus history={history} onPick={(q) => runSearch(q)} onRemove={removeHistory} onClear={() => kvSet(HISTORY, [])} />;
   const showHistory = focused && !searching;
-  // Chạm ô tìm kiếm (hoặc nút Tìm kiếm trên dock): mục "Duyệt tất cả" trượt xuống biến mất, lịch sử trượt xuống từ ô tìm kiếm.
-  // Chạm chỗ trống: lịch sử trượt ngược lên chui vào ô tìm kiếm, "Duyệt tất cả" trượt lên lại.
-  // Chỉ bật hiệu ứng sau lần chạm ô tìm kiếm đầu tiên (không chạy lúc trang vừa dựng)
+  // Tapping the search field (or the dock's Search button): "Browse all" slides down and disappears, history slides down from the field.
+  // Tapping empty space: history slides back up into the field, "Browse all" slides back up.
+  // The effect only turns on after the first tap on the search field (doesn't run when the page first builds)
   if (focused) searchAnim.current = true;
   const blurSearch = () => {
     if (focused) inputRef.current?.blur();
@@ -602,11 +602,11 @@ export function SearchScreen() {
 
   const musicBody = (
     <>
-          {/* ---------- Đã bấm Search: kết quả đầy đủ, lọc theo loại ---------- */}
+          {/* ---------- Tapped Search: full results, filtered by kind ---------- */}
           <View style={{ marginTop: 14, gap: 4 }}>
             {error && <Text style={{ color: textSecondary }}>{tr('search.error', { msg: error })}</Text>}
             {!resultsReady && !error && (
-              // Khung chờ: giữ chỗ đúng hình dạng kết quả để màn hình không bị trống; nhịp sáng tối nhẹ (08/12)
+              // Placeholder: holds the exact shape of the results so the screen isn't empty; gentle light-dark pulse
               <Pulse>
               {Array.from({ length: 6 }).map((_, i) => (
                 <View key={`sk-${i}`} style={[styles.row, matRow()]}>
@@ -620,7 +620,7 @@ export function SearchScreen() {
               </Pulse>
             )}
             {resultsReady && results && kind === 'youtube' && (() => {
-              // Thẻ YouTube: video thường (mix, remix tổng hợp...). Phát chỉ lấy tiếng + ảnh, không lấy hình
+              // YouTube tab: regular videos (mixes, remix compilations...). Playback takes only audio + image, no video
               const vids = results.videos.map(toTrack);
               if (!vids.length) return <Text style={{ color: textSecondary }}>{tr('search.nothing', { q: query.trim() })}</Text>;
               return vids.map((t, i) => (
@@ -643,10 +643,10 @@ export function SearchScreen() {
             })()}
             {resultsReady && results && kind !== 'youtube' && (() => {
               const all = kind === 'all';
-              // Tất cả: vài nghệ sĩ, vài bài, vài album. Lọc theo loại: chỉ loại đó, hiện hết
+              // All: a few artists, a few songs, a few albums. Filtered by kind: only that kind, everything shown
               const withSongs = kind === 'all' || kind === 'song' || kind === 'soundcloud' || kind === 'free';
               const artists = landscape && all ? [] : kind === 'all' || kind === 'artist' ? results.artists.slice(0, all ? 3 : 40) : [];
-              // Bài trong gợi ý lúc gõ mà kết quả không có (YouTube xếp loại khác nhau ở hai chỗ) thì vẫn đưa vào, để không bị "mất bài"
+              // Songs in the typing suggestions missing from the results (YouTube classifies them differently in the two places) are still added, so no song "goes missing"
               const seen = new Set([...results.songs, ...results.videos].map((x) => x.id));
               if (results.top?.song) seen.add(results.top.song.id);
               const fromSuggest = (kind === 'all' || kind === 'song') && suggest ? suggest.items.filter((x) => x.song && !seen.has(x.id)).map((x) => x.song!) : [];
@@ -663,7 +663,7 @@ export function SearchScreen() {
               if (!top && !artists.length && !songs.length && !videos.length && !albums.length && !libs.length && !scSongs.length && !freeSongs.length) {
                 return <Text style={{ color: textSecondary }}>{tr('search.nothing', { q: query.trim() })}</Text>;
               }
-              // Tiêu đề nhóm: ở Tất cả thì nhóm nào cũng có; ở Bài hát chỉ cần tiêu đề "Video" để tách khỏi bài hát
+              // Group titles: under All every group has one; under Songs only the "Video" title is needed to separate them from songs
               const head = (label: string, force = false) => (all || force) && <Text style={[styles.sectionHead, { color: text }]}>{label}</Text>;
               const songRow = (t: Track, label: string) => (
                 <Tap kind="row" radius={12} key={`yt-${t.id}`} onPress={() => playTrack(t, [t])} onLongPress={() => songMenu(t)} style={[styles.row, matRow()]}>
@@ -676,7 +676,7 @@ export function SearchScreen() {
                       {label} • {t.artist}
                     </Text>
                   </View>
-                  {/* Nút ... : mở bảng thao tác của bài */}
+                  {/* ... button: open the song's action sheet */}
                   <Tap kind="button" radius={12} onPress={() => songMenu(t)} hitSlop={12} style={{ paddingLeft: 6 }}>
                     <Ionicons name="ellipsis-horizontal" size={20} color={textSecondary} />
                   </Tap>
@@ -751,8 +751,8 @@ export function SearchScreen() {
 
   const resultsBody = musicBody;
 
-  // Màn hình ngang: trái = tiêu đề + ô tìm kiếm (+ các mục lọc Tất cả / Bài hát... và kết quả hàng đầu khi đã tìm),
-  // phải = phần còn lại (thể loại, gợi ý khi đang gõ, danh sách kết quả). Mỗi bên cuộn riêng
+  // Landscape: left = title + search field (+ the All / Songs... filters and the top result once searched),
+  // right = the rest (genres, suggestions while typing, result list). Each side scrolls on its own
   if (landscape) {
     const topCard = showResults && resultsReady && results && kind === 'all' && results.top
       ? renderTop(results.top, [...results.songs, ...results.videos].map(toTrack), true)
@@ -811,7 +811,7 @@ export function SearchScreen() {
       keyboardDismissMode="on-drag"
       contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}
     >
-      {/* vừa xoay về dọc: trượt từ dưới lên vào chỗ (rotateEnter.ts) */}
+      {/* just rotated back to portrait: slide up into place (rotateEnter.ts) */}
       <RAnimated.View entering={rotEnter(0, 'up')} style={{ width: '100%', paddingHorizontal: H_PAD }}>
         {/* 08/12 header: Alex left, the title centred (it scrolls with the page here, the search box sits right under it) */}
         <View style={{ marginTop: pad.top + HEADER_GAP, height: HEADER_H, marginHorizontal: -H_PAD }}>
@@ -820,7 +820,7 @@ export function SearchScreen() {
 
         {searchBox}
 
-        {/* chạm vào chỗ trống bên dưới ô tìm kiếm → thôi tìm (cất bàn phím, lịch sử thu lại) */}
+        {/* tapping the empty space below the search field → stop searching (hide the keyboard, collapse history) */}
         <Pressable onPress={blurSearch} accessible={false} style={{ minHeight: 400 }}>
         {showHistory ? (
           <RAnimated.View
@@ -893,7 +893,7 @@ function Pulse({ children }: { children: React.ReactNode }) {
   return <RAnimated.View style={st}>{children}</RAnimated.View>;
 }
 
-// Biểu tượng cho ô thể loại theo tên (tiếng Anh / Việt); không khớp thì dùng nốt nhạc
+// Icon for a genre tile by name (English / Vietnamese); no match uses a music note
 const GENRE_ICONS: [RegExp, React.ComponentProps<typeof Ionicons>['name']][] = [
   [/sleep|ngủ/i, 'bed'],
   [/chill|relax|thư giãn/i, 'moon'],
@@ -922,8 +922,8 @@ const rgbOf = (hex: string) => {
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 };
 
-// Ô thể loại kiểu "kính màu": kính pha màu thể loại (độ trong theo thanh "Độ mờ kính", vẫn giữ đủ màu để nhận ra),
-// viền sáng cùng màu, biểu tượng phát sáng ở góc
+// "Stained glass" genre tile: glass tinted with the genre color (transparency follows the "Glass blur" slider, keeping enough color to recognize),
+// bright rim in the same color, glowing icon in the corner
 function GenreTile({ title, color, width, height, onPress }: { title: string; color: string; width: number; height: number; onPress: () => void }) {
   const { theme } = useTheme();
   const glass = useGlass();
@@ -933,8 +933,8 @@ function GenreTile({ title, color, width, height, onPress }: { title: string; co
     <Tap kind="card" radius={TILE_R} shadow="fill" onPress={onPress} style={[styles.tile, { width, height }, glassShadow(1, !dark)]}>
       {(p) => (
       <>
-      {/* tấm kính như dock (nổi trên nền, có bóng đổ), màu thể loại loang nhẹ từ góc trên trái thay vì phủ đặc
-          → vẫn thấy chất kính, nhận ra thể loại qua sắc màu + viền + biểu tượng */}
+      {/* glass panel like the dock (floating with a drop shadow), the genre color bleeds softly from the top-left instead of a solid fill
+          → still looks like glass, the genre is recognized by hue + rim + icon */}
       <GlassFill radius={TILE_R} solid={0.5} slab press={p} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: TILE_R, borderCurve: 'continuous', overflow: 'hidden' }]}>
         <LinearGradient

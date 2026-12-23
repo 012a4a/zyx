@@ -6,37 +6,37 @@ export interface Song {
   title: string;
   artist: string;
   album?: string;
-  duration?: number; // giây
+  duration?: number; // seconds
   thumb?: string;
 }
 
 interface AudioInfo {
   url: string;
-  client: string; // client của YouTube đã lấy được link
+  client: string; // the YouTube client that got the link
   mime: string;
   host: string;
 }
 
 export type Log = (msg: string) => void;
 
-// youtubei.js không có sẵn bộ chạy JavaScript để giải mã link phát, nên mình cung cấp.
-// Đây là điểm dễ hỏng nhất trong React Native (phụ thuộc Hermes có hỗ trợ `new Function` không).
+// youtubei.js has no built-in JavaScript runner to decode playback links, so we provide one.
+// This is the most fragile spot in React Native (depends on whether Hermes supports `new Function`).
 Platform.shim.eval = async (data: any) => {
   return new Function(data.output)();
 };
 
-// Hai phiên YouTube:
-//  - phiên "duyệt" (nhẹ): tìm kiếm, gợi ý, Home, album, nghệ sĩ... Không tải "player" của YouTube nên tạo gần như tức thì.
-//  - phiên "phát" (nặng): chỉ dùng để lấy link phát nhạc. Phải tải và phân tích mã JavaScript player của YouTube
-//    (để giải mã link) — việc này làm luồng JS bận khoảng 1 giây, nên chỉ làm khi thật sự phát bài đầu tiên,
-//    không làm lúc mở app (trước đây làm lúc mở app nên vừa vào app là dock bị đơ một lúc).
+// Two YouTube sessions:
+//  - "browse" session (light): search, suggestions, Home, albums, artists... Doesn't load YouTube's "player" so it's created almost instantly.
+//  - "playback" session (heavy): only used to get playback links. Must download and parse YouTube's player JavaScript
+//    (to decode links) — this keeps the JS thread busy about 1 second, so it's only done when the first song actually plays,
+//    not at app launch (before it ran at launch so the dock froze for a while right after opening the app).
 let browsePromise: Promise<Innertube> | null = null;
 let sessionPromise: Promise<Innertube> | null = null;
 
 export function getBrowseSession(): Promise<Innertube> {
   if (!browsePromise) {
     browsePromise = Innertube.create({ retrieve_player: false }).catch((e) => {
-      browsePromise = null; // cho phép thử lại
+      browsePromise = null; // allow a retry
       throw e;
     });
   }
@@ -47,7 +47,7 @@ export function getSession(log?: Log): Promise<Innertube> {
   if (!sessionPromise) {
     const t0 = Date.now();
     log?.('Starting an Innertube session...');
-    // cache: lưu player đã phân tích vào file, lần mở app sau không phải phân tích lại
+    // cache: save the parsed player to a file, the next launch doesn't parse it again
     const { FileCache } = require('./ytCache') as typeof import('./ytCache');
     sessionPromise = Innertube.create({ cache: new FileCache() })
       .then((yt) => {
@@ -56,7 +56,7 @@ export function getSession(log?: Log): Promise<Innertube> {
         return yt;
       })
       .catch((e) => {
-        sessionPromise = null; // cho phép thử lại
+        sessionPromise = null; // allow a retry
         throw e;
       });
   }
@@ -111,11 +111,11 @@ export async function searchSongs(query: string, log?: Log): Promise<Song[]> {
   return songs;
 }
 
-// Thử lần lượt vài client của YouTube, client nào cho link phát được thì dùng.
-// Việc ghi lại client nào chạy được sẽ giúp biết nên giữ cách nào về sau.
+// Try several YouTube clients in turn, use whichever gives a playable link.
+// Logging which client worked helps decide which approach to keep.
 const CLIENTS = ['IOS', 'ANDROID', 'TV', 'YTMUSIC', 'WEB'] as const;
 
-// Chạy một việc nhưng không đợi quá ms: quá thì báo lỗi để chuyển sang cách khác (trước đây có client treo mãi → "Loading..." không dứt)
+// Run a job but wait at most ms: past that throw so the next approach is tried (before, a client hung forever → endless "Loading...")
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const id = setTimeout(() => reject(new Error(`${what}: over ${ms / 1000}s`)), ms);
@@ -131,11 +131,11 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
     );
   });
 }
-const CLIENT_TIMEOUT = 7000; // mỗi client tối đa 7 giây (lấy link + kiểm tra link)
+const CLIENT_TIMEOUT = 7000; // each client at most 7 seconds (get link + check link)
 
-// Nhớ client nào lấy link thành công lần gần nhất, lần sau thử nó ĐẦU TIÊN.
-// Trước đây luôn thử theo thứ tự cố định: client đầu mà hỏng thì phải chờ nó hết thời gian (tới 7 giây) mới sang client sau,
-// nên bài đầu tiên sau khi mở app hay phát chậm
+// Remember which client last got a link successfully, and try it FIRST next time.
+// Before it always tried a fixed order: if the first client was broken it had to wait for its timeout (up to 7 seconds) before the next,
+// so the first song after launch often started slowly
 const CLIENT_KEY = 'zyx:ytClient';
 let preferredClient: string | null = null;
 let preferredLoaded: Promise<void> | null = null;
@@ -159,8 +159,8 @@ function rememberClient(client: string) {
   } catch {}
 }
 
-// Lý do YouTube không cho phát (cần đăng nhập / bị nghi là bot / video bị chặn vùng...): "Streaming data not available"
-// không nói gì, nên hỏi thêm thông tin video để ghi vào nhật ký
+// Why YouTube won't play it (login required / suspected bot / region blocked...): "Streaming data not available"
+// says nothing, so ask for more video info to write to the log
 async function whyUnplayable(yt: Innertube, videoId: string): Promise<string> {
   try {
     const info = await withTimeout(yt.getBasicInfo(videoId, { client: 'IOS' } as any), 5000, 'ask why');
@@ -172,8 +172,8 @@ async function whyUnplayable(yt: Innertube, videoId: string): Promise<string> {
   }
 }
 
-// Lấy link phát. Mọi client đều hỏng thì: ghi lý do YouTube đưa ra, tạo PHIÊN MỚI rồi thử lại một lần
-// (phiên cũ có thể đã bị YouTube từ chối — trước đây phải tắt mở app mới hết)
+// Get a playback link. If every client fails: log YouTube's reason, create a NEW SESSION and retry once
+// (the old session may have been refused by YouTube — before, only restarting the app fixed it)
 export async function getAudio(videoId: string, log?: Log, muxed = false): Promise<AudioInfo> {
   try {
     return await getAudioOnce(videoId, log, muxed);
@@ -183,9 +183,9 @@ export async function getAudio(videoId: string, log?: Log, muxed = false): Promi
       const yt = await getSession(log);
       why = await whyUnplayable(yt, videoId);
     } catch {}
-    // Bài đã bị xoá / để riêng tư / chặn bản quyền: thử lại vô ích (log 21/11 16:40: "LOGIN_REQUIRED · This video is private"
-    // → app thử thêm 7 client + tạo phiên mới mất mấy giây rồi vẫn báo lỗi). Báo ngay để trình phát chuyển bài.
-    // (KHÔNG tính "Sign in to confirm you're not a bot": đó là YouTube chặn tạm, tạo phiên mới có thể hết)
+    // Song deleted / private / copyright blocked: retrying is useless (log: "LOGIN_REQUIRED · This video is private"
+    // → the app tried 7 more clients + a new session, took seconds and still failed). Report right away so the player skips the song.
+    // (NOT counting "Sign in to confirm you're not a bot": that's a temporary YouTube block, a new session may clear it)
     if (/private|removed|deleted|terminated|no longer available|not available|unavailable|copyright|riêng tư|bị xoá|không còn/i.test(why) && !/not a bot/i.test(why)) {
       log?.(`YouTube says: ${why}. The song cannot be played any more, not retrying`);
       throw Object.assign(new Error(`The song is no longer on YouTube: ${why}`), { unavailable: true });
@@ -266,12 +266,12 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
   const [yt] = await Promise.all([withTimeout(getSession(log), sessionReady ? 15000 : 45000, 'start session'), loadPreferredClient()]);
   const errors: string[] = [];
 
-  // Lần 1: mọi client với chất lượng 360p. Lần 2 (bài không có bản 360p, ví dụ vài bài trong album): lấy bản tốt nhất có sẵn
+  // Try 1: every client at 360p. Try 2 (song has no 360p version, e.g. some album tracks): take the best available
   const attempts: { client: (typeof CLIENTS)[number]; quality: string }[] = [
     ...CLIENTS.map((client) => ({ client, quality: '360p' })),
     ...(muxed ? (['IOS', 'ANDROID'] as const).map((client) => ({ client, quality: 'best' })) : []),
   ];
-  // Client chạy được lần trước lên đầu (giữ nguyên thứ tự còn lại)
+  // The client that worked last time goes first (the rest keep their order)
   if (preferredClient) attempts.sort((a, b) => Number(b.client === preferredClient) - Number(a.client === preferredClient));
   const start = Date.now();
   // PO token mode: try the web clients with tokens first (the others keep failing while YouTube distrusts the network)
@@ -285,10 +285,10 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
     }
   }
   for (const { client, quality } of attempts) {
-    if (Date.now() - start > 25000) break; // tổng cộng tối đa ~25 giây rồi báo lỗi
+    if (Date.now() - start > 25000) break; // at most ~25 seconds in total, then report an error
     const t0 = Date.now();
     try {
-      // type 'audio' và format 'mp4' (mp4a): định dạng iPhone phát được. webm/opus thì iOS không phát.
+      // type 'audio' and format 'mp4' (mp4a): a format the iPhone plays. iOS doesn't play webm/opus.
       const format = await withTimeout(
         yt.getStreamingData(
           videoId,
@@ -301,7 +301,7 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
       );
       const url = format.url;
       if (!url) throw new Error('no url');
-      // Kiểm tra link có tải được không (lấy 2 byte đầu). Link treo thì bỏ sau vài giây
+      // Check the link loads (fetch the first 2 bytes). A hanging link is dropped after a few seconds
       const ctrl = new AbortController();
       const probe = await withTimeout(
         fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }),
@@ -326,8 +326,8 @@ async function getAudioOnce(videoId: string, log?: Log, muxed = false): Promise<
   throw new Error('No client could get a playback link.\n' + errors.join('\n'));
 }
 
-// ---------- Gợi ý trong lúc gõ (giống ô tìm kiếm của YouTube Music) ----------
-// Trả về hai thứ: các từ khoá gợi ý, và các bài hát / nghệ sĩ / album khớp luôn với chữ đang gõ.
+// ---------- Suggestions while typing (like YouTube Music's search field) ----------
+// Returns two things: suggested queries, and songs / artists / albums matching the typed text directly.
 type SuggestKind = 'song' | 'video' | 'artist' | 'album' | 'playlist';
 
 export interface SuggestItem {
@@ -336,7 +336,7 @@ export interface SuggestItem {
   title: string;
   subtitle: string;
   thumb?: string;
-  song?: Song; // chỉ có với bài hát / video (phát được ngay)
+  song?: Song; // only for songs / videos (playable right away)
 }
 
 export interface Suggestions {
@@ -380,8 +380,8 @@ export async function getSuggestions(input: string): Promise<Suggestions> {
   return { queries, items };
 }
 
-// ---------- Danh sách "Up next" / radio của YouTube Music ----------
-// Dùng để tự phát tiếp các bài liên quan khi hết hàng đợi. Bài đầu tiên thường chính là bài đang phát.
+// ---------- YouTube Music "Up next" / radio list ----------
+// Used to keep playing related songs when the queue runs out. The first song is usually the one playing.
 // Words in a title that say a user-uploaded video is still a song (cover, live, remix, lyric video, karaoke…)
 const MUSIC_WORDS = /\b(official|mv|m\/v|audio|lyrics?|lyric video|cover|remix|live|acoustic|karaoke|instrumental|ft\.?|feat\.?|prod\.?|sped up|slowed|nightcore|beat|ost|music video|vietsub|lofi|lo-fi)\b/i;
 
@@ -454,8 +454,8 @@ export async function getUpNext(videoId: string): Promise<Song[]> {
   }
   return out;
 }
-// ---------- Dữ liệu cho Home và trang playlist/album ----------
-// Viết kiểu "chịu lỗi": YouTube đổi cấu trúc thì phần nào không đọc được sẽ bị bỏ qua, không làm sập cả trang.
+// ---------- Data for Home and playlist/album pages ----------
+// Written to be "fault tolerant": when YouTube changes its structure, unreadable parts are skipped instead of crashing the whole page.
 type CardKind = 'song' | 'video' | 'album' | 'playlist' | 'artist';
 
 export interface Card {
@@ -464,7 +464,7 @@ export interface Card {
   title: string;
   subtitle: string;
   thumb?: string;
-  song?: Song; // chỉ có với bài hát / video
+  song?: Song; // only for songs / videos
 }
 
 export interface Shelf {
@@ -474,14 +474,14 @@ export interface Shelf {
 
 export interface Collection {
   title: string;
-  subtitle: string; // ví dụ "EP • 2025" hoặc "Playlist • 50 bài"
+  subtitle: string; // e.g. "EP • 2025" or "Playlist • 50 songs"
   thumb?: string;
   songs: Song[];
-  // Nghệ sĩ / người tạo hiện dưới tên (ảnh tròn nhỏ + tên, bấm để mở trang nghệ sĩ)
+  // Artist / creator shown under the title (small round photo + name, tap to open the artist page)
   owner?: { name: string; id?: string; thumb?: string };
 }
 
-// Người tạo / nghệ sĩ trong phần đầu trang album / playlist
+// Creator / artist in the album / playlist page header
 function ownerOf(h: any): Collection['owner'] {
   const t = h?.strapline_text_one;
   const name = str(t);
@@ -529,33 +529,33 @@ function toShelves(sections: any[] | undefined): Shelf[] {
   return out;
 }
 
-// Trang chủ YouTube Music (chưa đăng nhập: nội dung chung theo khu vực)
+// YouTube Music home page (not signed in: general content by region)
 export async function getHomeShelves(): Promise<Shelf[]> {
   const yt = await getBrowseSession();
   const feed = await yt.music.getHomeFeed();
   return toShelves(feed.sections as any[]);
 }
 
-// Trang Khám phá: mới phát hành, tâm trạng & thể loại...
+// Explore page: new releases, moods & genres...
 export async function getExploreShelves(): Promise<Shelf[]> {
   const yt = await getBrowseSession();
   const ex = await yt.music.getExplore();
   return toShelves(ex.sections as any[]);
 }
 
-// ---------- Thể loại & tâm trạng (Moods & genres của YouTube Music) ----------
+// ---------- Genres & moods (YouTube Music's Moods & genres) ----------
 interface Genre {
   title: string;
-  params: string; // mã để mở trang của thể loại
-  color: string; // màu dải bên trái ô trên YouTube Music, dùng làm màu ô
+  params: string; // code to open the genre's page
+  color: string; // the left strip color of the tile on YouTube Music, used as the tile color
 }
 export interface GenreGroup {
-  title: string; // ví dụ "Moods & moments", "Genres"
+  title: string; // e.g. "Moods & moments", "Genres"
   items: Genre[];
 }
 
 const txt = (t: any): string => (t?.runs ? t.runs.map((r: any) => r?.text ?? '').join('') : t?.simpleText ?? '');
-// Màu YouTube gửi dạng số ARGB (ví dụ 4282023999) → "#rrggbb"
+// YouTube sends colors as ARGB numbers (e.g. 4282023999) → "#rrggbb"
 const argb = (n: any): string | null => (typeof n === 'number' ? '#' + (n & 0xffffff).toString(16).padStart(6, '0') : null);
 
 function genreOf(b: any): Genre | null {
@@ -565,7 +565,7 @@ function genreOf(b: any): Genre | null {
   return { title, params: ep.params, color: argb(b?.solid?.leftStripeColor) ?? '#555555' };
 }
 
-// Danh sách thể loại và tâm trạng. Đọc thẳng dữ liệu gốc (thư viện bỏ mất màu của ô)
+// Genre and mood list. Reads the raw data directly (the library drops the tile colors)
 export async function getGenres(): Promise<GenreGroup[]> {
   const yt = await getBrowseSession();
   const res: any = await yt.actions.execute('/browse', { browseId: 'FEmusic_moods_and_genres', client: 'YTMUSIC' });
@@ -579,7 +579,7 @@ export async function getGenres(): Promise<GenreGroup[]> {
     const items = (g.items ?? []).map((i: any) => genreOf(i?.musicNavigationButtonRenderer)).filter(Boolean) as Genre[];
     if (items.length) groups.push({ title: txt(g.header?.gridHeaderRenderer?.title), items });
   }
-  // Cấu trúc khác dự kiến: gom hết các nút tìm được thành một nhóm
+  // Unexpected structure: gather every button found into one group
   if (!groups.length) {
     const found: Genre[] = [];
     const walk = (o: any) => {
@@ -598,7 +598,7 @@ export async function getGenres(): Promise<GenreGroup[]> {
   return groups;
 }
 
-// Một ô playlist / album / nghệ sĩ dạng dữ liệu gốc (musicTwoRowItemRenderer)
+// A playlist / album / artist tile as raw data (musicTwoRowItemRenderer)
 function rawCard(r: any): Card | null {
   const ep = r?.navigationEndpoint?.browseEndpoint;
   const id: string | undefined = ep?.browseId;
@@ -616,7 +616,7 @@ function rawCard(r: any): Card | null {
   return { kind, id: kind === 'playlist' ? id.replace(/^VL/, '') : id, title, subtitle: txt(r?.subtitle) || txt(flex(1)), thumb: thumbs[thumbs.length - 1]?.url };
 }
 
-// Tìm chữ tiêu đề đầu tiên trong phần header của một kệ (cấu trúc header mỗi loại kệ mỗi khác)
+// Find the first title text in a shelf header (each shelf type has a different header structure)
 function headerTitle(h: any): string {
   if (!h || typeof h !== 'object') return '';
   if (h.title && (h.title.runs || h.title.simpleText)) return txt(h.title);
@@ -627,8 +627,8 @@ function headerTitle(h: any): string {
   return '';
 }
 
-// Đi khắp dữ liệu gốc, gom mọi danh sách có ô playlist / album (musicTwoRowItemRenderer) thành từng kệ.
-// Không phụ thuộc đường dẫn cố định nên YouTube đổi bố cục trang (một cột / hai cột, kệ thường / kệ ảnh lớn / lưới) vẫn đọc được
+// Walk the whole raw data, gathering every list with playlist / album tiles (musicTwoRowItemRenderer) into shelves.
+// Doesn't depend on fixed paths, so YouTube changing the page layout (one / two columns, normal / big-image shelves / grid) still reads
 function rawShelves(root: any): Shelf[] {
   const out: Shelf[] = [];
   const walk = (o: any) => {
@@ -647,13 +647,13 @@ function rawShelves(root: any): Shelf[] {
   return out;
 }
 
-// Trang một thể loại: các kệ playlist (nổi bật, cộng đồng...) của thể loại đó.
+// A genre page: that genre's playlist shelves (featured, community...).
 export async function getGenre(params: string): Promise<Shelf[]> {
   const yt = await getBrowseSession();
   const res: any = await yt.actions.execute('/browse', { browseId: 'FEmusic_moods_and_genres_category', params, client: 'YTMUSIC' });
   const data = res?.data ?? res;
   let shelves = rawShelves(data?.contents ?? data);
-  // Dự phòng: đọc qua thư viện
+  // Fallback: read through the library
   if (!shelves.length) {
     try {
       const parsed: any = await yt.actions.execute('/browse', { browseId: 'FEmusic_moods_and_genres_category', params, client: 'YTMUSIC', parse: true });
@@ -666,7 +666,7 @@ export async function getGenre(params: string): Promise<Shelf[]> {
     } catch {}
   }
   if (!shelves.length) {
-    // In ra một đoạn dữ liệu để biết YouTube đang trả về gì (gửi đoạn log này để sửa)
+    // Print a chunk of data to see what YouTube is returning (send this log chunk to fix it)
     console.warn('[genre] raw', JSON.stringify(data).slice(0, 1500));
     throw new Error('The genre page is empty');
   }
@@ -689,7 +689,7 @@ function songsFrom(items: any[] | undefined): Song[] {
   return out;
 }
 
-// Danh sách bài của một playlist hoặc album trên YouTube Music
+// Song list of a YouTube Music playlist or album
 export async function getCollection(kind: 'playlist' | 'album', id: string, maxSongs = 200): Promise<Collection> {
   const yt = await getBrowseSession();
   if (kind === 'album') {
@@ -707,14 +707,14 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
     }
     const h = a.header;
     const thumb = lastThumb(h?.thumbnail);
-    // Bài trong album thường không có ảnh riêng: dùng ảnh album
+    // Album tracks usually have no own image: use the album image
     const songs = songsFrom(a.contents).map((s) => ({ ...s, thumb: s.thumb ?? thumb, album: s.album ?? str(h?.title) }));
     return { title: str(h?.title), subtitle: str(h?.subtitle), thumb, songs, owner: ownerOf(h) };
   }
   const p: any = await yt.music.getPlaylist(id);
   const h = p.header;
   let songs = songsFrom(p.items);
-  // Playlist dài: tải thêm vài trang (tối đa ~200 bài) để đủ dùng mà không quá chậm
+  // Long playlist: load a few more pages (up to ~200 songs) to be enough without being too slow
   let page = p;
   for (let i = 0; i < Math.ceil(maxSongs / 100) && page.has_continuation && songs.length < maxSongs; i++) {
     try {
@@ -733,17 +733,17 @@ export async function getCollection(kind: 'playlist' | 'album', id: string, maxS
   };
 }
 
-// ---------- Tìm kiếm theo loại: Tất cả / Bài hát / Album / Nghệ sĩ ----------
-export type SearchKind = 'all' | 'song' | 'album' | 'artist' | 'youtube' | 'soundcloud' | 'free'; // soundcloud / free (Internet Archive): Seas, see SearchScreen // youtube: video thường trên YouTube (mix, remix tổng hợp...)
+// ---------- Search by kind: All / Songs / Albums / Artists ----------
+export type SearchKind = 'all' | 'song' | 'album' | 'artist' | 'youtube' | 'soundcloud' | 'free'; // soundcloud / free (Internet Archive): Seas, see SearchScreen // youtube: regular YouTube videos (mixes, remix compilations...)
 export interface SearchResults {
-  top?: Card; // "Kết quả hàng đầu" của YouTube Music (thường đúng nhất)
-  songs: Song[]; // bài hát chính thức
-  videos: Song[]; // video ca nhạc (nhiều bài Việt chỉ có dạng video, không có bản "bài hát")
+  top?: Card; // YouTube Music's "Top result" (usually the most accurate)
+  songs: Song[]; // official songs
+  videos: Song[]; // music videos (many Vietnamese songs only exist as videos, no "song" version)
   albums: Card[];
   artists: Card[];
 }
 
-// Một dòng kết quả (MusicResponsiveListItem) thành thẻ album / nghệ sĩ / playlist
+// A result row (MusicResponsiveListItem) into an album / artist / playlist card
 function listCard(n: any): Card | null {
   if (n?.type !== 'MusicResponsiveListItem' || !n.id) return null;
   const kind = n.item_type as CardKind;
@@ -767,8 +767,8 @@ const toSong = (n: any): Song => ({
   thumb: lastThumb(n.thumbnails),
 });
 
-// Chia các dòng kết quả vào bài hát / video / album / nghệ sĩ theo loại của từng dòng
-// (không dựa vào tên kệ "Songs", "Albums"... vì tên kệ đổi theo ngôn ngữ)
+// Sort result rows into songs / videos / albums / artists by each row's type
+// (not by shelf names "Songs", "Albums"... since those change with the language)
 function collect(nodes: any[], into: SearchResults) {
   for (const n of nodes) {
     if (n?.type !== 'MusicResponsiveListItem' || !n.id) continue;
@@ -784,7 +784,7 @@ function collect(nodes: any[], into: SearchResults) {
   }
 }
 
-// Thẻ "Kết quả hàng đầu" (MusicCardShelf): đọc xem nó là bài/video (có videoId) hay nghệ sĩ/album (có browseId)
+// "Top result" card (MusicCardShelf): read whether it's a song/video (has videoId) or artist/album (has browseId)
 function topCard(shelf: any): Card | undefined {
   const p = shelf?.on_tap?.payload ?? {};
   const title = str(shelf?.title);
@@ -792,7 +792,7 @@ function topCard(shelf: any): Card | undefined {
   const subtitle = str(shelf?.subtitle);
   const thumb = lastThumb(shelf?.thumbnail?.contents ?? shelf?.thumbnail);
   if (p.videoId) {
-    // Dòng phụ dạng "Bài hát • Ca sĩ • Album" hoặc "Video • Ca sĩ • 12 Tr lượt xem"
+    // Subtitle like "Song • Artist • Album" or "Video • Artist • 12M views"
     const parts = subtitle.split(' • ');
     const artist = parts.length > 1 ? parts[1] : parts[0] ?? '';
     return { kind: 'song', id: p.videoId, title, subtitle, thumb, song: { id: p.videoId, title, artist, thumb } };
@@ -803,7 +803,7 @@ function topCard(shelf: any): Card | undefined {
   return undefined;
 }
 
-// Tìm theo một loại, kèm thêm một trang nữa nếu có (mỗi trang YouTube trả khoảng 20 kết quả)
+// Search one kind, plus one more page if there is one (each YouTube page returns about 20 results)
 async function searchFiltered(yt: Innertube, query: string, type: 'song' | 'video' | 'album' | 'artist', into: SearchResults, pages = 1) {
   let res: any = await yt.music.search(query, { type });
   for (const section of (res.contents ?? []) as any[]) {
@@ -819,16 +819,16 @@ async function searchFiltered(yt: Innertube, query: string, type: 'song' | 'vide
   }
 }
 
-// Mã video trong link YouTube (youtube.com/watch?v=, youtu.be/, /shorts/, music.youtube.com...) hoặc mã 11 ký tự
+// Video id in a YouTube link (youtube.com/watch?v=, youtu.be/, /shorts/, music.youtube.com...) or an 11-character id
 export function youtubeId(text: string): string | null {
   const q = text.trim();
   const m = q.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   return m ? m[1] : null;
 }
 
-// Một video YouTube thường → Song (chỉ lấy tiếng + ảnh khi phát, không lấy hình)
+// A regular YouTube video → Song (playback takes only audio + image, no video)
 function videoSong(v: any): Song | null {
-  // Video (kiểu cũ) có video_id; LockupView (kiểu mới của YouTube) có content_id + metadata.title
+  // Video (old style) has video_id; LockupView (YouTube's new style) has content_id + metadata.title
   const id: string | undefined = v?.video_id ?? v?.content_id ?? v?.id;
   if (!id || typeof id !== 'string' || id.length !== 11) return null;
   if (v?.content_type && v.content_type !== 'VIDEO') return null;
@@ -844,7 +844,7 @@ function videoSong(v: any): Song | null {
   };
 }
 
-// Tìm video trên YouTube thường (không phải YouTube Music). Dán link thì trả về đúng video đó (đứng đầu)
+// Search regular YouTube (not YouTube Music). A pasted link returns that exact video (first)
 async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
   const id = youtubeId(query);
   const seen = new Set<string>();
@@ -860,7 +860,7 @@ async function searchYouTube(yt: Innertube, query: string, out: SearchResults) {
   let res: any = await yt.search(id ?? query, { type: 'video' });
   add(res.videos ?? []);
   if (id) {
-    // Video của link lên đầu; tìm không ra thì vẫn cho phát bằng mã video
+    // The link's video goes first; if not found, still allow playing by video id
     const k = out.videos.findIndex((x) => x.id === id);
     if (k > 0) out.videos.unshift(out.videos.splice(k, 1)[0]);
     else if (k < 0) out.videos.unshift({ id, title: 'YouTube video', artist: 'YouTube', thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` });
@@ -885,7 +885,7 @@ export async function searchMusic(query: string, kind: SearchKind): Promise<Sear
     return out;
   }
   if (kind === 'song') {
-    // Bài hát và video ca nhạc tìm song song: nhiều bài chỉ có trên YouTube dưới dạng video
+    // Songs and music videos searched in parallel: many songs only exist on YouTube as videos
     await Promise.all([
       searchFiltered(yt, query, 'song', out, 2).catch(() => {}),
       searchFiltered(yt, query, 'video', out, 1).catch(() => {}),
@@ -924,12 +924,12 @@ export async function searchPlaylists(query: string): Promise<Card[]> {
   return out;
 }
 
-// ---------- Trang nghệ sĩ ----------
+// ---------- Artist page ----------
 export interface ArtistPage {
   name: string;
   thumb?: string;
-  songs: Song[]; // bài nổi bật
-  shelves: Shelf[]; // Album, Đĩa đơn, Video, Nghệ sĩ tương tự...
+  songs: Song[]; // top songs
+  shelves: Shelf[]; // Albums, Singles, Videos, Similar artists...
 }
 
 export async function getArtist(id: string): Promise<ArtistPage> {
@@ -947,12 +947,12 @@ export async function getArtist(id: string): Promise<ArtistPage> {
   };
 }
 
-// ---------- Lời có giờ của chính YouTube Music ----------
-// YouTube Music có lời chạy theo thời gian (từ LyricFind / Musixmatch) gắn đúng vào từng video.
-// Cách lấy (giống thư viện ytmusicapi):
-//  1. /next của bài → tìm mã trang lời (browseId bắt đầu bằng "MPLYt")
-//  2. /browse trang lời đó bằng client của app YouTube Music trên Android → có thêm mốc thời gian từng dòng
-// Bài không có lời có giờ thì trả về lời thường (nếu có), hoặc null.
+// ---------- YouTube Music's own timed lyrics ----------
+// YouTube Music has time-synced lyrics (from LyricFind / Musixmatch) tied to each video.
+// How to get them (like the ytmusicapi library):
+//  1. /next for the song → find the lyrics page id (browseId starting with "MPLYt")
+//  2. /browse that lyrics page with the YouTube Music Android app client → adds per-line timestamps
+// Songs without timed lyrics return plain lyrics (if any), or null.
 interface YTLyrics {
   synced: boolean;
   lines: { t: number | null; text: string }[];

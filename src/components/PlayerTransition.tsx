@@ -15,39 +15,39 @@ import { useScreenSize } from './ScreenSize';
 
 export type Rect = {
   x: number; y: number; w: number; h: number; r: number;
-  slab?: boolean; // điểm xuất phát là bong bóng kiểu khối kính
-  // sized: khung player thật sự co / giãn về đúng khung này, và lớp hiệu ứng biến mất NGAY khi thu về xong
-  // (nút thật nằm đúng chỗ đó hiện lên thay) — mặc định chỉ bật cho viên thuốc dẹt (dài > 2,2 lần cao)
+  slab?: boolean; // the starting point is a glass-block bubble
+  // sized: the player frame really shrinks / grows to exactly this frame, and the effect layer vanishes RIGHT when the shrink finishes
+  // (the real button sitting exactly there shows instead) — by default only on for a flat pill (width > 2.2× height)
   sized?: boolean;
-  // fade: đoạn cuối lúc thu về, lớp hiệu ứng (ảnh bìa trơn) mờ dần lộ ra nút thật bên dưới (bong bóng có viền kim loại)
-  // thay vì biến mất cái rụp — hai thứ trùng khít nhau nên chỉ thấy viền "hiện dần" lên ảnh, không thấy hai ảnh
+  // fade: at the end of shrinking, the effect layer (plain cover) fades out revealing the real button below (bubble with a metal rim)
+  // instead of vanishing abruptly — the two line up exactly so you only see the rim "fade in" on the image, never two images
   fade?: boolean;
-  // Khung player nở ra từ (x,y,w,h,r) — vd cả viên mini player; còn ảnh bìa bay riêng từ ô ảnh nhỏ này (nếu có)
+  // The player frame grows from (x,y,w,h,r) — e.g. the whole mini player pill; while the cover flies separately from this small image cell (if any)
   art?: { x: number; y: number; w: number; h: number; r: number };
-}; // slab: điểm xuất phát là bong bóng kiểu khối kính
+}; // slab: the starting point is a glass-block bubble
 
-// Nơi bấm để mở player (ảnh album ở mini player hoặc mục Player trên dock).
-// Nơi bấm ghi vào đây trước khi đổi tab, hiệu ứng đọc ra để biết phải phóng to từ đâu.
+// Where the player was opened from (the album image on the mini player or the dock's Player item).
+// The tap spot is written here before the tab change, and the effect reads it to know where to zoom from.
 export const playerOrigin: {
   current: Rect | null;
-  // Mini player đăng ký hàm này để lúc đóng đo lại vị trí ảnh album ở chỗ hiện tại của nó
+  // The mini player registers this so on close it re-measures the album image at its current spot
   measureLive?: (cb: (r: Rect | null) => void) => void;
 } = { current: null };
 
-// Độ mở của player (0 = mini player, 1 = đầy đủ), dùng chung cho lớp làm mờ nền phía sau (BackdropBlur trong App)
+// Player openness (0 = mini player, 1 = full), shared with the background blur layer behind (BackdropBlur in App)
 export const playerProgress = makeMutable(0);
-// 1 = tạm gỡ hẳn màn player (đang đóng) khỏi khung hình — lúc đổi theme chụp ảnh màn hình (ThemeTransition):
-// player đóng chỉ trong suốt (opacity 0) chứ vẫn nằm đó, ảnh chụp phải vẽ cả nó (ảnh bìa to, khói Skia, kính mờ...) → rất chậm
+// 1 = temporarily remove the (closed) player screen from the frame — when a theme change snapshots the screen (ThemeTransition):
+// a closed player is only transparent (opacity 0) but still there, so the snapshot has to draw it too (big cover, Skia smoke, frosted glass...) → very slow
 export const playerShotHide = makeMutable(0);
-// Player kiểu ĐĨA THAN đang dùng (on = 1): nhãn đĩa ở đâu (góc trên trái x, y + đường kính d, trong toạ độ màn hình khi
-// player mở hẳn) và đang xoay góc nào. Ảnh bìa bay đáp đúng vào nhãn: co thành hình tròn, xoay khớp góc, rồi mới mờ đi
-// lộ nhãn thật bên dưới. VinylPlayer ghi các số này (luồng giao diện); 0 = player thường → ảnh đáp thành ô vuông ở đầu
+// VINYL player in use (on = 1): where the disc label is (top-left x, y + diameter d, in screen coordinates when
+// the player is fully open) and its current rotation. The cover flies to land exactly on the label: shrinks into a circle, rotates to match, then fades
+// to reveal the real label below. VinylPlayer writes these numbers (UI thread); 0 = normal player → the image lands as a square at the top
 export const vinylArt = { on: makeMutable(0) };
-// Rect.fade: lớp hiệu ứng mờ dần trong đoạn p 0,08 → 0 (lúc này player đã gần bằng đúng khung nút, lệch vài điểm)
+// Rect.fade: the effect layer fades out over p 0.08 → 0 (by then the player is almost exactly the button frame, a few points off)
 export const FADE_LAND = 0.08;
 
-// Đánh thức màn player TRƯỚC khi mở: ngón tay vừa chạm bong bóng (chưa nhấc lên) là màn player đang ngủ được vẽ lại
-// ngay (vẫn ẩn), tới lúc nhấc tay mở ra thì đã sẵn sàng — không còn cảnh nở ra mà thiếu nút, đợi phóng to xong mới hiện
+// Wake the player screen BEFORE opening: as soon as a finger touches the bubble (before lifting), the sleeping player screen is redrawn
+// right away (still hidden), so by the time the finger lifts it's ready — no more growing out with missing buttons that only show after the zoom
 let warmHook: (() => void) | null = null;
 export function prewarmPlayer() {
   warmHook?.();
@@ -55,19 +55,19 @@ export function prewarmPlayer() {
 
 type CloseCfg = Parameters<typeof usePanGesture>[0];
 type Ctx = {
-  reportCover: (r: Rect) => void; // không còn dùng, giữ lại để các file cũ không lỗi
-  closeCfg: CloseCfg | null; // cấu hình cử chỉ vuốt xuống để thoát (mỗi vùng <CloseZone> tạo một cử chỉ riêng từ đây)
-  // true trong lúc đang phóng to / thu nhỏ (hoặc đang vuốt xuống): màn player nên tạm dừng mọi chuyển động bên trong
+  reportCover: (r: Rect) => void; // no longer used, kept so old files don't break
+  closeCfg: CloseCfg | null; // swipe-down-to-exit gesture config (each <CloseZone> creates its own gesture from this)
+  // true while zooming in / out (or swiping down): the player screen should pause all motion inside
   moving: boolean;
-  // false khi player đã đóng hẳn (đang ẩn): màn player nên dừng mọi thứ chạy liên tục
+  // false once the player is fully closed (hidden): the player screen should stop everything running continuously
   active: boolean;
 };
 const TransitionContext = createContext<Ctx>({ reportCover: () => {}, closeCfg: null, moving: false, active: true });
 export const usePlayerTransition = () => useContext(TransitionContext);
 
-// Vùng cho phép vuốt xuống để thu player (thanh nắm, ảnh bìa, khoảng trống...). Cử chỉ chạy trên luồng giao diện:
-// player bám ngón tay 1:1 kể cả khi JS đang bận
-// waitFor: cử chỉ con cần được ưu tiên (vd. kéo thanh thời gian đĩa than): vuốt-xuống-thu-player chờ nó thất bại rồi mới nhận
+// Area that allows swiping down to shrink the player (grab bar, cover, empty space...). The gesture runs on the UI thread:
+// the player follows the finger 1:1 even while JS is busy
+// waitFor: child gestures that need priority (e.g. dragging the vinyl progress bar): swipe-down-to-shrink waits for them to fail first
 export function CloseZone({ children, waitFor }: { children: React.ReactElement; waitFor?: ReturnType<typeof usePanGesture> }) {
   const { closeCfg } = useContext(TransitionContext);
   const cfg = useMemo(() => (closeCfg ? (waitFor ? { ...closeCfg, requireToFail: waitFor } : closeCfg) : { enabled: false }), [closeCfg, waitFor]);
@@ -75,14 +75,14 @@ export function CloseZone({ children, waitFor }: { children: React.ReactElement;
   return <GestureDetector gesture={g}>{children}</GestureDetector>;
 }
 
-// Nở ra như bong bóng cửa sổ nổi (Xiaomi / OPPO): lò xo hơi nảy nhẹ ở cuối
-const SPRING = { damping: 24, stiffness: 210, mass: 1, overshootClamping: true }; // không nảy quá đích
+// Grows like a floating window bubble (Xiaomi / OPPO): spring with a slight settle at the end
+const SPRING = { damping: 24, stiffness: 210, mass: 1, overshootClamping: true }; // no overshoot past the target
 
-// Mở player như mở app trên iPhone: một ô bo góc từ ảnh album phóng to dần ra tràn màn hình.
-// Cả màn player được thu nhỏ đồng đều bên trong ô đó (không bị méo), ô chỉ cắt phần thừa ở dưới.
-// Lúc đầu ô hiện ảnh album, ảnh mờ dần để lộ màn player; đóng thì chạy ngược lại.
+// Opening the player like opening an iPhone app: a rounded cell from the album image zooms out to fill the screen.
+// The whole player screen is scaled down evenly inside that cell (no distortion), the cell only clips the excess at the bottom.
+// At first the cell shows the album image, which fades to reveal the player screen; closing runs it in reverse.
 export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, children }: { open: boolean; onClose: () => void; onClosed?: () => void; onOpened?: () => void; onReopen?: () => void; children: React.ReactNode }) {
-  const reduced = useReducedMotion(); // "Giảm chuyển động": player chỉ mờ vào / mờ ra, không phóng to từ bong bóng
+  const reduced = useReducedMotion(); // "Reduce Motion": the player only fades in / out, no zoom from the bubble
   const { width: W, height: H } = useScreenSize();
   const { track } = usePlayerPick('track');
   const light = useTheme().theme.colors.glassTint !== 'dark';
@@ -94,14 +94,14 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     mountedRef.current = v;
     setMountedState(v);
   }, []);
-  // Chỉ gỡ player ra khỏi màn hình nếu lúc animation đóng xong nó vẫn đang ở trạng thái đóng
+  // Only remove the player from the screen if it's still closed when the close animation finishes
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
-  // Thu về xong (ảnh album bay đã nằm đúng chỗ, đúng cỡ, đúng bo góc của bong bóng):
-  //  1. báo App hiện lại bong bóng thật, nằm NGAY BÊN DƯỚI ảnh album bay (hai cái trùng khít nhau)
-  //  2. đợi vài khung hình cho bong bóng thật vẽ xong rồi mới gỡ ảnh bay đi
-  // → mắt chỉ thấy một hình duy nhất thu nhỏ liền một mạch rồi đứng yên.
-  // (Trước đây bong bóng được cho hiện sớm khi ảnh bay còn to hơn → thấy bong bóng mọc ra trước, lệch chỗ)
+  // Shrink finished (the flying album image is exactly in place, at the right size and corner radius of the bubble):
+  //  1. tell App to show the real bubble again, RIGHT UNDER the flying album image (the two line up exactly)
+  //  2. wait a few frames for the real bubble to draw before removing the flying image
+  // → the eye only sees one shape shrinking in one go then staying still.
+  // (Before, the bubble was shown early while the flying image was still bigger → the bubble popped out first, off position)
   const unmountTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishClose = useCallback(() => {
     if (openRef.current || !mountedRef.current || unmountTimer.current) return;
@@ -110,59 +110,59 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     unmountTimer.current = setTimeout(() => {
       unmountTimer.current = null;
       if (!openRef.current) setMounted(false);
-    }, 600); // gỡ hẳn sau một nhịp (lớp chuyển cảnh đã tự ẩn trên luồng giao diện), tránh đè lên đúng lúc dock / mini player vừa hiện
+    }, 600); // remove fully after a beat (the transition layer already hid itself on the UI thread), to avoid covering the dock / mini player right as they reappear
   }, [setMounted]);
   useEffect(() => () => {
     if (unmountTimer.current) clearTimeout(unmountTimer.current);
   }, []);
 
-  const p = playerProgress; // 0 = mini player, 1 = player đầy đủ
+  const p = playerProgress; // 0 = mini player, 1 = full player
   const first = useRef(true);
   if (first.current) {
     first.current = false;
     p.value = open ? 1 : 0;
   }
   const ox = useSharedValue(0), oy = useSharedValue(0), ow = useSharedValue(1), oh = useSharedValue(1), or = useSharedValue(0);
-  // ô xuất phát của ảnh bìa bay (mặc định trùng khung player)
-  const sized = useSharedValue(0); // 1 = khung thật sự đổi kích thước (xuất phát từ viên thuốc dẹt)
-  const fadeSV = useSharedValue(0); // 1 = mờ dần ở đoạn cuối (xem Rect.fade)
-  const liveSV = useSharedValue(0); // 1 = player đang mở / đang thu về (mounted); 0 = đang ẩn chờ (kể cả lúc hâm nóng)
+  // start cell of the flying cover (defaults to the player frame)
+  const sized = useSharedValue(0); // 1 = the frame really changes size (starting from a flat pill)
+  const fadeSV = useSharedValue(0); // 1 = fade out at the end (see Rect.fade)
+  const liveSV = useSharedValue(0); // 1 = player opening / shrinking back (mounted); 0 = hidden and waiting (including while warming up)
   const ax = useSharedValue(0), ay = useSharedValue(0), aw = useSharedValue(1), ar = useSharedValue(0);
 
-  const openSize = useRef({ W, H }); // kích thước màn hình lúc mở player
+  const openSize = useRef({ W, H }); // screen size when the player opened
   const hRef = useRef(H);
   hRef.current = H;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const reportCover = useCallback(() => {}, []);
-  const frozenRef = useRef(false); // cho nhật ký chuyển động: lúc mở, màn player có đang ngủ không
+  const frozenRef = useRef(false); // for the motion log: whether the player screen was asleep on open
   const warmRef = useRef(false);
-  // Trong lúc chuyển cảnh, cả màn player được "chụp" thành một ảnh (rasterize) rồi chỉ việc phóng to / thu nhỏ ảnh đó.
-  // Không làm vậy thì mỗi khung hình máy phải vẽ lại toàn bộ: ảnh bìa có mép mờ (mask), chữ phát sáng, nền mờ...
-  // bên trong một khung bo góc đang đổi kích thước → tụt khung hình
+  // During the transition, the whole player screen is "snapshotted" into one image (rasterize) and that image is just zoomed in / out.
+  // Otherwise every frame the device redraws everything: the cover with a faded edge (mask), glowing text, blurred background...
+  // inside a rounded frame that's changing size → dropped frames
   const [moving, setMoving] = useState(open);
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
   const stopMoving = useCallback(() => {
     endMotion(openRef.current ? '' : 'released → springs back open');
     setMoving(false);
-    if (openRef.current) onOpenedRef.current?.(); // đã phóng to xong hẳn
+    if (openRef.current) onOpenedRef.current?.(); // fully zoomed in
   }, []);
 
   useEffect(() => {
     if (open) {
-      // Đang chờ gỡ ảnh bay mà lại mở tiếp: huỷ việc gỡ, player vẫn còn nguyên trên màn hình
+      // Waiting to remove the flying image but opening again: cancel the removal, the player stays on screen intact
       if (unmountTimer.current) {
         clearTimeout(unmountTimer.current);
         unmountTimer.current = null;
       }
-      flung.value = 0; // mở lại giữa lúc đang thu theo cú vuốt: lần đóng sau phải chạy bình thường
+      flung.value = 0; // reopened mid swipe-shrink: the next close must run normally
       let justMounted = false;
       let from = '';
       if (!mountedRef.current) {
         justMounted = true;
-        // Giảm chuyển động: "điểm xuất phát" là cả màn hình → không phóng to / dịch chuyển, chỉ còn mờ dần
+        // Reduce Motion: the "starting point" is the whole screen → no zoom / move, only a fade
         const o = reduced ? { x: 0, y: 0, w: W, h: H, r: 0 } : playerOrigin.current ?? { x: W / 2 - 24, y: H - 120, w: 48, h: 48, r: 24 };
         artOff.value = reduced ? 1 : 0;
         ox.value = o.x; oy.value = o.y; ow.value = o.w; oh.value = o.h; or.value = o.r;
@@ -171,7 +171,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
         const isSized = o.sized ?? (o.h > 0 && o.w / o.h > 2.2);
         sized.value = isSized ? 1 : 0;
         fadeSV.value = isSized && o.fade ? 1 : 0;
-        // Ghi nhật ký bằng số thật: đọc lại giá trị chuyển động ngay sau khi gán thì luồng JS còn trả số cũ ("bong bóng 1×1")
+        // Log real numbers: reading motion values right after assigning them, the JS thread still returns the old numbers ("bubble 1×1")
         from = `${o.h > 0 && o.w / o.h > 2.2 ? 'from the mini player' : isSized ? 'from the Seas dock bubble' : 'from the bubble'} ${Math.round(o.w)}×${Math.round(o.h)}`;
         p.value = 0;
         flung.value = 0;
@@ -183,15 +183,15 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       p.value = withSpring(1, SPRING, (done) => {
         if (done) runOnJS(stopMoving)();
       });
-      // Lưới an toàn: hiệu ứng mở vì lý do gì đó không báo xong thì vẫn tắt trạng thái "đang chuyển".
-      // (Kẹt ở trạng thái này thì màn player bị chụp thành ảnh mãi → lời đứng im, mọi thứ nặng hơn)
+      // Safety net: if the open animation for some reason never reports done, still turn off the "transitioning" state.
+      // (Stuck in this state, the player screen stays snapshotted forever → frozen lyrics, everything heavier)
       const id = setTimeout(stopMoving, 900);
       return () => clearTimeout(id);
     } else if (mountedRef.current) {
       setMoving(true);
       if (!flung.value) beginMotion('close player', sized.value ? 'to the mini player' : 'to the bubble');
-      // Đã xoay màn hình trong lúc mở player (dọc ↔ ngang): chỗ cũ của bong bóng không còn đúng,
-      // thu về chỗ mới của bong bóng (tính theo hình học, không đo nên không bị sai)
+      // The screen rotated while the player was open (portrait ↔ landscape): the bubble's old spot is no longer right,
+      // shrink back to the bubble's new spot (computed from geometry, not measured, so it's never wrong)
       const os = openSize.current;
       const o = playerOrigin.current;
       if (o && (Math.abs(os.W - W) > 1 || Math.abs(os.H - H) > 1)) {
@@ -199,28 +199,28 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
         const a = (o as Rect).art ?? o;
         ax.value = a.x; ay.value = a.y; aw.value = a.w; ar.value = a.r;
       }
-      // Thu nhỏ ngay lập tức (không đợi đo vị trí mini player): luồng JS có bận thì hiệu ứng vẫn chạy trên UI thread
-      // Đường cong đi tới đích dứt khoát (không bò chậm ở cuối): trước đây đoạn cuối kéo dài, ảnh album còn to hơn
-      // bong bóng một chút rồi mới "bụp" thành bong bóng
-      // Vuốt xuống thả tay đã tự thu về bằng lò xo mang đà cú vuốt (xem closeCfg) → không chạy lại từ đầu ở đây
+      // Shrink immediately (don't wait to measure the mini player): even if the JS thread is busy the animation runs on the UI thread
+      // A curve that reaches the target decisively (no slow crawl at the end): before, the last part dragged on, the album image stayed a bit bigger
+      // than the bubble and then "popped" into the bubble
+      // A swipe-down release already shrinks back with a spring carrying the swipe momentum (see closeCfg) → don't restart it here
       if (!flung.value)
         p.value = withTiming(0, { duration: 360, easing: Easing.bezier(0.3, 0, 0.15, 1) }, (done) => {
           if (done) runOnJS(finishClose)();
         });
-      // Thu về đúng chỗ đã mở ra (ảnh album ở mini player lúc bấm mở). KHÔNG đo lại lúc đóng: lúc đó mini player
-      // vừa hiện lại và còn đang chạy hiệu ứng (tách khỏi dock, co thành bong bóng...) nên số đo bị sai
-      // → ảnh album bay tới chỗ khác, thấy hai ảnh cùng lúc. Trong lúc player mở thì mini player không di chuyển được
-      // Lưới an toàn: vì lý do gì đó hiệu ứng không báo xong thì vẫn gỡ player
+      // Shrink back exactly to where it opened from (the mini player's album image when tapped). DON'T re-measure on close: the mini player
+      // has just reappeared and is still animating (detaching from the dock, shrinking into a bubble...) so measurements are wrong
+      // → the album image flies elsewhere, two images at once. While the player is open the mini player can't move
+      // Safety net: if for some reason the animation never reports done, still remove the player
       const id = setTimeout(finishClose, 900);
       return () => clearTimeout(id);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Vuốt xuống để thoát (chạy trên luồng giao diện): ngón tay kéo tới đâu thì player thu về tới đó.
-  // Thả tay: hất nhanh HOẶC kéo đủ xa là đóng — player thu về bằng lò xo nhận đúng vận tốc ngón tay lúc thả
-  // (vuốt mạnh thu nhanh, vuốt nhẹ thu chậm, không khựng lúc nhả); chưa đủ thì bật về mở, cũng mang đà
-  const flung = useSharedValue(0); // 1 = đang thu về theo cú vuốt
-  const artOff = useSharedValue(0); // 1 = giảm chuyển động: không có ảnh bay
+  // Swipe down to exit (on the UI thread): the player shrinks back as far as the finger drags.
+  // Release: a quick flick OR dragging far enough closes it — the player shrinks back with a spring taking the exact finger velocity at release
+  // (hard swipes shrink fast, gentle ones slow, no hitch on release); not far enough springs back open, also with momentum
+  const flung = useSharedValue(0); // 1 = shrinking back from a swipe
+  const artOff = useSharedValue(0); // 1 = reduce motion: no flying image
   const hV = useSharedValue(H);
   useEffect(() => {
     hV.value = H;
@@ -241,13 +241,13 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
       onUpdate: (e) => {
         'worklet';
         const t = e.translationY;
-        // kéo lên quá đầu: cản lại (dây chun), không văng player lên trên
+        // dragging up past the top: resist (rubber band), don't fling the player up
         p.value = t >= 0 ? 1 - Math.min(1, t / (hV.value * 0.9)) : 1;
       },
       onDeactivate: (e) => {
         'worklet';
         const dist = hV.value * 0.9;
-        const v = -e.velocityY / dist; // vận tốc của độ mở (1/giây)
+        const v = -e.velocityY / dist; // openness velocity (1/second)
         if (e.translationY > 120 || e.velocityY > 900) {
           flung.value = 1;
           p.value = withSpring(0, { duration: 380, dampingRatio: 1, velocity: v, overshootClamping: true }, (done) => {
@@ -264,20 +264,20 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     [] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // Bo góc (theo điểm ảnh thật trên màn hình) ở mỗi thời điểm.
-  // Bong bóng tròn: lúc gần về bong bóng thì bo góc = nửa cạnh ảnh đang bay (luôn là hình tròn), xa dần thì chuyển
-  // về bo góc thường. Không làm vậy thì ảnh bay trông như ô vuông bo góc, tới cuối mới "bụp" thành hình tròn
+  // Corner radius (in real screen pixels) at each moment.
+  // Round bubble: near the bubble the radius = half the flying image's side (always a circle), farther away it shifts
+  // to the normal radius. Otherwise the flying image looks like a rounded square that only "pops" into a circle at the end
   const radiusAt = (pv: number) => {
     'worklet';
     const base = interpolate(pv, [0, 0.97, 1], [or.value, 48, 0], 'clamp');
     const round = or.value >= ow.value / 2 - 0.5;
     if (!round) return base;
-    const size = interpolate(pv, [0, 1], [ow.value, W]); // cạnh ảnh album đang bay
+    const size = interpolate(pv, [0, 1], [ow.value, W]); // side of the flying album image
     const t = interpolate(pv, [0, 0.35], [0, 1], 'clamp');
     return (size / 2) * (1 - t) + base * t;
   };
-  // (phải đứng SAU radiusAt: hàm animation nắm biến ngay lúc khai báo, gọi trước khi có là văng app)
-  // Bo góc của ảnh bìa bay: từ bo góc ô ảnh nhỏ tới bo góc ảnh lớn
+  // (must come AFTER radiusAt: the animation function captures variables at declaration, calling before they exist crashes the app)
+  // Corner radius of the flying cover: from the small image cell's radius to the big image's
   const artRadiusAt = (pv: number) => {
     'worklet';
     if (ar.value === or.value && aw.value === ow.value) return radiusAt(pv);
@@ -285,26 +285,26 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   };
 
 
-  // Ô cửa sổ: từ khung ảnh album ở mini player lớn dần tới toàn màn hình
-  // Ô cửa sổ: từ khung ảnh album ở mini player lớn dần tới toàn màn hình.
-  // CHỈ dùng transform (dịch + co giãn), không đổi left/top/width/height: đổi kích thước bắt máy tính lại bố cục
-  // mỗi khung hình (rất nặng), còn transform thì card đồ hoạ tự làm → mở / đóng player mượt hơn hẳn.
-  //  - ô cửa sổ là một khung W×H được co theo chiều ngang sw và chiều dọc sh (hai tỉ lệ khác nhau) để thành đúng
-  //    hình chữ nhật cần cắt
-  //  - bên trong co ngược chiều dọc lại (sw / sh) để màn player được thu nhỏ đều, không bị méo
+  // Window cell: from the mini player's album image frame growing to full screen
+  // Window cell: from the mini player's album image frame growing to full screen.
+  // ONLY uses transform (translate + scale), never changes left/top/width/height: changing size forces a layout
+  // every frame (very heavy), while transforms are done by the GPU → player open / close is much smoother.
+  //  - the window cell is a W×H frame scaled horizontally by sw and vertically by sh (two different ratios) to become exactly
+  //    the rectangle to clip
+  //  - inside it counter-scales vertically (sw / sh) so the player screen shrinks evenly, no distortion
   const win = useAnimatedStyle(() => {
-    // Mở hẳn: khung = 100% màn hình, không phải số W×H lấy từ JS. Lúc xoay máy, iOS đổi cỡ màn hình ngay nhưng W×H trong JS
-    // phải chờ một lượt vẽ lại (~100–200ms) → trước đây khung player vẫn là khung DỌC cũ trong màn NGANG: nửa trên xoay trước,
-    // nửa dưới lộ dock + nền Home, rồi giật một cái mới đủ player ngang (Tyson 20/11 13:22)
+    // Fully open: frame = 100% of the screen, not the W×H numbers from JS. On rotation, iOS changes the screen size right away but W×H in JS
+    // waits for a render (~100–200 ms) → before, the player frame was still the old PORTRAIT frame in LANDSCAPE: the top half rotated first,
+    // the bottom half showed the dock + Home background, then a jerk before the full landscape player appeared
     if (p.value >= 0.999) return { width: '100%', height: '100%', borderRadius: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }] };
     const sw = interpolate(p.value, [0, 1], [ow.value / W, 1]);
     const sh = interpolate(p.value, [0, 1], [oh.value / H, 1]);
-    // Bo góc mong muốn (theo điểm ảnh thật), đổi ra đơn vị của khung trước khi co
+    // Desired corner radius (in real pixels), converted to the frame's units before scaling
     const r = radiusAt(p.value);
     if (sized.value) {
-      // Xuất phát từ viên thuốc dẹt (mini player kiểu Apple Music): co giãn hai chiều khác nhau thì bo góc bị méo
-      // thành hình chữ nhật góc nhọn → ở đây khung đổi kích thước thật (bên trong chỉ có màn player đặt tuyệt đối,
-      // cỡ cố định, nên máy chỉ tính lại đúng khung này), bo góc là bo góc thật, vị trí vẫn đi bằng transform
+      // Starting from a flat pill (Apple Music-style mini player): scaling the two axes differently distorts the corners
+      // into a sharp-cornered rectangle → here the frame really changes size (inside it is only the absolutely-positioned player screen,
+      // fixed size, so the device only re-lays out this frame), corners are real corners, position still moves by transform
       return {
         width: W * sw,
         height: H * sh,
@@ -330,10 +330,10 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     };
   });
 
-  // Bên trong ô cửa sổ: cả màn player thu nhỏ đều theo tỉ lệ k = tỉ lệ LỚN hơn trong hai chiều, rồi ô cắt phần thừa.
-  //  - màn dọc: k = sw → player vừa khít bề ngang, thừa ở dưới thì bị cắt (như trước)
-  //  - màn ngang: k = sh → player vừa khít chiều cao, thừa bên phải bị cắt. Trước đây vẫn lấy sw nên player nhỏ hơn ô,
-  //    dưới đáy ô trống trơn, ảnh bìa bay lại to hơn player → thò ra dưới thành một khối lệch, nhìn rất sượng
+  // Inside the window cell: the whole player screen scales evenly by k = the LARGER of the two ratios, then the cell clips the excess.
+  //  - portrait: k = sw → the player fits the width exactly, the excess at the bottom is clipped (as before)
+  //  - landscape: k = sh → the player fits the height exactly, the excess on the right is clipped. Before it still used sw so the player was smaller than the cell,
+  //    the bottom of the cell was empty, and the flying cover was bigger than the player → it stuck out at the bottom as a misaligned block, looking very awkward
   const inner = useAnimatedStyle(() => {
     if (p.value >= 0.999) return { width: '100%', height: '100%', transform: [{ scaleX: 1 }, { scaleY: 1 }] };
     const sw = interpolate(p.value, [0, 1], [ow.value / W, 1]);
@@ -343,10 +343,10 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     return { width: W, height: H, transform: [{ scaleX: k / sw }, { scaleY: k / sh }] };
   });
   const veil = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.04, 0.3, 0.92], [0, 1, 1, 0], 'clamp') }));
-  // Thu về hẳn (độ mở ~0): giấu toàn bộ lớp chuyển cảnh ngay trên luồng giao diện, không đợi JS gỡ ra.
-  // Trước đây khung player (cỡ viên mini player, phủ lớp nhoè) còn nằm đè lên viên mini player vài giây → thấy viên bị nhoè
-  // Chỉ áp cho kiểu viên mini player (dock Apple Music): viên thật hiện dần theo độ mở trên luồng giao diện nên không hở.
-  // Bong bóng thì chỉ hiện lại khi JS báo (onClosed) → giấu sớm ở đây là hở một nhịp không có gì (bong bóng nháy)
+  // Fully shrunk back (openness ~0): hide the whole transition layer right on the UI thread, without waiting for JS to remove it.
+  // Before, the player frame (mini player pill sized, with a blur layer) stayed over the mini player pill for a few seconds → the pill looked blurred
+  // Only for the mini player pill style (Apple Music dock): the real pill fades in with openness on the UI thread so there's no gap.
+  // The bubble only reappears when JS reports (onClosed) → hiding early here leaves a beat with nothing (the bubble flickers)
   const rootVis = useAnimatedStyle(() => {
     if (playerShotHide.value && p.value < 0.003) return { opacity: 0, display: 'none' as const };
     if (fadeSV.value && sized.value) return { opacity: interpolate(p.value, [0.003, FADE_LAND], [0, 1], 'clamp'), display: 'flex' as const };
@@ -354,12 +354,12 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   });
   const screen = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.22, 0.55], [0, 1], 'clamp') }));
 
-  // Ảnh album (vuông, ở đầu) phủ lên, mờ dần để lộ màn player (đóng lại thì hiện dần trở lại).
-  // Nằm ngoài ô cửa sổ và tự co giãn đều (không bị kéo méo), bo góc đúng như ảnh ở mini player:
-  // lúc thu về mini player sẽ khớp đúng hình tròn / bo góc, không còn bị vuông vuông rồi mới tròn lại
-  // Bo góc của lớp cắt bên trong ảnh album bay (bằng lớp ngoài)
-  // Ảnh bay là hình vuông cạnh A = cạnh ngắn của màn hình. Màn hình ngang: trước đây lấy cạnh = bề ngang (dài hơn
-  // chiều cao) nên ảnh thò ra dưới khung player lúc thu nhỏ → cạnh dưới vuông, trông sượng
+  // The album image (square, at the top) covers it and fades to reveal the player screen (closing brings it back gradually).
+  // It sits outside the window cell and scales evenly by itself (not stretched), with the same corner radius as the mini player image:
+  // when shrinking back the mini player matches the circle / rounded corners exactly, no more squarish then round again
+  // Corner radius of the clip layer inside the flying album image (same as the outer layer)
+  // The flying image is a square of side A = the screen's short side. In landscape it used to take side = width (longer
+  // than the height) so the image stuck out below the player frame while shrinking → a square bottom edge, looking awkward
   const A = Math.min(W, H);
   const artScaleAt = (pv: number) => {
     'worklet';
@@ -370,18 +370,18 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     return { borderRadius: artRadiusAt(p.value) / sw };
   });
 
-  // Mép kính trên ảnh bay: cùng cỡ với ảnh bay (A), bo góc = bo góc bong bóng phóng theo tỉ lệ A / cạnh bong bóng
+  // Glass edge on the flying image: same size as the flying image (A), radius = the bubble radius scaled by A / bubble side
   const o0 = playerOrigin.current;
   const slabRadius = o0?.slab && o0.w > 0 ? (o0.r * A) / o0.w : 0;
   const slabFade = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.3], [1, 0], 'clamp') }));
-  // Bóng đổ của bong bóng cũng hiện dần theo (bong bóng thật có bóng, ảnh bay trước đây không có → bóng "bụp" ra)
+  // The bubble's drop shadow fades in too (the real bubble has a shadow, the flying image used to have none → the shadow "popped" out)
   const shadowFade = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.25], [1, 0], 'clamp') }));
 
   const art = useAnimatedStyle(() => {
     const v = vinylArt.on.value === 1;
     const sw = artScaleAt(p.value);
     return {
-      // Đĩa than: ảnh bìa chỉ mờ nhanh đi ngay đầu (đĩa tự lăn vào góc trong màn player), không bay vào nhãn
+      // Vinyl: the cover just fades quickly at the start (the disc rolls into the corner inside the player screen by itself), doesn't fly to the label
       opacity: artOff.value ? 0 : v ? interpolate(p.value, [0, 0.2], [1, 0], 'clamp') : interpolate(p.value, [0.25, 0.6], [1, 0], 'clamp'),
       borderRadius: artRadiusAt(p.value) / sw,
       transform: [
@@ -392,15 +392,15 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     };
   });
 
-  // Player đã mở một lần thì giữ lại (ẩn + đóng băng khi đóng), không gỡ ra rồi dựng lại mỗi lần:
-  // dựng cả màn player tốn ~0,3–0,6 giây luồng JS (mở player bị khựng), gỡ ra cũng khựng ~0,3 giây lúc vừa thu về bong bóng
+  // Once opened, the player is kept (hidden + frozen on close), not removed and rebuilt each time:
+  // building the whole player screen costs ~0.3–0.6 s of JS thread (player open stutters), removing it also stutters ~0.3 s right as it shrinks into the bubble
   const everRef = useRef(false);
   if (mounted) everRef.current = true;
-  // Dựng sẵn màn player lúc rảnh, ~2,5 giây sau khi mở app (trong suốt, không ai thấy), rồi cho ngủ.
-  // Trước đây lần mở player ĐẦU TIÊN sau khi mở app phải dựng cả màn từ đầu → chỉ ~90–100fps; các lần sau đã ~120fps
+  // Prebuild the player screen while idle, ~2.5 seconds after launch (transparent, no one sees it), then let it sleep.
+  // Before, the FIRST player open after launch had to build the whole screen from scratch → only ~90–100fps; later opens were ~120fps
   const [pre, setPre] = useState(false);
   if (pre) everRef.current = true;
-  // Đóng băng sau một nhịp: để màn player kịp nhận active = false (dừng xoay nền, dừng đồng hồ lời...) rồi mới đứng im
+  // Freeze after a beat: let the player screen receive active = false (stop background rotation, stop the lyrics clock...) before going still
   const [frozen, setFrozen] = useState(false);
   const [warm, setWarm] = useState(false);
   frozenRef.current = frozen;
@@ -409,7 +409,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   useEffect(() => {
     warmHook = () => {
       setWarm(true);
-      // Chạm rồi kéo đi chỗ khác (không mở): một lúc sau ngủ lại
+      // Touched then dragged away (didn't open): go back to sleep after a while
       if (warmTimer.current) clearTimeout(warmTimer.current);
       warmTimer.current = setTimeout(() => setWarm(false), 2500);
     };
@@ -419,17 +419,17 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
   }, []);
   useEffect(() => {
     if (mounted) return setFrozen(false);
-    // Đợi hẳn một lúc sau khi thu về mới đóng băng: đóng băng = ẩn cả cây màn player trên luồng giao diện (tốn vài
-    // chục ms) — làm ngay lúc vừa thu về thì rơi đúng khoảnh khắc cuối của chuyển động → thấy khựng một cái
+    // Wait a good while after shrinking back before freezing: freezing = hiding the whole player screen tree on the UI thread (costs a few
+    // tens of ms) — doing it right as the shrink ends lands on the motion's last moment → a visible hitch
     const id = setTimeout(() => setFrozen(true), 1200);
     return () => clearTimeout(id);
   }, [mounted]);
   useEffect(() => {
     liveSV.value = mounted ? 1 : 0;
   }, [mounted, liveSV]);
-  // Hâm nóng (vừa chạm vào mini player, chưa nhấc tay): làm sẵn mọi việc nặng TRƯỚC khi hiệu ứng mở chạy —
-  // bỏ đóng băng, hiện lại cả cây màn player (trong suốt, chưa thấy gì), bật active (đồng hồ lời, nền xoay...).
-  // Trước đây những việc này dồn vào đúng lúc player bắt đầu nở ra → một khung hình 50–130ms giữa hiệu ứng (~65fps)
+  // Warm up (finger just touched the mini player, not lifted yet): do all the heavy work BEFORE the open animation runs —
+  // unfreeze, show the whole player screen tree again (transparent, nothing visible yet), turn on active (lyrics clock, rotating background...).
+  // Before, all of this piled up right as the player started growing → one 50–130 ms frame mid-animation (~65fps)
   useEffect(() => {
     const t = setTimeout(() => {
       const ric = (globalThis as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
@@ -438,7 +438,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
     }, 2500);
     return () => clearTimeout(t);
   }, []);
-  // Vừa dựng sẵn: thức một lúc cho cả cây kịp vẽ ra, rồi ngủ lại (giống lúc vừa đóng player)
+  // Just prebuilt: stay awake a while so the whole tree can draw, then sleep again (like right after closing the player)
   useEffect(() => {
     if (!pre || mountedRef.current) return;
     setFrozen(false);
@@ -453,13 +453,13 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 50 }, !ready && !pre && styles.gone, rootVis]} pointerEvents={open ? 'auto' : 'box-none'}>
-      {/* Không tô nền cho khung: nền của khung bị kéo méo theo hai chiều nên ở cuối hiệu ứng thu về thành hình vuông vuông
-          (đó là cái ô vuông thấy được trước khi thành hình tròn). Màn player đã có nền riêng bên trong */}
+      {/* No background fill for the frame: the frame's background gets stretched on both axes so at the end of shrinking it becomes squarish
+          (that's the square seen before it turns into a circle). The player screen already has its own background inside */}
       <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[styles.frame, win]}>
         <Animated.View style={[styles.innerFrame, inner]}>
           <TransitionContext.Provider value={ctx}>
             <Animated.View style={[{ width: '100%', height: '100%' }, screen]} shouldRasterizeIOS={moving} renderToHardwareTextureAndroid={moving}>
-              {/* kính trong player (ô lời, nút...) dùng kính tự vẽ — xem GlassInside trong Glass.tsx */}
+              {/* glass inside the player (lyrics cell, buttons...) uses self-drawn glass — see GlassInside in Glass.tsx */}
               {/* the player draws its own cover backdrop, not the app background: its glass does not refract (NoLens) */}
               <GlassInside>
                 <NoLens>
@@ -467,8 +467,8 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
                 </NoLens>
               </GlassInside>
             </Animated.View>
-            {/* Nhoè chuyển động: lúc mới nở ra màn player mờ nhoè, nét dần khi gần to hẳn (đóng thì ngược lại) —
-                mắt thấy chuyển động liền mạch hơn, che luôn những khung hình chưa kịp vẽ */}
+            {/* Motion blur: right as it grows the player screen is blurred, sharpening as it nears full size (closing reverses it) —
+                the eye sees a smoother motion, and it also hides frames that weren't drawn yet */}
             {Platform.OS === 'ios' && (
               <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, veil]}>
                 <BlurView flat="none" intensity={40} tint={light ? "light" : "dark"} style={StyleSheet.absoluteFill} />
@@ -477,7 +477,7 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
           </TransitionContext.Provider>
         </Animated.View>
       </Animated.View>
-      {/* Đang thu về mà chạm vào ảnh đang bay: mở ngược ra lại từ đúng chỗ đó, không phải đợi thu xong */}
+      {/* Shrinking back and the flying image is touched: open back up from that exact spot, no need to wait for the shrink to finish */}
       <Animated.View
         pointerEvents={!open && mounted && onReopen ? 'auto' : 'none'}
         onTouchStart={!open && mounted ? onReopen : undefined}
@@ -497,8 +497,8 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
           ) : (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: track.color }]} />
           )}
-          {/* Gần về tới bong bóng: mép kính (viền, mép vát, vành khúc xạ) hiện dần trên ảnh bay, đúng tỉ lệ với bong bóng,
-              nên lúc đổi sang bong bóng thật không còn nhịp "ảnh trơn rồi mới có viền" */}
+          {/* Nearly back at the bubble: the glass edge (rim, bevel, refraction rim) fades in on the flying image, in proportion to the bubble,
+              so switching to the real bubble no longer has a "plain image, then the rim" beat */}
           {slabRadius > 0 && (
             <Animated.View style={[StyleSheet.absoluteFill, slabFade]}>
               <ArtSlab track={track} size={A} radius={slabRadius} />
@@ -513,8 +513,8 @@ export function PlayerTransition({ open, onClose, onClosed, onOpened, onReopen, 
 const styles = StyleSheet.create({
   frame: { position: 'absolute', left: 0, top: 0, overflow: 'hidden', transformOrigin: 'left top' },
   innerFrame: { position: 'absolute', left: 0, top: 0, transformOrigin: 'left top' },
-  // Ảnh album bay: lớp ngoài lo vị trí / co giãn, lớp trong cắt bo góc. Không đổ bóng (giống bong bóng)
+  // Flying album image: the outer layer handles position / scale, the inner layer clips the corners. No drop shadow (like the bubble)
   artShadow: { position: 'absolute', left: 0, top: 0, transformOrigin: 'left top' },
-  // Player đã đóng: ẩn hẳn (vẫn giữ trong bộ nhớ)
+  // Player closed: fully hidden (still kept in memory)
   gone: { display: 'none' },
 });

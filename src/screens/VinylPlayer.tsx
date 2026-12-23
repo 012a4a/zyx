@@ -1,17 +1,17 @@
-// Player kiểu "Đĩa than" (Cài đặt → Kiểu player → Đĩa than), dựng theo trang thử "Seas – Player Đĩa than":
-//  - nền: gradient tách màu từ ảnh bìa (theme/coverGradient), loang trôi liên tục
-//  - đĩa than khổng lồ có tâm ở góc trên trái màn hình, chỉ thấy một phần tư; nhãn giữa đĩa = ảnh bìa bài hát
-//  - đang phát: nhãn xoay rất chậm (3 vòng/phút); dừng: trôi thêm một chút rồi đứng (có quán tính)
-//    (rãnh đĩa là các vòng tròn đồng tâm nên xoay hay không nhìn như nhau → chỉ xoay ẢNH nhãn, rãnh vẽ bằng Skia, rất nhẹ máy)
-//  - thanh thời gian cong theo rìa đĩa, kéo gần sát hai mép màn hình; số giờ cũng chạy theo đường cong; chạm / kéo dọc cung để tua
-//  - cột trái: lời · hàng chờ · trộn · lặp; bên phải: âm lượng dọc
-//  - giữa phía dưới (từ trên xuống): nghệ sĩ, tên bài, viên kính ( ❤️ | hiệu ứng ), 3 nút ◀◀ ▶ ▶▶ nằm ngang
-// XEM LỜI (bấm nút lời, hoặc vuốt LÊN ở chỗ trống): đĩa vẫn xoay nhưng trượt lên đỉnh màn hình (tâm dời ra giữa, phía trên
-// màn hình) → chỉ còn một vành cong ở trên cùng, quanh Dynamic Island, thấy chút ảnh bìa; thanh thời gian chạy theo đĩa và
-// thành một cung cân đối ở giữa phía trên; lời trượt lên ở khoảng giữa. Phần dưới giữ nguyên. Vuốt XUỐNG → đĩa về chỗ cũ
-// Mọi thứ đi theo một giá trị lp (0 = đĩa, 1 = lời) chạy trên luồng giao diện.
-// XOAY NGANG: đĩa lớn bên trái (thanh thời gian cong dọc rìa phải của đĩa), nửa phải là tên bài + lời + nút (LandPanel);
-// xoay máy thì đĩa trượt vào từ trái, nửa phải trượt vào từ phải
+// "Vinyl" player (Settings → Player style → Vinyl), built from the "Seas – Vinyl player" test page:
+//  - background: gradient extracted from the cover (theme/coverGradient), constantly drifting
+//  - a huge vinyl disc centered at the top-left of the screen, only a quarter visible; the center label = the song's cover
+//  - playing: the label spins very slowly (3 rpm); paused: it coasts a little then stops (inertia)
+//    (the grooves are concentric circles so they look the same spinning or not → only the label IMAGE spins, grooves drawn with Skia, very light)
+//  - the progress bar curves along the disc rim, reaching nearly both screen edges; the time labels follow the curve too; tap / drag along the arc to seek
+//  - left column: lyrics · queue · shuffle · repeat; right: vertical volume
+//  - bottom center (top to bottom): artist, title, glass pill ( ❤️ | effects ), 3 buttons ◀◀ ▶ ▶▶ in a row
+// LYRICS VIEW (tap the lyrics button, or swipe UP on empty space): the disc keeps spinning but slides to the top of the screen (center moved to the middle, above
+// the screen) → only a curved rim remains at the very top, around the Dynamic Island, showing a bit of cover; the progress bar follows the disc and
+// becomes a balanced arc at the top center; lyrics slide up into the middle. The bottom stays as is. Swipe DOWN → the disc returns
+// Everything follows one value lp (0 = disc, 1 = lyrics) running on the UI thread.
+// LANDSCAPE: big disc on the left (progress bar curving along the disc's right rim), the right half is title + lyrics + buttons (LandPanel);
+// on rotation the disc slides in from the left, the right half slides in from the right
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Image as RNImage, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
@@ -39,19 +39,19 @@ import { log } from '../data/applog';
 const ACCENT = '#E8C9A0';
 const TEXT = '#F3EEE8';
 const TEXT2 = 'rgba(255,255,255,0.68)';
-const RPM = 3; // tốc độ xoay: chậm nhất
-const LABEL = 0.84; // nhãn ảnh = 84% đường kính đĩa
-const M = 14; // hai đầu thanh thời gian cách mép màn hình
+const RPM = 3; // spin speed: slowest
+const LABEL = 0.84; // image label = 84% of the disc diameter
+const M = 14; // both ends of the progress bar are this far from the screen edge
 const MOVE = { duration: 520, easing: Easing.bezier(0.25, 0.8, 0.25, 1) };
-// chạm lên thanh thời gian: nút trượt tới chỗ chạm, chậm dần (không nảy)
+// tapping the progress bar: the knob glides to the tap spot, slowing down (no bounce)
 const SEEK_GLIDE = { duration: 260, easing: Easing.bezier(0.23, 1, 0.32, 1) };
 
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
-// (các hàm dùng trong worklet phải khai báo TRƯỚC worklet dùng chúng)
-// Mở player: đĩa lăn từ mép trái vào góc của nó (thay cho ảnh bìa bay). 0 = còn ngoài mép trái, 1 = đã vào chỗ.
-// Chạy RIÊNG bằng lò xo (~0,7s), bắt đầu ngay khi player bắt đầu mở — bản trước bám theo độ mở của player nên phần lớn
-// quãng lăn rơi vào lúc màn player còn nhỏ / còn mờ → gần như không thấy (Tyson 20/11)
+// (functions used in worklets must be declared BEFORE the worklets that use them)
+// Opening the player: the disc rolls in from the left edge to its corner (instead of the flying cover). 0 = still off the left edge, 1 = in place.
+// Runs ON ITS OWN with a spring (~0.7 s), starting right as the player starts opening — the earlier version followed the player's openness so most
+// of the roll happened while the player screen was still small / faded → almost invisible
 const discOpen = makeMutable(1);
 const AnimatedSvgPath = Animated.createAnimatedComponent(SvgPath);
 const AnimatedSvgCircle = Animated.createAnimatedComponent(SvgCircle);
@@ -59,8 +59,8 @@ const mix = (a: number, b: number, k: number) => {
   'worklet';
   return a + (b - a) * k;
 };
-// Thanh thời gian (SVG): cung tròn tâm (cx, cy) từ góc s0 tới góc s1 (radian, toạ độ màn hình y hướng xuống).
-// Góc giảm dần (s1 < s0) = đi ngược chiều kim đồng hồ trên màn hình → cờ sweep 0
+// Progress bar (SVG): circular arc centered at (cx, cy) from angle s0 to angle s1 (radians, screen coordinates with y pointing down).
+// Decreasing angle (s1 < s0) = counterclockwise on screen → sweep flag 0
 const svgArc = (cx: number, cy: number, rr: number, s0: number, s1: number) => {
   'worklet';
   const x0 = cx + rr * Math.cos(s0);
@@ -71,8 +71,8 @@ const svgArc = (cx: number, cy: number, rr: number, s0: number, s1: number) => {
   const sweep = s1 > s0 ? 1 : 0;
   return `M ${x0} ${y0} A ${rr} ${rr} 0 ${large} ${sweep} ${x1} ${y1}`;
 };
-// Số giờ: điểm trên đường chữ (bán kính rt) tại góc mix(ta, tb, k), xoay theo hướng đi của cung (góc giảm dần) → chân chữ
-// nằm trên đường chữ, đầu chữ hướng vào tâm đĩa (giống TextPath của bản Skia)
+// Time labels: a point on the text path (radius rt) at angle mix(ta, tb, k), rotated along the arc's direction (decreasing angle) → the text baseline
+// sits on the text path, the tops of the letters point to the disc center (like the Skia version's TextPath)
 const labelAt = (k: number, cx0: number, cx1: number, cy0: number, cy1: number, rt: number, ta: number, tb: number) => {
   'worklet';
   const th = mix(ta, tb, k);
@@ -81,9 +81,9 @@ const labelAt = (k: number, cx0: number, cx1: number, cy0: number, cy1: number, 
   return { transform: [{ translateX: x }, { translateY: y }, { rotate: `${Math.atan2(-Math.cos(th), Math.sin(th))}rad` }] };
 };
 
-// Đổi bài: độ dời để đĩa khuất hẳn. Đang xem đĩa (lp 0): chéo về góc trên trái, đủ xa để cả vành (bán kính R) ra khỏi màn hình.
-// Đang xem lời (lp 1): thẳng lên trên, qua khỏi mép trên
-// Màn ngang: đĩa nằm bên trái → trượt thẳng sang trái cho khuất (sdx0 / sdy0 tính sẵn trong useGeo)
+// Song change: the offset to move the disc fully out of sight. Viewing the disc (lp 0): diagonally to the top-left, far enough for the whole rim (radius R) to leave the screen.
+// Viewing lyrics (lp 1): straight up, past the top edge
+// Landscape: the disc is on the left → slide straight left out of sight (sdx0 / sdy0 precomputed in useGeo)
 const swapDX = (sdx0: number, k: number) => {
   'worklet';
   return mix(sdx0, 0, k);
@@ -93,11 +93,11 @@ const swapDY = (sdy0: number, sdy1: number, k: number) => {
   return mix(sdy0, sdy1, k);
 };
 
-// Hình học ở hai trạng thái (toạ độ màn hình):
-//  0 (đĩa): tâm đĩa ở góc trên trái (0,0); cung thời gian từ mép trái (dưới) lên mép phải (trên)
-//  1 (lời): tâm đĩa ở (W/2, rimY − R) → mép dưới của đĩa nằm ở rimY; cung thời gian cân đối hai bên, ngay dưới vành đĩa
-// MÀN NGANG (land): đĩa lớn nằm bên trái, tâm ở giữa chiều cao, mép phải đĩa ở ~40% bề ngang; thanh thời gian cong chạy
-// dọc rìa phải của đĩa (từ dưới lên). Không có trạng thái "xem lời" riêng (lời luôn ở nửa phải) → hai trạng thái trùng nhau
+// Geometry in the two states (screen coordinates):
+//  0 (disc): disc center at the top-left corner (0,0); the time arc from the left edge (bottom) up to the right edge (top)
+//  1 (lyrics): disc center at (W/2, rimY − R) → the disc's bottom edge is at rimY; the time arc balanced on both sides, right under the rim
+// LANDSCAPE (land): big disc on the left, centered vertically, the disc's right edge at ~40% of the width; the curved progress bar runs
+// along the disc's right rim (bottom to top). No separate "lyrics view" state (lyrics are always on the right half) → the two states coincide
 function useGeo(W: number, H: number, top: number, bottomInset: number) {
   return useMemo(() => {
     const SHORT = 0.125;
@@ -120,16 +120,16 @@ function useGeo(W: number, H: number, top: number, bottomInset: number) {
         ta0, ta1, tb0: ta0, tb1: ta1,
         gx0a: 0, gx1a: 0, gx0b: 0, gx1b: 0,
         sdx0: -(cx0 + R + 40), sdy0: 0, sdy1: 0,
-        panelL: cx0 + rt + 30, // nửa phải (tên bài, lời, nút) bắt đầu sau số giờ của thanh thời gian
+        panelL: cx0 + rt + 30, // the right half (title, lyrics, buttons) starts after the progress bar's time labels
         yLeft: 0, yRight: 0, yEnds1: 0, yLow1: 0,
       };
     }
     const R = Math.round(Math.min(W * 1.46, H - 270 - bottomInset * 0.5));
-    const r = R + 18; // thanh thời gian: ngay ngoài rìa đĩa
-    const rt = r + 14; // số giờ: ngoài thanh thời gian
+    const r = R + 18; // progress bar: just outside the disc rim
+    const rt = r + 14; // time labels: outside the progress bar
     const rimY = top + 96;
     const half = (rr: number) => Math.asin(Math.min(1, (W / 2 - M) / rr));
-    // Thanh thời gian dài 3/4 cung chạy hết bề ngang màn hình: cắt bớt đều hai đầu (mỗi đầu 1/8) — cut() ở đầu hàm
+    // A 3/4 arc progress bar spanning the whole screen width: trim both ends evenly (1/8 each) — cut() at the top of the function
     const A0 = Math.acos(Math.min(1, M / r));
     const A1 = Math.acos(Math.min(1, (W - M) / r));
     const [a0, a1] = cut(A0, A1);
@@ -143,11 +143,11 @@ function useGeo(W: number, H: number, top: number, bottomInset: number) {
       cy0: 0,
       cx1: W / 2,
       cy1: rimY - R,
-      // cung thời gian: [đầu bài, cuối bài] ở hai trạng thái (0 = xem đĩa, 1 = xem lời)
+      // time arc: [song start, song end] in the two states (0 = disc view, 1 = lyrics view)
       a0, a1, b0, b1,
-      // đường chữ số giờ
+      // time label text path
       ta0, ta1, tb0, tb1,
-      // hoành độ hai đầu thanh ở hai trạng thái (vòng giả cắt đúng trong khoảng này)
+      // x positions of the bar's two ends in the two states (the fake ring is clipped exactly to this range)
       gx0a: r * Math.cos(a0),
       gx1a: r * Math.cos(a1),
       gx0b: W / 2 + r * Math.cos(b0),
@@ -159,11 +159,11 @@ function useGeo(W: number, H: number, top: number, bottomInset: number) {
     };
     return {
       ...g,
-      // vị trí các phần khác (cột icon, lời) vẫn tính theo cung đầy đủ như cũ → không xê dịch
+      // the other parts' positions (icon column, lyrics) are still computed from the full arc as before → nothing shifts
       yLeft: r * Math.sin(A0),
       yRight: r * Math.sin(A1),
-      yEnds1: g.cy1 + r * Math.sin(g.b0), // hai đầu cung lúc xem lời
-      yLow1: g.cy1 + r, // điểm thấp nhất của cung lúc xem lời
+      yEnds1: g.cy1 + r * Math.sin(g.b0), // the arc's two ends in lyrics view
+      yLow1: g.cy1 + r, // the arc's lowest point in lyrics view
     };
   }, [W, H, top, bottomInset]);
 }
@@ -182,20 +182,20 @@ type VinylProps = {
   onClose: () => void;
   title: string;
   artist: string;
-  icons: React.ReactNode; // cột trái: lời · hàng chờ · trộn · lặp (dựng ở NowPlayingScreen)
-  like: React.ReactNode; // nút thích (trái viên kính)
-  fx: React.ReactNode; // nút hiệu ứng âm thanh (phải viên kính)
-  volume: React.ReactNode; // thanh âm lượng dọc
+  icons: React.ReactNode; // left column: lyrics · queue · shuffle · repeat (built in NowPlayingScreen)
+  like: React.ReactNode; // like button (left of the glass pill)
+  fx: React.ReactNode; // audio effects button (right of the glass pill)
+  volume: React.ReactNode; // vertical volume bar
   lyricsOpen: boolean;
   setLyricsOpen: (v: boolean) => void;
   lyrics: React.ReactNode;
-  /** bài không có lời (đã tìm xong, không thấy): khung lời trống không bắt chạm → vuốt xuống ở bất kỳ đâu phía trên cũng về
-   *  mặt đĩa (vuốt thêm lần nữa mới thu về mini player) */
+  /** song has no lyrics (search finished, none found): the empty lyrics frame doesn't catch touches → swiping down anywhere above returns to
+   *  the disc (one more swipe shrinks to the mini player) */
   noLyrics?: boolean;
-  children?: React.ReactNode; // hàng chờ...
+  children?: React.ReactNode; // queue...
 };
 
-// memo: chỉ vẽ lại khi có prop thật sự đổi (các phần truyền vào đều được dựng sẵn bằng useMemo ở NowPlayingScreen)
+// memo: only redraw when a prop really changes (everything passed in is prebuilt with useMemo in NowPlayingScreen)
 export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   const win = useScreenSize();
   const W = win.width;
@@ -208,15 +208,15 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   const LR = R * LABEL;
   const land = g.land;
 
-  // ---- đĩa ⇄ lời (màn ngang: đĩa luôn ở bên trái, lời ở nửa phải → không có trạng thái "đĩa trượt lên")
+  // ---- disc ⇄ lyrics (landscape: the disc is always on the left, lyrics on the right half → no "disc slides up" state)
   const lp = useSharedValue(p.lyricsOpen && !land ? 1 : 0);
   useEffect(() => {
     lp.value = withTiming(p.lyricsOpen && !land ? 1 : 0, reduced ? { duration: 200 } : MOVE);
   }, [p.lyricsOpen, land]); // eslint-disable-line react-hooks/exhaustive-deps
-  // (Xoay ngang tự mở lời / xoay dọc trả lại như cũ: nay tính ở VinylNowPlaying trong NowPlayingScreen.tsx, không đổi state ở đây nữa)
+  // (Landscape auto-opening lyrics / portrait restoring them: now computed in VinylNowPlaying in NowPlayingScreen.tsx, no state change here anymore)
   const firstLand = useRef(true);
-  // Hiệu ứng lúc xoay máy: đĩa trượt vào từ bên trái, phần còn lại (nửa phải / nút) trượt nhẹ từ bên phải và hiện dần.
-  // Bố cục đổi ngay khung đầu tiên sau khi xoay (iOS đã xoay cả màn hình) → chỉ cần "đặt vào chỗ" cho êm, không giật cục
+  // Rotation effect: the disc slides in from the left, the rest (right half / buttons) slides gently in from the right and fades in.
+  // The layout changes on the very first frame after rotating (iOS already rotated the whole screen) → only need to "settle into place" smoothly, no jerk
   const ori = useSharedValue(1);
   const roll = useSharedValue(0);
   useEffect(() => {
@@ -225,14 +225,14 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
       return;
     }
     if (reduced) return;
-    // Lò xo hơi nảy: đĩa lăn quá chỗ một chút rồi dội về. Nhãn (ảnh bìa) quay thêm ~nửa vòng trong lúc lăn vào
-    // (quãng lăn / bán kính) → nhìn như đĩa lăn thật chứ không chỉ trượt
+    // Slightly bouncy spring: the disc rolls a bit past its spot then bounces back. The label (cover) turns an extra ~half turn while rolling in
+    // (roll distance / radius) → looks like a real rolling disc, not just sliding
     ori.value = 0;
     ori.value = withSpring(1, { damping: 14, stiffness: 150, mass: 0.9 });
     roll.value = -170;
     roll.value = withSpring(0, { damping: 16, stiffness: 120, mass: 1 });
   }, [land]); // eslint-disable-line react-hooks/exhaustive-deps
-  // + lúc mở / đóng player: cả đĩa (và thanh thời gian bám theo đĩa) trượt từ ngoài mép trái vào góc
+  // + on player open / close: the whole disc (and the progress bar following it) slides from off the left edge into the corner
   const discIn = useAnimatedStyle(() => {
     const e = discOpen.value;
     return { opacity: Math.min(1, 0.35 + 0.65 * ori.value), transform: [{ translateX: (1 - ori.value) * -110 - (1 - e) * W * 0.6 }] };
@@ -250,20 +250,20 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     }
   );
   const restIn = useAnimatedStyle(() => ({ opacity: Math.min(1, ori.value), transform: [{ translateX: (1 - ori.value) * 40 }] }));
-  // Khung lời dựng SẴN (ẩn) ngay khi player hiện ra, lời cũng được tải sẵn (NowPlayingScreen) → vuốt lên là chữ có liền,
-  // không còn khoảng "đang tải" / nháy lúc khung lời mới dựng và đo các dòng
-  // ...nhưng dựng SAU khi player mở xong (~0,15s sau), không dựng ngay lúc bắt đầu mở: dựng cả trăm dòng chữ đúng lúc hiệu ứng
-  // mở player đang chạy làm rớt khung (log 13/11 11:58: khựng 130–250ms ngay đầu mỗi lần mở player)
+  // The lyrics frame is built AHEAD (hidden) as soon as the player shows, and lyrics are preloaded too (NowPlayingScreen) → swiping up shows text right away,
+  // no more "loading" gap / flash while a new lyrics frame builds and measures its lines
+  // ...but built AFTER the player finishes opening (~0.15 s later), not right when it starts: building a hundred text lines right while the
+  // open animation runs dropped frames (log: 130–250 ms hitch at the start of every player open)
   const settled = swipe.active && !swipe.moving;
-  // App xuống NỀN (tắt màn hình / sang app khác): đóng băng hẳn phần hình của player — dừng xoay, dừng khói, gỡ hai khung Skia
-  // (khói + thanh thời gian). Nghe nhạc nền không cần chúng, và không để thứ gì trong số đó chạy ngầm ngốn CPU (văng app 16:58:
-  // iOS tắt app vì một luồng JavaScript dùng 84% CPU suốt 1 phút khi đang nghe nền)
+  // App to BACKGROUND (screen off / another app): fully freeze the player's visuals — stop spinning, stop the smoke, remove the two Skia canvases
+  // (smoke + progress bar). Background listening doesn't need them, and none of them should keep running and eat CPU (a crash once:
+  // iOS killed the app because a JavaScript thread used 84% CPU for 1 minute during background listening)
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   const fgRef = useRef(fg);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
       const on = st !== 'background';
-      // ghi log NGOÀI hàm cập nhật state: React có thể gọi lại hàm đó nhiều lần → trước đây ra 5 dòng mở/đóng băng cùng 1ms
+      // log OUTSIDE the state updater: React may call it several times → before it produced 5 freeze/unfreeze lines within 1 ms
       if (fgRef.current !== on) {
         fgRef.current = on;
         log('ui', on ? 'vinyl: unfrozen (app back)' : 'vinyl: frozen in the background');
@@ -273,8 +273,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     return () => sub.remove();
   }, []);
   const [lyricsReady, setLyricsReady] = useState(false);
-  // Dựng xong thì GIỮ LẠI khi đóng player (trước đây đóng là gỡ, mở lại là dựng lại cả khung lời → luồng JS đứng 1,3–1,7 giây
-  // sau MỖI lần mở player, log 13/11 16:52)
+  // Once built, KEEP it when closing the player (before, closing removed it and reopening rebuilt the whole lyrics frame → JS thread stuck 1.3–1.7 seconds
+  // after EVERY player open)
   useEffect(() => {
     if (!settled || lyricsReady) return;
     const id = setTimeout(() => setLyricsReady(true), 150);
@@ -282,10 +282,10 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   }, [settled, swipe.active]); // eslint-disable-line react-hooks/exhaustive-deps
   const lyricsLive = fg && (lyricsReady || p.lyricsOpen);
 
-  // ---- Thanh thời gian: dò lỗi "mở player lên mất thanh"
-  // Thanh bị gỡ khi app xuống nền (fg) và gắn lại lúc app lên lại — lúc đó player thường đang ẩn (display: none) nên vùng vẽ
-  // Skia có thể dựng ở cỡ 0×0 và không tự vẽ lại. Nên: thanh nào được gắn lại trong lúc player ẩn thì khi mở player xong
-  // dựng lại nó một lần (đổi key). Mỗi lần mở xong ghi 1 dòng tình trạng thanh để dò khi vẫn còn mất
+  // ---- Progress bar: debugging "the bar is missing when opening the player"
+  // The bar is removed when the app goes to the background (fg) and re-attached when it comes back — at that point the player is usually hidden (display: none) so the Skia
+  // drawing area may be built at 0×0 and never redraw itself. So: any bar re-attached while the player was hidden is rebuilt once (key change)
+  // after the player finishes opening. Each completed open logs 1 line with the bar's state to debug if it still goes missing
   const [arcKey, setArcKey] = useState(0);
   const arcHidden = useRef(false);
   const arcSize = useRef({ w: 0, h: 0 });
@@ -312,13 +312,13 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     return () => clearTimeout(id);
   }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- xoay nhãn: chạy trên luồng giao diện; tạm dừng lúc player đang phóng to / thu nhỏ hoặc đang ẩn
+  // ---- label spin: runs on the UI thread; pauses while the player is zooming in / out or hidden
   const rot = useSharedValue(0);
-  // Bắt đầu xoay đĩa / chạy khói trễ ~0,12s sau khi mở xong: đúng khung hình cuối của hiệu ứng mở, màn player vừa thôi là
-  // "ảnh chụp" và phải vẽ thật lần đầu — dồn thêm khởi động xoay + khói vào đúng lúc đó làm khung cuối dài 60–90ms (log 16:52)
-  // Hẹn 0,12s bằng Reanimated (luồng giao diện) chứ KHÔNG dùng setTimeout: log 21/11 16:53 — mở lại player lúc đang thu về,
-  // setTimeout của luồng JS không chạy suốt ~11 giây → `late` kẹt ở false → đĩa không quay, nền khói đứng im dù đang phát.
-  // Luồng giao diện vẫn chạy bình thường lúc đó, nên hẹn giờ trên đó rồi báo về JS (scheduleOnRN không cần hẹn giờ JS)
+  // Start the disc spin / smoke ~0.12 s after the open finishes: on the open animation's last frame the player screen just stopped being
+  // a "snapshot" and must draw for real for the first time — piling the spin + smoke start onto that moment made the last frame 60–90 ms long
+  // The 0.12 s delay uses Reanimated (UI thread), NOT setTimeout: reopening the player while it was shrinking back,
+  // the JS thread's setTimeout didn't run for ~11 seconds → `late` stuck at false → the disc didn't spin, the smoke froze while playing.
+  // The UI thread was still running normally then, so the timer runs there and reports back to JS (scheduleOnRN needs no JS timer)
   const [late, setLate] = useState(settled);
   const lateSV = useSharedValue(0);
   useEffect(() => {
@@ -343,12 +343,12 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     if (spinning) {
       rot.value = withRepeat(withTiming(from + 360, { duration: 60000 / RPM, easing: Easing.linear }), -1, false);
     } else if (visible && !reduced) {
-      // vừa bấm dừng: đĩa trôi thêm một đoạn ngắn rồi mới đứng
+      // just paused: the disc coasts a short way before stopping
       rot.value = withTiming(from + 10, { duration: 1400, easing: Easing.out(Easing.cubic) });
     }
   }, [spinning]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Tyson 21/11: "có lúc mở player lên đĩa đứng chứ không quay". Chưa rõ nguyên nhân → mỗi lần mở xong ~0,8s kiểm tra:
-  // ghi lý do đĩa đứng (nếu có), và nếu đáng lẽ phải quay mà góc xoay không đổi thì cho quay lại + ghi log để dò tiếp
+  // "Sometimes opening the player the disc is still, not spinning". Cause unknown → ~0.8 s after each open, check:
+  // log why the disc is still (if it is), and if it should be spinning but the angle isn't changing, restart it + log for further debugging
   const spinNow = useRef({ spinning, playing: p.isPlaying, fg, spin: true });
   spinNow.current = { spinning, playing: p.isPlaying, fg, spin: true };
   useEffect(() => {
@@ -371,8 +371,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   }, [late]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = late && fg && !reduced;
 
-  // Báo cho hiệu ứng mở / đóng player (PlayerTransition) biết đang dùng đĩa than: ảnh bìa từ mini player chỉ mờ nhanh đi,
-  // không bay vào nhãn nữa — đĩa tự lăn vào góc (discIn). Tyson 20/11: bìa bay vào nhãn nhìn chưa mượt
+  // Tell the player open / close effect (PlayerTransition) that vinyl is in use: the mini player cover just fades quickly,
+  // no longer flying onto the label — the disc rolls into the corner by itself (discIn). The cover flying onto the label didn't look smooth
   useEffect(() => {
     vinylArt.on.value = 1;
     return () => {
@@ -380,11 +380,11 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- đổi bài: đĩa cũ trượt đi rồi đĩa bài mới trượt vào (thanh thời gian đứng yên, nền + màu đổi dần cùng lúc)
-  //  · đang xem đĩa: trượt chéo ra góc trên trái (khuất hẳn), đĩa mới trượt từ góc đó vào
-  //  · đang xem lời: đĩa trượt lên khuất khỏi mép trên rồi trượt xuống lại
-  // Đĩa đang trượt ra vẫn mang ảnh bài CŨ; khuất hẳn rồi mới đổi sang ảnh bài mới
-  const sw = useSharedValue(0); // 0 = đĩa ở chỗ, 1 = đĩa đã khuất
+  // ---- song change: the old disc slides away then the new song's disc slides in (the progress bar stays put, background + colors change gradually at the same time)
+  //  · viewing the disc: slides diagonally to the top-left (fully out of sight), the new disc slides in from that corner
+  //  · viewing lyrics: the disc slides up past the top edge then slides back down
+  // The disc sliding out still carries the OLD song's image; only once fully out of sight does it switch to the new song's image
+  const sw = useSharedValue(0); // 0 = disc in place, 1 = disc out of sight
   const [disc, setDisc] = useState({ id: p.track.id, thumb: p.track.thumb, color: p.track.color });
   const latest = useRef(disc);
   latest.current = { id: p.track.id, thumb: p.track.thumb, color: p.track.color };
@@ -404,7 +404,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   useEffect(() => {
     if (sw.value > 0.01) sw.value = withTiming(0, { duration: 520, easing: Easing.bezier(0.2, 0.8, 0.25, 1) });
   }, [disc.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // ---- màu theo ảnh bìa: thanh thời gian + nút phát. Đổi bài thì màu chuyển dần sang màu mới (~0,7s)
+  // ---- colors from the cover: progress bar + play button. On song change the colors shift gradually to the new ones (~0.7 s)
   const grad = useCoverGradient(p.track.thumb?.replace(/=(w\d+-h\d+|s\d+)/, '=w120-h120'));
   const accentTo = grad?.accent ?? ACCENT;
   const cFrom = useSharedValue(accentTo);
@@ -424,17 +424,17 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
 
   const ctlBottom = insets.bottom + 12;
   const iconsTop = g.yLeft + 38;
-  // Khung lời: từ ngay dưới cung thời gian tới sát cột icon; mép trên / dưới mờ dài (LyricsView fadeStops) nên không thấy khung
+  // Lyrics frame: from right under the time arc down to the icon column; long top / bottom fades (LyricsView fadeStops) so no frame is visible
   const lyricsTop = g.yLow1 + 26;
   const lyricsStyle = useAnimatedStyle(() => ({
     opacity: interpolate(lp.value, [0.3, 1], [0, 1], 'clamp'),
     transform: [{ translateY: interpolate(lp.value, [0, 1], [90, 0]) }],
   }));
 
-  // ---- cử chỉ ở chỗ trống: đang xem đĩa → vuốt LÊN mở lời (vuốt xuống vẫn là thu player, xem CloseZone);
-  // đang xem lời → vuốt XUỐNG đưa đĩa về chỗ cũ
-  // Cấu hình cử chỉ dựng MỘT lần (useMemo): trước đây mỗi lần màn player vẽ lại là tạo cấu hình mới → bộ nhận cử chỉ được
-  // dựng lại trên luồng giao diện mỗi lần (nghi góp phần vào các lần giao diện khựng ~130ms ngay sau khi player vẽ lại)
+  // ---- gestures on empty space: viewing the disc → swipe UP opens lyrics (swipe down still shrinks the player, see CloseZone);
+  // viewing lyrics → swipe DOWN returns the disc
+  // The gesture config is built ONCE (useMemo): before, every player redraw created a new config → the gesture detector was
+  // rebuilt on the UI thread each time (suspected of contributing to the ~130 ms UI hitches right after the player redrew)
   const setLyr = useRef(p.setLyricsOpen);
   setLyr.current = p.setLyricsOpen;
   const gest = useMemo(() => {
@@ -462,18 +462,18 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
   const up = usePanGesture(gest.up);
   const down = usePanGesture(gest.down);
 
-  // ---- tua trên thanh thời gian cong: nằm CHUNG lớp chỗ trống với vuốt lên / xuống. Chạm xuống sát cung (±30) thì nhận ngay
-  // (các cử chỉ vuốt bị huỷ); chạm chỗ khác thì bỏ qua ngay → vuốt xuống thu player / vuốt lên mở lời vẫn chạy ở MỌI chỗ trống,
-  // kể cả khoảng trên tên nghệ sĩ và cạnh thanh âm lượng (trước đây một khung chữ nhật quanh cung chặn hết chỗ đó)
+  // ---- seeking on the curved progress bar: on the SAME empty-space layer as swipe up / down. Touching down near the arc (±30) is taken right away
+  // (the swipe gestures are cancelled); touching elsewhere is ignored right away → swipe down to shrink / swipe up for lyrics still works on ANY empty space,
+  // including above the artist name and next to the volume bar (before, a rectangle around the arc blocked all of that)
   const scrubSV = useSharedValue(-1);
-  // posSV: vị trí nút tròn / phần đã phát đang VẼ (0..1), chạy hẳn trên luồng giao diện:
-  //  - kéo: bám đúng ngón tay từng khung hình (trước đây đi vòng qua JS → trễ, giật)
-  //  - chạm một cái: trượt nhẹ tới chỗ chạm (260ms, chậm dần)
-  //  - đang phát: chạy đều giữa hai lần trình phát báo giờ (VinylArc)
+  // posSV: the knob / played part position being DRAWN (0..1), running entirely on the UI thread:
+  //  - drag: follows the finger exactly every frame (before it went through JS → lag, jerks)
+  //  - single tap: glides gently to the tap spot (260 ms, slowing down)
+  //  - playing: moves steadily between the player's time reports (VinylArc)
   const posSV = useSharedValue(0);
   const dragSV = useSharedValue(0);
-  const startSV = useSharedValue({ x: 0, y: 0 }); // chỗ ngón tay chạm xuống (để biết đã kéo hay chỉ chạm)
-  // vừa tua: giữ nút ở chỗ mới tới khi trình phát báo đúng giờ mới (không bị giật lùi về giờ cũ một nhịp)
+  const startSV = useSharedValue({ x: 0, y: 0 }); // where the finger touched down (to tell a drag from a tap)
+  // just seeked: hold the knob at the new spot until the player reports the new time (no jumping back to the old time for a beat)
   const holdRef = useRef({ v: -1, t: 0 });
   const seekRef = useRef({ seekTo: p.seekTo, duration: p.duration });
   seekRef.current = { seekTo: p.seekTo, duration: p.duration };
@@ -514,10 +514,10 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
       'worklet';
       return Math.max(0, Math.min(1, raw(x, y, k)));
     };
-    // ngón tay đã thật sự kéo (>6px so với chỗ chạm) → nút bám thẳng theo tay, không còn trượt
+    // the finger has really dragged (>6px from the touch spot) → the knob follows the finger directly, no more gliding
     const move = (x: number, y: number) => {
       'worklet';
-      if (scrubSV.value < 0) return; // không phải lần chạm trên thanh (hoặc đã nhấc tay)
+      if (scrubSV.value < 0) return; // not a touch on the bar (or already lifted)
       const st = startSV.value;
       if (!dragSV.value && Math.hypot(x - st.x, y - st.y) > 6) {
         dragSV.value = 1;
@@ -538,7 +538,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
       scrubSV.value = v;
       posSV.value = v;
     };
-    // kết thúc một lần chạm trên thanh: chỉ lần gọi ĐẦU TIÊN có tác dụng (scrubSV về -1 ngay)
+    // end of a touch on the bar: only the FIRST call has an effect (scrubSV goes to -1 right away)
     const finish = (canceled: boolean, v: number) => {
       'worklet';
       if (v < 0 || scrubSV.value < 0) return;
@@ -548,8 +548,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
     };
     return {
       manualActivation: true,
-      // Vuốt lên (mở lời) / vuốt xuống phải CHỜ cử chỉ tua thất bại mới được chạy. Trước đây kéo nút dọc theo cung (cung chạy
-      // chéo nên tay đi lên / xuống) được hơn 12px là cử chỉ vuốt lên nhận luôn và huỷ cử chỉ tua → không giữ-kéo được
+      // Swipe up (open lyrics) / swipe down must WAIT for the seek gesture to fail before running. Before, dragging the knob along the arc (the arc runs
+      // diagonally so the finger moves up / down) more than 12px let the swipe-up gesture take over and cancel the seek gesture → hold-dragging didn't work
       block: [up, down],
       onTouchesDown: (e: { handlerTag: number; allTouches: { x: number; y: number }[] }) => {
         'worklet';
@@ -557,20 +557,20 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         const k = lp.value;
         const l = local(t0.x, t0.y, k);
         const q = raw(t0.x, t0.y, k);
-        // sát cung (±30) VÀ trong đoạn thanh (dư ra một chút ở hai đầu cho dễ chạm)
+        // near the arc (±30) AND within the bar's span (a little extra at both ends to make it easier to hit)
         if (Math.abs(Math.hypot(l.lx, l.ly) - r) < 30 && q > -0.05 && q < 1.05) {
           const v = Math.max(0, Math.min(1, q));
           scrubSV.value = v;
           dragSV.value = 0;
           startSV.value = { x: t0.x, y: t0.y };
-          posSV.value = withTiming(v, SEEK_GLIDE); // chạm: trượt nhẹ tới đó
+          posSV.value = withTiming(v, SEEK_GLIDE); // tap: glide there gently
           scheduleOnRN(hold, v);
           scheduleOnRN(note, `touched at ${Math.round(v * 100)}%`);
           GestureStateManager.activate(e.handlerTag);
         } else GestureStateManager.fail(e.handlerTag);
       },
-      // Ngón tay di chuyển: đọc thẳng toạ độ chạm (onTouchesMove) — cùng hệ toạ độ với lúc chạm xuống. Log 03:00 cho thấy
-      // onUpdate của cử chỉ không báo được lần kéo nào (chỉ có "chạm" rồi "tua", không có "bắt đầu kéo") → dùng cả hai
+      // Finger moving: read the touch coordinates directly (onTouchesMove) — the same coordinate system as touch down. The log showed
+      // the gesture's onUpdate never reported a drag (only "touch" then "seek", no "drag start") → use both
       onTouchesMove: (e: { allTouches: { x: number; y: number }[] }) => {
         'worklet';
         const t = e.allTouches[0];
@@ -585,8 +585,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         const v = scrubSV.value;
         finish(e.canceled, v);
       },
-      // Nhấc tay: tua NGAY tại đây (không chờ onDeactivate). Trước đây tua chỉ nằm ở onDeactivate; nếu nó không chạy / chạy
-      // sau onFinalize (onFinalize xoá vị trí về -1 trước) thì không tua gì cả → nút trượt về chỗ đang phát
+      // Lift: seek RIGHT here (don't wait for onDeactivate). Before, the seek was only in onDeactivate; if it didn't run / ran
+      // after onFinalize (onFinalize resets the position to -1 first) nothing was seeked → the knob slid back to the playing position
       onTouchesUp: () => {
         'worklet';
         finish(false, scrubSV.value);
@@ -609,16 +609,16 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
       <VinylBackdrop color={p.track.color} grad={grad} run={run} smoke={fg} />
       <StatusBar barStyle="light-content" />
 
-      {/* Đĩa (chỉ để nhìn, không nhận chạm) */}
+      {/* Disc (display only, doesn't take touches) */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, discIn]}>
         <DiscUnder g={g} lp={lp} sw={sw} />
         <VinylLabel id={disc.id} thumb={disc.thumb} color={disc.color} LR={LR} g={g} lp={lp} sw={sw} rot={rot} roll={roll} />
         <DiscOver g={g} lp={lp} sw={sw} />
-        {/* vòng giả cắt theo bề ngang chỉ khớp với thanh nằm ngang của màn dọc */}
+        {/* the fake ring clipped by width only matches the horizontal bar in portrait */}
         {!land && <GhostArc g={g} lp={lp} sw={sw} W={W} H={H} />}
       </Animated.View>
 
-      {/* Lớp nhận cử chỉ ở chỗ trống */}
+      {/* Gesture layer on empty space */}
       {p.lyricsOpen && !land ? (
         <GestureDetector key="down" gesture={down}>
           <View style={StyleSheet.absoluteFill}>
@@ -672,23 +672,23 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         </Pressable>
       </View>
 
-      {/* cột trái: thích · lời · hàng chờ · hiệu ứng */}
+      {/* left column: like · lyrics · queue · effects */}
       <View style={[styles.icons, { left: 12 + insets.left, top: iconsTop }]}>{p.icons}</View>
 
-      {/* âm lượng dọc bên phải */}
+      {/* vertical volume on the right */}
       <View style={[styles.vol, { right: 18 + insets.right, bottom: ctlBottom }]}>
         <Text style={styles.volSign}>+</Text>
         <View style={{ flex: 1, alignItems: 'center' }}>{p.volume}</View>
         <Text style={styles.volSign}>−</Text>
       </View>
 
-      {/* nghệ sĩ + tên bài, canh giữa trên viên kính */}
+      {/* artist + title, centered above the glass pill */}
       <View pointerEvents="none" style={[styles.info, { bottom: ctlBottom + 68 + 12 + PILL + 16 }]}>
         <Text numberOfLines={1} style={styles.artist}>{p.artist}</Text>
         <Text numberOfLines={1} style={styles.title}>{p.title}</Text>
       </View>
 
-      {/* viên kính ( ❤️ | hiệu ứng ), ngay trên 3 nút */}
+      {/* glass pill ( ❤️ | effects ), right above the 3 buttons */}
       <View style={[styles.ctlWrap, { bottom: ctlBottom + 68 + 12 }]} pointerEvents="box-none">
         <View style={styles.pill}>
           <Frost radius={PILL / 2} />
@@ -698,7 +698,7 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
         </View>
       </View>
 
-      {/* 3 nút nằm ngang, canh giữa */}
+      {/* 3 buttons in a row, centered */}
       <View style={[styles.ctlWrap, { bottom: ctlBottom }]} pointerEvents="box-none">
         <View style={styles.controls}>
           <Frost radius={22} />
@@ -723,8 +723,8 @@ export const VinylPlayer = React.memo(function VinylPlayer(p: VinylProps) {
 
 const PILL = 46;
 
-// ---- Nửa phải của màn NGANG: trên cùng là tên bài + 4 nút (lời · hàng chờ · trộn · lặp), giữa là lời bài hát (tắt lời thì
-// tên bài to ở giữa), dưới cùng là viên kính ( ❤️ | hiệu ứng ) + 3 nút. Âm lượng: dùng nút cứng của máy (màn ngang thấp)
+// ---- The LANDSCAPE right half: at the top the title + 4 buttons (lyrics · queue · shuffle · repeat), in the middle the lyrics (lyrics off:
+// big title in the middle), at the bottom the glass pill ( ❤️ | effects ) + 3 buttons. Volume: use the phone's hardware buttons (landscape is short)
 function LandPanel({
   p, g, W, insets, lyricsLive, playBg, style,
 }: {
@@ -734,7 +734,7 @@ function LandPanel({
   const left = g.panelL;
   const right = W - Math.max(insets.right, 12) - 8;
   const showLyrics = p.lyricsOpen && !p.noLyrics;
-  // đổi lời ⇄ tên bài to: mờ chéo nhẹ
+  // lyrics ⇄ big title: gentle crossfade
   const lyrK = useSharedValue(showLyrics ? 1 : 0);
   useEffect(() => {
     lyrK.value = withTiming(showLyrics ? 1 : 0, { duration: 260, easing: Easing.bezier(0.23, 1, 0.32, 1) });
@@ -795,9 +795,9 @@ function LandPanel({
   );
 }
 
-// Kính tối hơn nền một chút. KHÔNG dùng lớp làm nhoè thật (BlurView): nền khói phía sau vốn đã mềm nên nhoè thêm nhìn gần như
-// không khác, mà mỗi lớp nhoè phải tính lại MỖI khung hình vì nền khói luôn chuyển động — 3 lớp như vậy làm GPU quá tải, nhất là
-// khi đang quay màn hình (iPhone vừa vẽ app vừa nén video). Thay bằng lớp tối trong + viền sáng mảnh ở mép trên
+// Glass slightly darker than the background. NO real blur layer (BlurView): the smoke behind is already soft so extra blur looks almost
+// the same, while each blur layer must be recomputed EVERY frame because the smoke is always moving — 3 such layers overloaded the GPU, especially
+// during screen recording (the iPhone draws the app while also encoding video). Replaced by a clear dark layer + a thin bright rim at the top edge
 function Frost({ radius }: { radius: number }) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: 'rgba(8,8,14,0.32)' }]}>
@@ -806,15 +806,15 @@ function Frost({ radius }: { radius: number }) {
   );
 }
 
-// Nền: khói màu tách từ ảnh bìa (theme/effects/smoke.ts), cuộn liên tục với nhịp vừa phải. Đổi bài: màu khói chuyển dần (~1s)
-const SMOKE_DIV = 5; // vẽ ở 1/5 kích thước rồi phóng to
+// Background: colored smoke extracted from the cover (theme/effects/smoke.ts), rolling continuously at a moderate pace. Song change: smoke colors shift gradually (~1 s)
+const SMOKE_DIV = 5; // draw at 1/5 size then scale up
 const FALLBACK: number[][] = [
   [0.16, 0.2, 0.4],
   [0.45, 0.3, 0.6],
   [0.2, 0.42, 0.62],
   [0.1, 0.12, 0.24],
 ];
-// Màu dự phòng cho nền khói từ một màu hex (#RRGGBB): màu đó + 3 biến thể đậm / nhạt
+// Fallback smoke colors from one hex color (#RRGGBB): that color + 3 darker / lighter variants
 function fromColor(hex?: string): number[][] | null {
   const m = hex ? /^#?([0-9a-f]{6})/i.exec(hex) : null;
   if (!m) return null;
@@ -828,7 +828,7 @@ const VinylBackdrop = React.memo(function VinylBackdrop({ color, grad, run, smok
   const effect = useMemo(() => smokeShader(), []);
   const cw = Math.ceil(win.width / SMOKE_DIV);
   const ch = Math.ceil(win.height / SMOKE_DIV);
-  // đồng hồ 30 khung / giây, chỉ chạy khi player đang hiện
+  // 30 frames / second clock, only runs while the player is showing
   const time = useSharedValue(0);
   const last = useSharedValue(0);
   const clock = useFrameCallback((f) => {
@@ -843,9 +843,9 @@ const VinylBackdrop = React.memo(function VinylBackdrop({ color, grad, run, smok
   useEffect(() => {
     clock.setActive(run && smoke);
   }, [run, smoke]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 4 màu: nền tối của màu chính, rồi 3 màu nổi bật
+  // 4 colors: a dark version of the main color, then 3 standout colors
   const target = useMemo(() => {
-    // chưa / không tính được màu ảnh bìa: dựng từ màu riêng của bài (track.color) để nền vẫn đổi theo bài mới
+    // cover colors not computed yet / can't be: build from the song's own color (track.color) so the background still changes with the new song
     const c = grad?.rgb?.length ? grad.rgb : fromColor(color) ?? FALLBACK;
     const g = (i: number) => c[i % c.length];
     return [g(0).map((v) => v * 0.42), g(1), g(0), g(2)].flat();
@@ -856,7 +856,7 @@ const VinylBackdrop = React.memo(function VinylBackdrop({ color, grad, run, smok
   const shown = useRef(target);
   useEffect(() => {
     if (shown.current === target) return;
-    // chuyển từ màu đang hiện (tính đúng chỗ đang dở nếu đổi bài liên tiếp)
+    // transition from the shown colors (computing the exact mid-point if songs change in a row)
     const kk = k.value;
     from.value = from.value.map((v, i) => v + (to.value[i] - v) * kk);
     to.value = target;
@@ -895,14 +895,14 @@ const VinylBackdrop = React.memo(function VinylBackdrop({ color, grad, run, smok
           </Fill>
         </Canvas>
       )}
-      {/* tối nhẹ để chữ trắng luôn đọc được */}
+      {/* slight darkening so white text is always readable */}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.18)' }]} />
     </View>
   );
 });
 
-// Nhãn giữa đĩa = ảnh bìa, xoay. Tách riêng + memo: màn player vẽ lại (vài lần mỗi giây khi đang phát) không đụng tới ảnh to này.
-// KHÔNG bọc khung cắt (overflow: hidden): lớp ~1000 điểm vừa bị cắt tròn vừa xoay thì iPhone phải vẽ lại cả lớp mỗi khung hình
+// The disc's center label = the cover, spinning. Separate + memo: player redraws (several times per second while playing) don't touch this big image.
+// NOT wrapped in a clip (overflow: hidden): a ~1000-point layer that's both clipped round and spinning makes the iPhone redraw the whole layer every frame
 const VinylLabel = React.memo(function VinylLabel({
   id, thumb, color, LR, g, lp, sw, rot, roll,
 }: { id: string; thumb?: string; color?: string; LR: number; g: Geo; lp: SharedValue<number>; sw: SharedValue<number>; rot: SharedValue<number>; roll: SharedValue<number> }) {
@@ -911,11 +911,11 @@ const VinylLabel = React.memo(function VinylLabel({
     transform: [
       { translateX: mix(cx0, cx1, lp.value) + swapDX(sdx0, lp.value) * sw.value },
       { translateY: mix(cy0, cy1, lp.value) + swapDY(sdy0, sdy1, lp.value) * sw.value },
-      // lăn vào lúc mở player: nhãn quay ngược thêm ~200° rồi về đúng góc → nhìn như đĩa lăn chứ không chỉ trượt
+      // rolling in on player open: the label turns back an extra ~200° then returns to the right angle → looks like a rolling disc, not just sliding
       { rotate: `${rot.value + roll.value - 240 * (1 - discOpen.value)}deg` },
     ],
   }));
-  // đổi bài: nhãn mờ đi rồi hiện ảnh mới
+  // song change: the label fades out then the new image appears
   const fade = useSharedValue(1);
   const first = useRef(true);
   useEffect(() => {
@@ -940,7 +940,7 @@ const VinylLabel = React.memo(function VinylLabel({
   );
 });
 
-// bg (nút phát): màu nhấn hơi trong (thấy nhẹ nền khói phía sau) + viền sáng mảnh
+// bg (play button): slightly translucent accent (the smoke behind shows faintly) + thin bright rim
 function Btn({ onPress, bg, children }: { onPress: () => void; bg?: ReturnType<typeof useAnimatedStyle>; children: React.ReactNode }) {
   const b = useBounce();
   return (
@@ -958,12 +958,12 @@ function Btn({ onPress, bg, children }: { onPress: () => void; bg?: ReturnType<t
   );
 }
 
-// Đĩa vẽ bằng các View thường (vòng tròn có viền), KHÔNG dùng khung Skia nữa:
-//  - lúc mở / thu nhỏ player, màn player được "chụp thành ảnh" cho mượt — khung Skia không được chụp vào → đĩa biến mất suốt
-//    lúc chuyển rồi bật hiện lại (giật, thấy rõ khi quay màn hình); View thường thì được chụp bình thường
-//  - không còn lỗi khung Skia dựng lúc ẩn bị trống (trước phải dựng lại mỗi lần mở player)
-//  - viền tròn do hệ thống vẽ, không tốn ảnh to, GPU nhẹ hơn hai khung Skia toàn màn hình
-// Cả khối dời theo lp (đĩa ⇄ lời) và sw (đổi bài) giống nhãn ảnh
+// The disc is drawn with plain Views (circles with borders), NOT a Skia canvas anymore:
+//  - when the player opens / shrinks, the player screen is "snapshotted" for smoothness — Skia canvases aren't captured → the disc vanished during
+//    the transition then popped back (jerky, obvious in screen recordings); plain Views are captured normally
+//  - no more bug where a Skia canvas built while hidden stays blank (it used to be rebuilt on every player open)
+//  - round borders are drawn by the system, no big images, lighter on the GPU than two full-screen Skia canvases
+// The whole block moves with lp (disc ⇄ lyrics) and sw (song change) like the image label
 function useDiscStyle(g: Geo, lp: SharedValue<number>, sw: SharedValue<number>) {
   const { cx0, cy0, cx1, cy1, sdx0, sdy0, sdy1 } = g;
   return useAnimatedStyle(() => ({
@@ -973,11 +973,11 @@ function useDiscStyle(g: Geo, lp: SharedValue<number>, sw: SharedValue<number>) 
     ],
   }));
 }
-// vòng tròn tâm (0,0) bán kính r
+// circle centered at (0,0) with radius r
 const ring = (r: number, extra: object) => ({ position: 'absolute' as const, left: -r, top: -r, width: r * 2, height: r * 2, borderRadius: r, ...extra });
 
-// Mặt đĩa + rãnh — nằm dưới nhãn ảnh: MỘT ảnh vẽ sẵn (theme/effects/discImage). Chưa có ảnh (lần đầu, đang vẽ) thì tạm
-// một hình tròn đen
+// Disc face + grooves — under the image label: ONE prebuilt image (theme/effects/discImage). No image yet (first time, still drawing): a temporary
+// black circle
 const DiscUnder = React.memo(function DiscUnder({ g, lp, sw }: { g: Geo; lp: SharedValue<number>; sw: SharedValue<number> }) {
   const { R } = g;
   const style = useDiscStyle(g, lp, sw);
@@ -1002,9 +1002,9 @@ const DiscUnder = React.memo(function DiscUnder({ g, lp, sw }: { g: Geo; lp: Sha
   );
 });
 
-// Viền tối quanh nhãn + lỗ tâm — nằm trên nhãn ảnh (đứng yên, không xoay)
-// ghost: lúc player chưa mở xong (đang mở / thu nhỏ / đang ẩn) vẽ thêm vòng thanh thời gian bằng View — thanh thời gian thật là
-// khung Skia, không được chụp vào ảnh lúc chuyển nên sẽ biến mất rồi hiện lại
+// Dark ring around the label + center hole — on top of the image label (still, not spinning)
+// ghost: while the player hasn't finished opening (opening / shrinking / hidden) also draw a progress bar ring with Views — the real progress bar is
+// a Skia canvas, not captured in the transition snapshot, so it would vanish and reappear
 const DiscOver = React.memo(function DiscOver({ g, lp, sw }: { g: Geo; lp: SharedValue<number>; sw: SharedValue<number> }) {
   const { R } = g;
   const LR = R * LABEL;
@@ -1020,11 +1020,11 @@ const DiscOver = React.memo(function DiscOver({ g, lp, sw }: { g: Geo; lp: Share
   );
 });
 
-// Vòng thanh thời gian GIẢ (View thường): lúc chuyển cảnh, cả player được chụp thành ảnh mà ảnh chụp không có phần vẽ bằng
-// Skia → vòng giả thay chỗ cho đường ray của thanh thời gian. Luôn nằm sẵn, chỉ hiện khi player chưa mở hẳn (đọc thẳng độ mở
-// player trên luồng giao diện: dựng mới đúng lúc bắt đầu thu player thì khựng 60–75ms khung đầu).
-// Vòng tròn đủ thì dài hơn thanh thật → lúc kéo player xuống thấy thanh "dãn ra hai bên". Thanh thật luôn chạy từ x = M tới
-// x = W − M (cả khi xem đĩa lẫn khi xem lời) → cắt vòng giả đúng trong dải đó là trùng khít với thanh thật
+// FAKE progress bar ring (plain View): during the transition the whole player is snapshotted and the snapshot lacks anything drawn with
+// Skia → the fake ring stands in for the progress bar's track. Always mounted, only shown while the player isn't fully open (reads the player's openness
+// directly on the UI thread: building it right as the player starts shrinking caused a 60–75 ms first frame).
+// A full circle is longer than the real bar → dragging the player down showed the bar "stretching out to both sides". The real bar always runs from x = M to
+// x = W − M (in both disc and lyrics view) → clipping the fake ring to exactly that band lines it up with the real bar
 const GhostArc = React.memo(function GhostArc({ g, lp, sw, W, H }: { g: Geo; lp: SharedValue<number>; sw: SharedValue<number>; W: number; H: number }) {
   const style = useDiscStyle(g, lp, sw);
   const { gx0a, gx0b, gx1a, gx1b } = g;
@@ -1045,7 +1045,7 @@ const GhostArc = React.memo(function GhostArc({ g, lp, sw, W, H }: { g: Geo; lp:
   );
 });
 
-// Thanh thời gian cong: chỉ phần này đọc thời gian đã phát (đổi vài lần mỗi giây). Đi theo đĩa khi chuyển sang lời
+// Curved progress bar: only this part reads the played time (changes several times per second). Follows the disc when switching to lyrics
 const VinylArc = React.memo(function VinylArc({
   g, lp, accent, scrubSV, posSV, holdRef, playing, duration, loading, failed,
 }: {
@@ -1055,7 +1055,7 @@ const VinylArc = React.memo(function VinylArc({
   const t = useT();
   const progress = useProgress();
   markRender('time bar');
-  // đang kéo tua (cử chỉ tua nằm ở VinylPlayer): số giờ bên trái chỉ cập nhật khi đổi sang GIÂY khác (không vẽ lại mỗi khung)
+  // while drag-seeking (the seek gesture lives in VinylPlayer): the left time label only updates when the SECOND changes (no redraw every frame)
   const durSV = useSharedValue(duration);
   useEffect(() => {
     durSV.value = duration;
@@ -1067,8 +1067,8 @@ const VinylArc = React.memo(function VinylArc({
       if (v !== prev) scheduleOnRN(setScrubSec, v < 0 ? null : v);
     }
   );
-  // Nút chạy theo giờ đang phát: trình phát báo giờ mỗi ~0,5s → trước đây nút nhảy cóc từng nấc. Giờ mỗi lần báo, nút chạy ĐỀU
-  // (tuyến tính) tới chỗ sẽ tới sau 0,5s → liền mạch. Nhảy xa (đổi bài, tua bằng nút khác) thì trượt nhanh 250ms
+  // The knob follows the playing time: the player reports time every ~0.5 s → before, the knob jumped in steps. Now on each report the knob moves STEADILY
+  // (linearly) to where it will be in 0.5 s → seamless. Big jumps (song change, seeking with another control) glide quickly over 250 ms
   const h = holdRef.current;
   const holding = h.v >= 0 && Date.now() - h.t < 2500 && Math.abs(progress - h.v * duration) > 1.5;
   useEffect(() => {
@@ -1086,11 +1086,11 @@ const VinylArc = React.memo(function VinylArc({
   const cur = fmt(curSec);
   const right = loading ? t('common.loading') : failed ? t('np.failed') : fmt(duration);
 
-  // ---- vẽ theo lp (vị trí nút: posSV, trên luồng giao diện)
-  // Bản Skia (Canvas) đôi lúc mở player lên không vẽ ra (21/11: Tyson chọn đổi sang react-native-svg). SVG là view native
-  // thường của iOS nên không phụ thuộc lớp Metal như Skia. Hình học giữ nguyên: cung tâm (cx, cy), bán kính r, chạy từ góc
-  // đầu bài tới góc cuối bài; số giờ là chữ thường xoay theo tiếp tuyến tại hai đầu đường chữ (chữ ngắn, cung rất lớn → gần
-  // như trùng chữ uốn cong của bản cũ)
+  // ---- drawn by lp (knob position: posSV, on the UI thread)
+  // The Skia (Canvas) version sometimes didn't draw when opening the player (so it was switched to react-native-svg). SVG is a plain iOS
+  // native view so it doesn't depend on the Metal layer like Skia. The geometry is unchanged: an arc centered at (cx, cy), radius r, running from the
+  // song-start angle to the song-end angle; the time labels are plain text rotated along the tangent at the two ends of the text path (short text, very large arc → nearly
+  // identical to the old version's curved text)
   const { r, rt, cx0, cy0, cx1, cy1, a0, a1, b0, b1, ta0, ta1, tb0, tb1 } = g;
   const trackProps = useAnimatedProps(() => {
     const k = lp.value;
@@ -1116,8 +1116,8 @@ const VinylArc = React.memo(function VinylArc({
         <AnimatedSvgPath animatedProps={fillProps} strokeWidth={3} strokeLinecap="round" fill="none" />
         <AnimatedSvgCircle animatedProps={knobProps} fill="#FFFFFF" />
       </Svg>
-      {/* số giờ: khung 0×0 đặt ở đầu đường chữ, xoay theo tiếp tuyến; chữ bám chân vào gốc khung (trái: bắt đầu tại gốc,
-          phải: kết thúc tại gốc) */}
+      {/* time labels: a 0×0 frame placed at the start of the text path, rotated along the tangent; the text sits on the frame origin (left: starts at the origin,
+          right: ends at the origin) */}
       <Animated.View pointerEvents="none" style={[styles.label, leftLabel]}>
         <Text numberOfLines={1} style={[styles.labelText, { left: 0 }]}>{cur}</Text>
       </Animated.View>
