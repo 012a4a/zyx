@@ -1,11 +1,11 @@
 import { Skia, type SkRuntimeEffect } from '@shopify/react-native-skia';
 
-// Shader "xoá" ảnh chụp màn hình cũ, để lộ theme mới bên dưới.
-// Chạy trên GPU cho từng điểm ảnh:
-//  - d: khoảng cách từ điểm ảnh tới chỗ bấm (origin)
-//  - n: nhiễu (noise) để mép loang không tròn trịa mà lởm chởm tự nhiên
-//  - r: bán kính vùng đã lộ ra, lớn dần theo progress (0 → 1)
-//  - edge > 0: điểm ảnh vẫn thuộc màn hình cũ; edge gần 0: đang ở mép → tô màu hiệu ứng (băng giá / lá)
+// Shader that "wipes" the old screenshot, revealing the new theme underneath.
+// Runs on the GPU per pixel:
+//  - d: distance from the pixel to the tap point (origin)
+//  - n: noise so the spreading edge isn't round but naturally ragged
+//  - r: radius of the revealed area, growing with progress (0 → 1)
+//  - edge > 0: pixel still belongs to the old screen; edge near 0: at the edge → paint the effect color (frost / leaves)
 const COMMON = `
 uniform shader image;
 uniform float2 origin;
@@ -19,7 +19,7 @@ float noise(float2 p) {
   float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
   return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), u.x), mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), u.x), u.y);
 }
-// Cộng nhiều lớp nhiễu (to → nhỏ, xoay lệch nhau) cho mép mềm và tự nhiên, không lộ ô vuông
+// Sum several noise layers (big → small, rotated against each other) for a soft natural edge with no visible grid
 float fbm(float2 p) {
   float v = 0.0;
   float a = 0.55;
@@ -32,7 +32,7 @@ float fbm(float2 p) {
 }
 `;
 
-// Snow: băng giá lan ra từ thẻ vừa bấm. Mép là một dải trắng xanh lấp lánh (màn hình cũ "đóng băng" rồi vỡ ra)
+// Snow: frost spreads from the tapped card. The edge is a sparkling blue-white band (the old screen "freezes" then shatters)
 const SNOW = `${COMMON}
 half4 main(float2 p) {
   half4 c = image.eval(p);
@@ -48,7 +48,7 @@ half4 main(float2 p) {
   return half4(col * half(a), half(a));
 }`;
 
-// Green: màn hình cũ bị "ăn mòn" thành từng mảng như lá rụng, mép viền xanh lá
+// Green: the old screen is "eaten away" in patches like falling leaves, with a green edge
 const LEAF = `${COMMON}
 half4 main(float2 p) {
   half4 c = image.eval(p);
@@ -62,8 +62,8 @@ half4 main(float2 p) {
   return half4(col * half(a), half(a));
 }`;
 
-// Ocean: sóng nước lan từ chỗ bấm. Màn hình cũ bị méo nhẹ ở đầu sóng (như nhìn qua mặt nước),
-// phía sau đầu sóng còn vài vòng gợn sáng mờ dần trên theme mới
+// Ocean: a water ripple spreads from the tap. The old screen is slightly distorted at the wavefront (like looking through water),
+// behind the wavefront a few faint bright ripples fade out over the new theme
 const RIPPLE = `${COMMON}
 half4 main(float2 p) {
   float d = distance(p, origin);
@@ -85,7 +85,7 @@ half4 main(float2 p) {
   return half4(half3(0.45, 0.66, 0.9) * half(al), half(al));
 }`;
 
-// Dark: mực đen loang ra từ chỗ giọt mực rơi xuống. Mép loang có những vệt mực mảnh, màn hình cũ bị nhuộm tối dần trước khi mất hẳn
+// Dark: black ink spreads from where the drop fell. The edge has thin ink streaks, the old screen darkens before vanishing
 const INK = `${COMMON}
 half4 main(float2 p) {
   half4 c = image.eval(p);
@@ -99,7 +99,7 @@ half4 main(float2 p) {
   return half4(col * half(a), half(a));
 }`;
 
-// Light: vòng sáng lan ra như mặt trời mọc. Phía trước mép có quầng nắng ấm và các tia sáng chiếu lên màn hình cũ
+// Light: a bright ring spreads like a sunrise. Ahead of the edge a warm glow and light rays shine onto the old screen
 const SUN = `${COMMON}
 half4 main(float2 p) {
   half4 c = image.eval(p);
@@ -116,7 +116,7 @@ half4 main(float2 p) {
   return half4(col * half(a), half(a));
 }`;
 
-// Latte: giọt cà phê rơi rồi loang xoáy như rót sữa vào cà phê. Sát mép là viền cà phê đậm, sau đó là dải kem sữa
+// Latte: a coffee drop falls then swirls like milk poured into coffee. Right at the edge a dark coffee rim, then a band of milk foam
 const COFFEE = `${COMMON}
 half4 main(float2 p) {
   half4 c = image.eval(p);

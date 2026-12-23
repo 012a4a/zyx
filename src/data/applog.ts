@@ -2,15 +2,15 @@ import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { cacheDel, cacheGet, cacheSet } from './db';
 
-// Nhật ký của app (Cài đặt → Nhật ký): ghi mọi thứ để dò lỗi khi đang dùng
-//  - music: trình phát chính (trạng thái, đứng im, hết bài, tải lại link)
-//  - fx: chế độ âm thanh 8D / hội trường
-//  - error: lỗi JS, console.error / console.warn
-//  - jank: luồng JS hoặc luồng giao diện bị khựng
-//  - swipe: vuốt quay lại từ cạnh trái
-//  - ui: mở / đóng trang, đổi tab, app vào nền / quay lại
+// App log (Settings → Log): records everything to debug issues while in use
+//  - music: the main player (state, stalls, song end, link reloads)
+//  - fx: 8D / hall audio modes
+//  - error: JS errors, console.error / console.warn
+//  - jank: JS thread or UI thread hitches
+//  - swipe: swipe back from the left edge
+//  - ui: page open / close, tab change, app to background / back
 // Kept per day for 14 days (see Day store below), saved every few seconds and right away on errors / jank / going to the background.
-//  - perf: tóm tắt hiệu năng định kỳ (fps, khung rớt, JS trễ, bộ nhớ) kèm màn đang xem + theme / hiệu ứng / kính
+//  - perf: periodic performance summary (fps, dropped frames, JS lag, memory) with the current screen + theme / effect / glass
 export type LogTag = 'music' | 'fx' | 'error' | 'jank' | 'swipe' | 'ui' | 'motion' | 'perf';
 export interface LogLine { t: number; tag: LogTag; msg: string; bg?: boolean }
 
@@ -177,21 +177,21 @@ export function markCrash(t: number) {
 let notifyQueued = false;
 function notify() {
   ver++;
-  // App ở nền: màn Nhật ký không cần vẽ lại (quay lại app sẽ vẽ một lần)
+  // App in background: the Log screen doesn't need to redraw (it redraws once on return)
   if (notifyQueued || AppState.currentState !== 'active') return;
   notifyQueued = true;
-  // gộp nhiều dòng liền nhau thành một lần vẽ lại màn hình Nhật ký
+  // batch consecutive lines into one redraw of the Log screen
   setTimeout(() => {
     notifyQueued = false;
     subs.forEach((f) => f());
   }, 250);
 }
 
-// Đếm việc app làm (để dò "tốn CPU khi ở nền")
+// Count the work the app does (to find "CPU use in background")
 export const bgStats = { status: 0, sync: 0, raf: 0, logs: 0, renders: 0 };
 
-// ---- Dấu vết "việc vừa chạy" (để biết thủ phạm khi luồng JS khựng lâu): mỗi dòng nhật ký, mỗi lần một màn vẽ lại, và vài
-// việc nặng tự đánh dấu bằng crumb() (tìm lời, đọc trang YouTube...). Khựng thì ghi kèm các dấu vết rơi vào khoảng khựng đó
+// ---- Trail of "what just ran" (to find the culprit when the JS thread stalls): each log line, each screen redraw, and a few
+// heavy jobs that mark themselves with crumb() (lyrics lookup, reading YouTube pages...). On a stall, the crumbs inside that stall are logged with it
 const crumbs: { t: number; s: string }[] = [];
 export function crumb(s: string) {
   crumbs.push({ t: performance.now(), s });
@@ -214,8 +214,8 @@ export function log(tag: LogTag, msg: string) {
   arr.push(line);
   if (arr.length > MAX) arr.splice(0, arr.length - MAX);
   pending.push(line);
-  // Lỗi, hoặc app đang ở nền: lưu ngay. App bị iOS tắt ở nền thì không kịp lần lưu 5 giây sau → mất đúng mấy dòng cuối
-  // (vụ 14/11 20:46: app chết ~1 giây sau khi xuống nền, nhật ký không còn dòng nào kể chuyện gì xảy ra)
+  // Error, or app in background: save now. If iOS kills the app in the background the 5-second-later save never happens → the last lines are lost
+  // (once the app died ~1 second after going to background, and the log had no line telling what happened)
   // music lines too (08/12): the last song tapped before a freeze must be on disk even if the app never moves again
   if (tag === 'error' || tag === 'jank' || tag === 'music' || AppState.currentState !== 'active') flushLog();
   notify();
@@ -226,7 +226,7 @@ export function log(tag: LogTag, msg: string) {
       (require('../components/glass/autoLens') as typeof import('../components/glass/autoLens')).noteJank(msg, !!line.bg || line.t - lastStateChange <= 3000);
     } catch {}
   }
-  // Chép ra nhật ký hệ thống (Android: logcat) để máy kiểm tra tự động trên GitHub đọc được
+  // Copy to the system log (Android: logcat) so automated checks on GitHub can read it
   if (tag !== 'music' && tag !== 'fx') console.log(`[zyx][${tag}] ${msg}`);
 }
 
@@ -264,10 +264,10 @@ export function logToText(arr: LogLine[]) {
 let lastStateChange = 0; // when the app last went to / came back from the background
 
 let lastInfo: AliveInfo = { on: '', heapMb: null };
-// The previous run's log lines (everything after the previous "— mở app" marker), read before this run logs anything
+// The previous run's log lines (everything after the previous "— app opened" marker), read before this run logs anything
 export let previousSession: LogLine[] = [];
 
-// ---------- Tự bắt lỗi, cảnh báo, khựng ----------
+// ---------- Auto-catch errors, warnings, stalls ----------
 let installed = false;
 export function installAppLog() {
   if (installed || Platform.OS === 'web') return;
@@ -280,8 +280,8 @@ export function installAppLog() {
       return '';
     }
   })();
-  // Lần trước app còn sống tới lúc nào: app bị hệ thống tắt / văng (lỗi native, không kịp ghi gì) thì
-  // dòng này cho biết nó chết lúc nào và khoảng cách tới dòng cuối cùng của lần trước
+  // How long the previous run stayed alive: if the system killed / crashed the app (native error, nothing written) then
+  // this line tells when it died and the gap to the previous run's last line
   let lastAlive: number | null = null;
   try {
     lastAlive = cacheGet<number>(ALIVE)?.value ?? null;
@@ -307,7 +307,7 @@ export function installAppLog() {
     }
   } catch {}
 
-  // Lưu định kỳ + đánh dấu "còn sống" (chạy cả khi app ở nền mà đang phát nhạc)
+  // Periodic save + "still alive" mark (runs in the background too while music plays)
   setInterval(() => {
     flushLog(); // every 3 s: the black box keeps at most ~3 s of ordinary lines unsaved when the app dies
     try {
@@ -320,18 +320,18 @@ export function installAppLog() {
     } catch {}
   }, 3000);
 
-  // App vào nền / quay lại
+  // App to background / back
   AppState.addEventListener('change', (st) => {
     lastStateChange = Date.now();
     log('ui', `app → ${st}`);
     if (st !== 'active') flushLog();
   });
-  // iOS báo sắp hết bộ nhớ: nếu ngay sau dòng này app bị tắt / mở lại từ đầu → bị tắt vì tốn RAM, không phải lỗi code
+  // iOS memory warning: if the app is killed / restarts right after this line → killed for RAM use, not a code bug
   AppState.addEventListener('memoryWarning', () => {
     log('error', 'warning: iOS says the app is low on memory (RAM)');
   });
 
-  // Lỗi JS chưa bắt (kể cả lỗi làm app tắt): ghi + lưu ngay rồi để RN xử lý như cũ
+  // Uncaught JS errors (including ones that close the app): log + save now, then let RN handle it as usual
   const EU = (globalThis as any).ErrorUtils;
   if (EU?.getGlobalHandler) {
     const prev = EU.getGlobalHandler();
@@ -351,7 +351,7 @@ export function installAppLog() {
     console[k] = (...a: any[]) => {
       try {
         const msg = a.map((x) => (x instanceof Error ? `${x.message}` : typeof x === 'string' ? x : safeJson(x))).join(' ');
-        // youtubei.js báo "gặp loại dữ liệu mới của YouTube" (vô hại, nó tự xử lý) — không ghi, đỡ rối nhật ký
+        // youtubei.js reports "found a new YouTube data type" (harmless, it handles it) — not logged, keeps the log clean
         if (msg.includes('[YOUTUBEJS][Parser]')) return orig(...a);
         // Known harmless warnings: kept in the log, but not in red, so users do not read them as errors (30/11).
         // WebCrypto: Supabase sign-in falls back to the "plain" code check on React Native; signing in still works
@@ -367,8 +367,8 @@ export function installAppLog() {
   wrap('error');
   wrap('warn');
 
-  // Khựng luồng JS: đo khoảng cách giữa các khung hình (requestAnimationFrame). CHỈ chạy khi app đang mở:
-  // ở nền, React Native vẫn gọi requestAnimationFrame liên tục bằng bộ hẹn giờ → tốn CPU vô ích
+  // JS thread stalls: measure the gap between frames (requestAnimationFrame). ONLY while the app is open:
+  // in the background React Native still calls requestAnimationFrame constantly on a timer → wasted CPU
   let last = 0;
   let rafOn = false;
   rafLoopOn = () => rafOn;
@@ -399,13 +399,13 @@ export function installAppLog() {
   AppState.addEventListener('change', (st) => {
     if (st === 'active') {
       startRaf();
-      // quay lại app: vẽ lại màn Nhật ký một lần
+      // back in the app: redraw the Log screen once
       ver++;
       subs.forEach((f) => f());
     }
   });
 
-  // Ở nền: cứ 20 giây ghi một dòng thống kê việc app đang làm + độ trễ bộ hẹn giờ (trễ nhiều = luồng JS đang bận)
+  // In background: every 20 seconds log a line of what the app is doing + timer lag (lots of lag = JS thread busy)
   let lastTick = Date.now();
   let lateSum = 0;
   let ticks = 0;
@@ -439,7 +439,7 @@ function safeJson(x: unknown) {
   }
 }
 
-// Vừa mở app / vừa quay lại từ nền: khung hình đầu tiên luôn cách xa khung trước → không phải giật
+// Just opened / just back from background: the first frame is always far from the previous one → not a hitch
 let activeAt = Date.now();
 AppState.addEventListener('change', (st) => {
   if (st === 'active') activeAt = Date.now();
@@ -447,7 +447,7 @@ AppState.addEventListener('change', (st) => {
 const WATCH_FRAMES = false;
 const justResumed = () => Date.now() - activeAt < 1200;
 
-// Đang ở đâu (tab / trang) — gắn kèm dòng khựng để biết khựng ở màn hình nào
+// Where we are (tab / page) — attached to stall lines to know which screen stalled
 let ctx = '';
 export function setLogContext(c: string) {
   if (c === ctx) return;
@@ -456,10 +456,10 @@ export function setLogContext(c: string) {
 }
 const getLogContext = () => ctx;
 
-// ---- Dò "khung hình JS ngừng chạy" (Tyson 21/11: mở lại player lúc đang thu về → đĩa + nền khói đứng im ~11 giây dù nhạc
-// vẫn chạy). Log cho thấy lúc đó requestAnimationFrame / setTimeout của luồng JS KHÔNG chạy, nhưng sự kiện từ trình phát
-// (báo giờ mỗi 0,5s) vẫn tới và màn hình vẫn vẽ lại → các việc chờ hẹn giờ (bật xoay đĩa, chạy khói...) bị treo tới lần chạm sau.
-// Trình phát gọi hàm này mỗi lần báo giờ: khung hình JS im quá 1,5s trong khi app đang mở → ghi 1 dòng (mỗi lần treo ghi 1 lần)
+// ---- Detect "JS frames stopped running" (reopening the player while it was closing → disc + smoke froze ~11 seconds though music
+// kept playing). The log showed the JS thread's requestAnimationFrame / setTimeout NOT running, but player events
+// (time reports every 0.5 s) still arrived and the screen still redrew → timer-based work (disc spin, smoke...) hung until the next touch.
+// The player calls this on every time report: JS frames silent for over 1.5 s while the app is open → log 1 line (once per hang)
 let rafAt = Date.now();
 let rafLoopOn: () => boolean = () => false;
 let stuckLogged = 0;

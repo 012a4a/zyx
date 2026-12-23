@@ -4,24 +4,24 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { VectorIcon, type VectorOp } from './VectorIcon';
 
-// Biểu tượng hàng điều khiển kiểu mới: tam giác bo tròn góc (phát, lùi, tới), hai thanh bo tròn (dừng).
-// Vẽ bằng Skia: tô kín + viền cùng màu với nét nối tròn → góc tam giác tròn mềm như ảnh mẫu.
-// Web / không có Skia thì dùng biểu tượng Ionicons thay thế.
+// New-style control icons: rounded triangles (play, back, forward), two rounded bars (pause).
+// Drawn with Skia: fill + stroke of the same color with round joins → soft rounded triangle corners like the mockup.
+// Web / no Skia: use Ionicons instead.
 const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
 
-// Tam giác trỏ sang phải trong khung (x, y, w, h)
+// Right-pointing triangle in frame (x, y, w, h)
 const tri = (x: number, y: number, w: number, h: number, left = false) =>
   left ? `M${x + w} ${y}L${x} ${y + h / 2}L${x + w} ${y + h}Z` : `M${x} ${y}L${x + w} ${y + h / 2}L${x} ${y + h}Z`;
 
-// Vẽ ra ảnh (VectorIcon) thay vì khung Skia sống: khung Skia không hiện được lúc player đang phóng to / thu nhỏ
+// Drawn to an image (VectorIcon) instead of a live Skia canvas: a Skia canvas doesn't show while the player is zooming in / out
 function Shape({ d, size, color, round }: { d: string; size: number; color: string; round: number }) {
   const ops = React.useMemo<VectorOp[]>(() => [{ d, fill: true, stroke: round }], [d, round]);
   return <VectorIcon ops={ops} size={size} color={color} />;
 }
 
-// ▶ to, không có vòng tròn
+// big ▶, no circle
 function PlayGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }) {
-  const r = size * 0.14; // độ bo góc
+  const r = size * 0.14; // corner rounding
   const p = r / 2 + 1;
   const w = size * 0.78;
   const d = tri(p + (size - w) / 2 + size * 0.04, p, w - p * 2, size - p * 2);
@@ -29,7 +29,7 @@ function PlayGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }
   return <Shape d={d} size={size} color={color} round={r} />;
 }
 
-// ❚❚ hai thanh bo tròn
+// ❚❚ two rounded bars
 function PauseGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string }) {
   if (!skia) return <Ionicons name="pause" size={size} color={color} />;
   const bw = size * 0.26;
@@ -43,7 +43,7 @@ function PauseGlyph({ size, color = '#FFFFFF' }: { size: number; color?: string 
   return <Shape d={bar(x0) + bar(x0 + bw + gap)} size={size} color={color} round={1} />;
 }
 
-// ◀◀ / ▶▶ hai tam giác bo tròn sát nhau
+// ◀◀ / ▶▶ two rounded triangles close together
 export function SkipGlyph({ size, dir, color = '#FFFFFF' }: { size: number; dir: 'back' | 'forward'; color?: string }) {
   if (!skia) return <Ionicons name={dir === 'back' ? 'play-back' : 'play-forward'} size={size} color={color} />;
   const r = size * 0.12;
@@ -56,7 +56,7 @@ export function SkipGlyph({ size, dir, color = '#FFFFFF' }: { size: number; dir:
   return <Shape d={d} size={size} color={color} round={r} />;
 }
 
-// Nút phát / dừng có hiệu ứng: hai biểu tượng chồng lên nhau, đổi qua lại bằng thu nhỏ + xoay nhẹ + mờ dần
+// Animated play / pause button: two icons stacked, swapping with shrink + slight rotate + fade
 export function PlayPauseGlyph({ playing, size, color = '#FFFFFF' }: { playing: boolean; size: number; color?: string }) {
   const v = useSharedValue(playing ? 1 : 0);
   useEffect(() => {
@@ -82,7 +82,7 @@ export function PlayPauseGlyph({ playing, size, color = '#FFFFFF' }: { playing: 
   );
 }
 
-// Thu nhỏ nhẹ khi nhấn, trở lại êm khi thả (không nảy)
+// Shrink slightly on press, ease back on release (no bounce)
 export function useBounce() {
   const s = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));

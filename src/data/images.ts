@@ -1,14 +1,14 @@
 import { Platform } from 'react-native';
 
-// Chọn một ảnh vuông từ thư viện ảnh (khung cắt vuông của hệ thống) rồi lưu vào thư mục riêng của app.
-// Trả về đường dẫn file đã lưu, 'canceled' (người dùng huỷ), 'denied' (không cho quyền) hoặc 'failed'.
-// Màn hình chọn / cắt ảnh của hệ thống chỉ làm cho màn dọc: đang nằm ngang thì bị khuất mất một phần.
-// Nên tạm khoá màn hình dọc trong lúc chọn ảnh, xong thì trả lại chế độ tự xoay
+// Pick a square image from the photo library (system square crop) and save it to the app's own folder.
+// Returns the saved file path, 'canceled' (user cancelled), 'denied' (no permission) or 'failed'.
+// The system pick / crop screen is portrait-only: in landscape part of it is cut off.
+// So lock portrait while picking, then restore auto-rotate
 export async function holdPortrait() {
   if (Platform.OS === 'web') return;
   const SO = require('expo-screen-orientation') as typeof import('expo-screen-orientation');
   await SO.lockAsync(SO.OrientationLock.PORTRAIT_UP).catch(() => {});
-  await new Promise((ok) => setTimeout(ok, 350)); // chờ xoay xong rồi mới mở màn chọn ảnh
+  await new Promise((ok) => setTimeout(ok, 350)); // wait for the rotation to finish before opening the picker
 }
 export function releasePortrait() {
   if (Platform.OS === 'web') return;
@@ -37,7 +37,7 @@ async function pickSquareImageInner(folder: string): Promise<string | 'canceled'
   }
 }
 
-// Chép file vào Documents/<folder>/ (tên mới mỗi lần để ảnh hiển thị không dính bộ nhớ đệm của ảnh cũ)
+// Copy the file into Documents/<folder>/ (new name each time so the image isn't stuck on the old cached one)
 function saveToApp(folder: string, src: string): string {
   if (Platform.OS === 'web') return src;
   const { Directory, File, Paths } = require('expo-file-system') as typeof import('expo-file-system');

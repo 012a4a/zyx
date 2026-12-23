@@ -37,12 +37,12 @@ const HERO_H = 520;
 const HERO_FLAT = 400; // Dot / Material: the photo's height before the sheet covers its foot
 const PlainFill = ({ children }: { children: React.ReactNode; from?: number }) => <View style={StyleSheet.absoluteFill}>{children}</View>;
 
-// Trang nghệ sĩ đã tải: mở lại trong cùng phiên thì hiện ngay
+// Artist pages already loaded: reopening in the same session shows them instantly
 const pageCache = new Map<string, ArtistPage>();
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
-// Trang nghệ sĩ: ảnh lớn + tên, nút Theo dõi (lưu vào Thư viện), phát / trộn bài,
-// bài hát nổi bật, rồi các kệ Album, Đĩa đơn, Video, Nghệ sĩ tương tự lấy từ YouTube Music
+// Artist page: big photo + name, Follow button (saves to Library), play / shuffle,
+// top songs, then Albums, Singles, Videos, Similar artists shelves from YouTube Music
 export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   const BACK_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme, landscape } = useTheme();
@@ -60,7 +60,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
       },
     ]);
   const goBack = useAnimatedBack() ?? pop;
-  // Trượt vào xong mới dựng các kệ album / video (nhiều ảnh) để hiệu ứng mở trang không bị khựng
+  // Build the album / video shelves (many images) only after the slide-in, so opening the page doesn't stutter
   const entered = useEntered();
   const { track, playTrack, shuffle, toggleShuffle } = usePlayerPick('track', 'playTrack', 'shuffle', 'toggleShuffle');
   const songMenu = useSongMenu();

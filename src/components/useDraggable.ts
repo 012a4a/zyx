@@ -10,10 +10,10 @@ import { Edge, MiniAnchor, Position } from '../theme/types';
 import { DOCK_GAP, DOCK_PADDING, dockCell, targetAnchor, targetPosition, useFrame } from './layout';
 import { log } from '../data/applog';
 
-const MERGE_PAD = 12; // ngón tay cách khối kia bao nhiêu px thì tính là chạm để hợp nhất
+const MERGE_PAD = 12; // how close (px) the finger must be to the other block to count as touching for a merge
 const LONG_PRESS_MS = 300;
-// Bong bóng trượt về chỗ: lò xo giảm chấn tới hạn (damping = 2√stiffness) — giống "trượt có ma sát rồi hít về mép" trên
-// trang thử: tới nơi là dừng, không vượt, không nảy. Vận tốc lúc buông tay được giữ nguyên nên không bị khựng lúc nhả
+// Bubble sliding into place: critically damped spring (damping = 2√stiffness) — like "slide with friction then snap to the edge" on
+// the test page: stops on arrival, no overshoot, no bounce. Release velocity is kept so letting go doesn't hitch
 export const GLIDE = { stiffness: 110, damping: 21, mass: 1, overshootClamping: true };
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -34,18 +34,18 @@ const targetKey = (t: Target) => {
   return typeof t === 'string' ? t : anchorKey(t, 2);
 };
 
-// kind 'dock': dock nhảy giữa 8 vị trí cố định. kind 'player': mini player nằm tự do dọc viền màn hình.
-// live: chỉ mini player dùng. Vị trí đang hiển thị nằm ở state cục bộ của MiniPlayer (đổi tức thì, nhẹ),
-// còn theme (làm cả app vẽ lại và ghi ổ đĩa) được cập nhật sau.
-//  - origin: tâm ảnh album trên màn hình (tính từ hình học, không đo)
-//  - drop: thả ở chỗ mới; MiniPlayer tự lo hiệu ứng trượt vào chỗ
+// kind 'dock': the dock jumps between 8 fixed spots. kind 'player': the mini player moves freely along the screen edge.
+// live: mini player only. The shown position lives in MiniPlayer's local state (instant, light),
+// while the theme (redraws the whole app and writes to disk) is updated later.
+//  - origin: center of the album image on screen (from geometry, not measured)
+//  - drop: dropped at a new spot; MiniPlayer handles the slide-in itself
 interface LiveAnchor {
   anchor: MiniAnchor;
   origin: () => { cx: number; cy: number };
-  drop: (a: MiniAnchor, dx: number, dy: number, vx: number, vy: number) => void; // vx, vy: vận tốc lúc buông tay (px/ms)
+  drop: (a: MiniAnchor, dx: number, dy: number, vx: number, vy: number) => void; // vx, vy: release velocity (px/ms)
 }
 
-// Dock giãn ra / co lại êm khi thêm / bớt mục Player (không nảy)
+// Dock grows / shrinks smoothly when the Player item is added / removed (no bounce)
 export const DOCK_RESIZE = {
   duration: 280,
   create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
@@ -53,8 +53,8 @@ export const DOCK_RESIZE = {
   delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
 };
 
-// Tâm của ô cuối dock SAU khi dock đã giãn thêm một ô (dock căn giữa thì giãn đều hai đầu,
-// dính góc trên thì giãn xuống, dính góc dưới thì giãn lên)
+// Center of the dock's last cell AFTER the dock grows by one cell (centered dock grows at both ends,
+// top-pinned grows down, bottom-pinned grows up)
 function mergeSlot(r: { x: number; y: number; w: number; h: number }, pos: Position, labels: boolean) {
   const cell = dockCell(pos, labels);
   const step = cell.main + DOCK_GAP;

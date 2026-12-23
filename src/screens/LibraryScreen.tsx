@@ -42,11 +42,11 @@ import { HEADER_GAP, HEADER_H, TabHeader } from '../components/TabHeader';
 const H_PAD = 16;
 const NEW_ID = '__new_playlist';
 const NEW_ITEM = { id: NEW_ID, key: NEW_ID, kind: 'playlist', title: '' } as unknown as LibraryEntry & { id: string };
-const COVER_H = 520; // chiều cao vùng ảnh bìa: phủ phần đầu trang rồi mờ dần xuống tận danh sách
+const COVER_H = 520; // height of the cover area: covers the page top then fades down into the list
 
-// Màu "#RRGGBB" thêm độ trong suốt (0..1)
+// "#RRGGBB" color with added transparency (0..1)
 const withAlpha = (hex: string, a: number) => hex.slice(0, 7) + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
-// Độ sáng cảm nhận của màu "#RRGGBB" (0 = đen, 1 = trắng)
+// Perceived brightness of a "#RRGGBB" color (0 = black, 1 = white)
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1, 7), 16);
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -61,13 +61,13 @@ const LAYOUT_ICON: Record<LibraryLayout, keyof typeof Ionicons.glyphMap> = {
 };
 
 type Filter = 'all' | 'playlist' | 'album' | 'artist'; // Seas: the social 'profile' section is gone
-type Item = LibraryEntry & { id: string }; // Reorderable cần trường id: dùng key của mục
+type Item = LibraryEntry & { id: string }; // Reorderable needs an id field: use the item's key
 type Sort = 'recents' | 'alpha';
 type ViewMode = 'custom' | 'az' | 'album' | 'artist';
 const VIEW_ORDER: ViewMode[] = ['custom', 'az', 'album', 'artist'];
 const VIEW_ICON: Record<Exclude<ViewMode, 'az'>, keyof typeof Ionicons.glyphMap> = { custom: 'reorder-four-outline', album: 'disc-outline', artist: 'mic-outline' };
 
-// Ảnh của một mục trong thư viện: ảnh thật nếu có; Liked Songs là ô tím có trái tim; nghệ sĩ thì ảnh tròn
+// A library item's image: the real image if any; Liked Songs is a purple tile with a heart; artists get a round photo
 // Pop folder tab colour: picked from the Pop accents by the item's id, so a playlist keeps its colour
 const FOLDER_COLORS = [POP_ACCENTS.lilac, POP_ACCENTS.mint, POP_ACCENTS.coral, POP_ACCENTS.yellow, POP_ACCENTS.sky, POP_ACCENTS.pink];
 function folderColor(id: string) {
@@ -106,11 +106,11 @@ export function LibraryScreen() {
   const { theme, landscape, setLibraryLayout, setLibraryOrder } = useTheme();
   const t = useT();
   const profile = useProfile();
-  // Cuối dải ảnh bìa: nền màu thì hoà vào màu nền, nền ảnh/video thì mờ hẳn để lộ nền chung
-  const [cropImg, setCropImg] = useState<PickedImage | null>(null); // ảnh bìa đang chờ cắt
-  const [editOpen, setEditOpen] = useState(false); // popup sửa tên / hashtag
+  // End of the cover strip: color background blends into the background color, image/video background fades out fully to show the shared background
+  const [cropImg, setCropImg] = useState<PickedImage | null>(null); // cover image waiting to be cropped
+  const [editOpen, setEditOpen] = useState(false); // name / hashtag edit popup
   const cropping = useRef(false);
-  // Đóng màn cắt ảnh bìa: mở lại tự xoay
+  // Closing the cover crop screen: re-enable auto-rotate
   useEffect(() => {
     if (cropImg) return;
     if (cropping.current) {
@@ -119,10 +119,10 @@ export function LibraryScreen() {
     }
   }, [cropImg]);
 
-  // Bấm avatar / nút đổi ảnh bìa: chọn ảnh, chụp ảnh, hoặc xoá
+  // Tapping the avatar / change cover button: pick a photo, take a photo, or remove
   const editImage = (slot: ImageSlot) => {
-    // iOS: chờ menu đóng hẳn rồi mới mở trình chọn ảnh, mở ngay dễ bị hệ thống chặn
-    // Tạm khoá màn hình dọc trong lúc chọn / cắt ảnh (màn cắt ảnh nằm ngang bị khuất), xong thì mở lại tự xoay
+    // iOS: wait for the menu to fully close before opening the photo picker, opening right away is often blocked by the system
+    // Lock portrait while picking / cropping (the crop screen is cut off in landscape), then re-enable auto-rotate
     const run = (source: 'library' | 'camera') =>
       new Promise((ok) => setTimeout(ok, Platform.OS === 'ios' ? 350 : 0)).then(() => holdPortrait()).then(() => pickProfileImage(slot, source, (img) => { cropping.current = !!img; setCropImg(img); })).then((r) => {
         if (!cropping.current) releasePortrait();
@@ -137,10 +137,10 @@ export function LibraryScreen() {
   };
   const pad = useContentInsets();
   const { width, height } = useFrame();
-  const scrollY = useSharedValue(0); // để ảnh bìa giãn ra khi kéo quá đầu trang
-  useDockCollapse(scrollY); // dock Apple Music: cuộn xuống thì thu dock
+  const scrollY = useSharedValue(0); // so the cover stretches when overscrolling past the top
+  useDockCollapse(scrollY); // Apple Music dock: scroll down collapses it
 
-  const [filter, setFilter] = useState<Filter>('playlist'); // mở Thư viện: mặc định ở mục Playlists (chip sáng)
+  const [filter, setFilter] = useState<Filter>('playlist'); // opening Library: Playlists by default (chip lit)
   const [sort, setSort] = useState<Sort>('recents');
   const library = useLibrary();
   const { push } = useNav();
@@ -165,24 +165,24 @@ export function LibraryScreen() {
   const innerW = (landscape ? width - LAND_LEFT(width) : width) - H_PAD * 2;
   const { text, textSecondary, accent } = theme.colors;
 
-  // Màu chữ trên ảnh bìa: tự đổi theo độ sáng của ảnh (ảnh tối → chữ trắng, ảnh sáng → chữ đậm).
-  // Chưa có ảnh bìa thì dùng màu chữ của theme như mọi chỗ khác.
+  // Text color on the cover: follows the image brightness (dark image → white text, light image → dark text).
+  // No cover yet: use the theme text color like everywhere else.
   useEffect(() => {
     ensureCoverTone();
   }, [profile.cover]);
   const hasCover = !!profile.cover;
   const lightCover = hasCover && profile.coverTone === 'light';
-  // Lấy đúng hai màu của theme: màu sáng và màu tối (chữ và nền của bộ màu, cái nào sáng hơn là "sáng").
-  // Ảnh bìa tối → chữ màu sáng của theme; ảnh bìa sáng → chữ màu tối của theme
+  // Use exactly two theme colors: the light one and the dark one (the palette's text and background, whichever is brighter is "light").
+  // Dark cover → the theme's light color for text; light cover → the theme's dark color
   const [themeLight, themeDark] = lum(theme.colors.text) > lum(theme.colors.bg) ? [theme.colors.text, theme.colors.bg] : [theme.colors.bg, theme.colors.text];
-  const onCover = lightCover ? themeDark : themeLight; // màu chữ trên ảnh
-  const underCover = lightCover ? themeLight : themeDark; // màu phủ nhẹ lên ảnh và bóng chữ
+  const onCover = lightCover ? themeDark : themeLight; // text color on the image
+  const underCover = lightCover ? themeLight : themeDark; // light tint over the image and text shadow
   const hero = !hasCover
     ? { text, sub: textSecondary, shadow: 'transparent' }
     : { text: onCover, sub: withAlpha(onCover, 0.75), shadow: withAlpha(underCover, 0.5) };
   const heroShadow = hasCover ? { textShadowColor: hero.shadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } : null;
 
-  // Áp dụng thứ tự do người dùng tự sắp xếp. Mục mới (chưa có trong thứ tự: vừa lưu, vừa tạo) xếp lên đầu
+  // Apply the user's custom order. New items (not in the order yet: just saved, just created) go to the top
   const ordered = useMemo<Item[]>(() => {
     const order = theme.library.order;
     const pos = new Map(order.map((id, i) => [id, i] as const));
@@ -196,7 +196,7 @@ export function LibraryScreen() {
     filter === 'all' ||
     (filter === 'playlist' ? i.kind === 'liked' || i.kind === 'local' || i.kind === 'playlist' : i.kind === filter);
 
-  // Dòng phụ của từng mục: loại + số bài / người tạo
+  // Each item's subtitle: type + song count / creator
   const subtitleOf = (i: Item) => {
     if (i.kind === 'liked' || i.kind === 'local') return `${t('kind.playlist')} • ${t('col.songs', { n: Number(i.subtitle) || 0 })}`;
     if (i.kind === 'artist') return t('kind.artist');
@@ -218,14 +218,14 @@ export function LibraryScreen() {
     push({ type: 'collection', source: 'local', kind: 'playlist', id, title: name });
   };
 
-  // Nút "Đã tải": chỉ giữ Bài hát đã thích / playlist của mình có ít nhất một bài đã tải
-  // (album / playlist YouTube đã lưu và nghệ sĩ không có bài nào nằm trong máy nên ẩn đi)
-  // Offline: tự chỉ hiện bài đã tải (không đổi lựa chọn đã lưu của nút "Đã tải")
+  // "Downloaded" button: only keep Liked Songs / my playlists with at least one downloaded song
+  // (saved YouTube albums / playlists and artists have no songs on the device, so they're hidden)
+  // Offline: automatically show only downloaded songs (without changing the saved "Downloaded" choice)
   const offlineNow = useOffline();
   const onlyDl = useOnlyDownloaded() || offlineNow;
   const enter = useRotateEnter();
   useRenderProbe('Library', { theme, landscape, t, profile, pad, width, height, library, push, onlyDl });
-  useDownloads(); // tải xong / xoá bài thì vẽ lại, danh sách lọc theo trạng thái mới
+  useDownloads(); // redraw when a download finishes / a song is deleted, list filtered by the new state
   const hasDownloads = (i: Item) => {
     if (i.kind === 'liked') return getLikedTracks().some((x) => isDownloaded(x.id));
     if (i.kind === 'local') return getPlaylistTracks(i.id.replace(/^local:/, '')).some((x) => isDownloaded(x.id));
@@ -240,7 +240,7 @@ export function LibraryScreen() {
   }, [ordered, filter, query, sort, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = onlyDl ? baseItems.filter(hasDownloads) : baseItems;
 
-  // Chỉ cho kéo đổi thứ tự khi đang xem đủ danh sách theo thứ tự của mình
+  // Only allow drag reordering when viewing the full list in my order
   const reorderable = (filter === 'all' || filter === 'playlist') && query.trim() === '' && sort === 'recents' && !onlyDl;
 
   // Changing the layout builds the list again (each cell is measured anew), so for a moment it has no height and the
@@ -259,8 +259,8 @@ export function LibraryScreen() {
     setLibraryLayout(next);
   };
 
-  // Kéo đổi thứ tự khi đang lọc (vd chỉ Playlists): đặt lại thứ tự các mục đang hiện vào đúng các chỗ của chúng
-  // trong thứ tự chung, các mục bị ẩn (album, nghệ sĩ) giữ nguyên chỗ cũ
+  // Reordering while filtered (e.g. Playlists only): put the shown items back into their own slots
+  // in the overall order, hidden items (albums, artists) keep their old slots
   const reorderSubset = (raw: string[]) => {
     const ids = raw.filter((x) => x !== NEW_ID); // the New playlist tile is not part of the order
     const full = ordered.map((x) => x.id);
@@ -308,7 +308,7 @@ export function LibraryScreen() {
     </View>
   );
 
-  // ----- Các kiểu hiển thị -----
+  // ----- View styles -----
   const reducedMotion = useReducedMotion();
   // the New playlist tile ends the cover grids (direction A); list layouts keep the button under the list
   // every Default layout ends with the New playlist cell (07/12: the full-width button under the list didn't fit A)
@@ -319,14 +319,14 @@ export function LibraryScreen() {
     if (items.length === 0) {
       return <Text style={{ color: textSecondary, marginTop: 24 }}>{t(library.length <= 1 && filter === 'all' && !query.trim() ? 'lib.empty' : 'lib.noResults')}</Text>;
     }
-    // Bấm nhanh: mở mục. Giữ lâu: nhấc lên để kéo đổi thứ tự (onLongPress rỗng để thả tay sau khi kéo không bị tính là bấm)
+    // Quick tap: open the item. Long press: lift to drag-reorder (empty onLongPress so releasing after a drag doesn't count as a tap)
     const tap = (it: Item, node: React.ReactNode, kind: 'card' | 'row' = 'card') => (
       <Tap kind={kind} radius={12} onPress={() => open(it)} onLongPress={() => {}} delayLongPress={300}>
         {node}
       </Tap>
     );
 
-    // Mô tả lưới cho Reorderable (columns = 1 là dạng danh sách)
+    // Grid description for Reorderable (columns = 1 is the list view)
     let grid: { columns: number; cellWidth: number; gapX: number; gapY: number };
     let renderItem: (it: Item) => React.ReactNode;
 
@@ -459,7 +459,7 @@ export function LibraryScreen() {
     return (
       <View style={{ minHeight: holdH || undefined }} onLayout={(e) => (listH.current = e.nativeEvent.layout.height)}>
       <Reorderable
-        // Đổi kiểu hiển thị hoặc bề rộng thì dựng lại để đo chiều cao ô từ đầu
+        // Changing the view style or width rebuilds it to measure cell heights from scratch
         key={`${layout}:${Math.round(grid.cellWidth)}`}
         data={withNewTile ? [...items, NEW_ITEM] : items}
         enabled={reorderable}
@@ -655,9 +655,9 @@ export function LibraryScreen() {
   void toggleFilter;
   void underCover;
   void heroShadow;
-  // ================= Màn hình ngang =================
-  // Trái: thẻ hồ sơ (ảnh bìa làm nền, phủ kính mờ) với avatar, tên, #tag, người theo dõi; bên dưới là các mục
-  // (Hồ sơ, Playlist, Album, Nghệ sĩ) xếp dọc. Phải: nội dung của mục đang chọn. Mỗi bên cuộn riêng
+  // ================= Landscape =================
+  // Left: profile card (cover as background, frosted glass over it) with avatar, name, #tag; below it the sections
+  // (Profile, Playlists, Albums, Artists) stacked vertically. Right: the selected section's content. Each side scrolls on its own
   if (landscape) {
     // 10/12 (approved sideways mock): left = the same profile card as upright + the Profile / Playlists switch, in a
     // fixed column with a hairline; right = search row + the grid, each side scrolling on its own
@@ -703,7 +703,7 @@ export function LibraryScreen() {
     <View style={{ flex: 1 }}>
     <GlassScroll y={scrollY}>
     <ReorderableScrollView bounces scrollYOut={scrollY} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
-      {/* vừa xoay về dọc: trượt từ dưới lên vào chỗ (rotateEnter.ts) */}
+      {/* just rotated back to portrait: slide up into place (rotateEnter.ts) */}
       <Animated.View entering={enter(0, 'up')} style={{ width: '100%' }}>
         {/* Profile card (redesign 07/12): the cover fills the card; Edit profile, my QR code, Share profile. The old
             glass / Pop headers above stay in the file, unused, until the card has been tried on phones */}
@@ -733,7 +733,7 @@ export function LibraryScreen() {
         <View style={{ height: 12 }} />
         <>
         {listControls}
-        {/* Danh sách */}
+        {/* List */}
         <View style={{ paddingHorizontal: H_PAD, marginTop: 16 }}>
           {renderItems()}
         </View>
@@ -763,7 +763,7 @@ const styles = StyleSheet.create({
     position: 'absolute', right: 6, bottom: 6, width: 26, height: 26,
     backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center',
   },
-  // Cùng cỡ và kiểu với nút đổi ảnh bìa (coverBtn)
+  // Same size and style as the change cover button (coverBtn)
   penBtn: {
     width: 34, height: 34,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',

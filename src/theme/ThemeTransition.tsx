@@ -9,13 +9,13 @@ import { useScreenSize } from '../components/ScreenSize';
 const USE_NATIVE = Platform.OS !== 'web';
 const FADE_MS = 650;
 
-// Hiệu ứng riêng của từng bộ màu (Skia lỗi hoặc web thì mờ dần)
+// Each palette's own effect (Skia error or web: fade)
 const EFFECT_OF: Record<ThemePresetId, ThemeEffect> = {
   dark: 'ink', light: 'sun', green: 'leaves', ocean: 'ripple', sea: 'ripple', latte: 'coffee', snow: 'snow', sakura: 'sun', meteor: 'ink', starry: 'ink', aurora: 'ink',
   smoke: 'ink', cover: 'ink',
 };
 
-// Skia chỉ nạp trên iOS/Android (web chưa cài CanvasKit)
+// Skia only loads on iOS/Android (web has no CanvasKit)
 const effects = Platform.OS === 'web' ? null : (require('./effects/EffectOverlay') as typeof import('./effects/EffectOverlay'));
 
 type Point = { x: number; y: number };
@@ -34,14 +34,14 @@ type Shot = {
   origin: Point;
 };
 
-// Đổi bộ màu cho cả app:
-//  1. Chụp lại màn hình hiện tại, đặt ảnh chụp đè lên trên cùng
-//  2. Đổi theme ngay bên dưới (người dùng không thấy cú đổi vì ảnh chụp đang che)
-//  3. Gỡ ảnh chụp bằng hiệu ứng của bộ màu mới: Snow = băng giá lan ra + tuyết rơi, Green = lá bay;
-//     các bộ khác: ảnh chụp mờ dần. Hiệu ứng bắt đầu từ chỗ ngón tay bấm (origin)
-// Lớp hiệu ứng không chặn ngón tay, nên đang chuyển vẫn bấm / đổi tab bình thường.
-// Nạp ảnh chụp màn hình vào Skia. view-shot có khi trả đường dẫn không có "file://" (Skia cần có),
-// nên thử lần lượt: đường dẫn đã chuẩn hoá → đọc file thành base64
+// Change the palette for the whole app:
+//  1. Snapshot the current screen, put the snapshot on top
+//  2. Change the theme right underneath (the user doesn't see the switch, the snapshot covers it)
+//  3. Remove the snapshot with the new palette's effect: Snow = spreading frost + snowfall, Green = flying leaves;
+//     other sets: the snapshot fades. The effect starts where the finger tapped (origin)
+// The effect layer doesn't block touches, so taps / tab changes still work during the transition.
+// Load the screenshot into Skia. view-shot sometimes returns a path without "file://" (Skia needs it),
+// so try in order: normalized path → read the file as base64
 async function loadSkiaImage(uri: string) {
   const { Skia } = require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia');
   const fileUri = uri.startsWith('file://') ? uri : `file://${uri}`;
@@ -67,9 +67,9 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
   const { width, height } = useScreenSize();
   const root = useRef<React.ElementRef<typeof View>>(null);
   const [shot, setShot] = useState<Shot | null>(null);
-  const [holdImage, setHoldImage] = useState(true); // ảnh chụp kiểu thường che màn hình trong lúc chờ đổi theme
+  const [holdImage, setHoldImage] = useState(true); // plain snapshot covers the screen while waiting for the theme change
   const pending = useRef<ThemePresetId | null>(null);
-  const pendingFollow = useRef(false); // bộ mới được chọn qua thẻ "Theo hệ thống"
+  const pendingFollow = useRef(false); // the new set was chosen via the "Follow system" card
   const switched = useRef(false);
   const fade = useRef(new Animated.Value(1)).current;
   const progress = useSharedValue(0);
@@ -87,7 +87,7 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
   const applyPreset = useCallback(
     (id: ThemePresetId) => {
       switched.current = true;
-      // đo cả app vẽ lại theo theme mới mất bao lâu (log 13/11: đổi theme → luồng JS đứng 5–9 giây, chưa rõ phần nào)
+      // measure how long the whole app takes to redraw in the new theme (log: theme change → JS thread stuck 5–9 s, unclear which part)
       const t0 = Date.now();
       setPreset(id, pendingFollow.current);
       requestAnimationFrame(() => {
@@ -102,21 +102,21 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
     async (id: ThemePresetId, origin?: Point, followSystem = false) => {
       const t = themeRef.current;
       if (pending.current) return;
-      // Cùng bộ màu (ví dụ đang Dark, bấm "Theo hệ thống" khi điện thoại cũng đang tối): chỉ đổi cờ, không cần hiệu ứng
+      // Same palette (e.g. on Dark, tapping "Follow system" while the phone is also dark): just flip the flag, no effect needed
       if (id === t.preset) {
         if (followSystem !== t.followSystem) setPreset(id, followSystem);
         return;
       }
       pendingFollow.current = followSystem;
-      // Nền video: ảnh chụp thường ra đen ở phần video, nên đổi thẳng (nền vẫn là video nên không thấy giật)
+      // Video background: a plain snapshot comes out black where the video is, so switch directly (still a video, no visible jump)
       const canShot = Platform.OS !== 'web' && !(t.background.type === 'video' && t.background.uri);
       if (!canShot) return setPreset(id, followSystem);
       pending.current = id;
       switched.current = false;
       try {
         const { captureRef } = require('react-native-view-shot') as typeof import('react-native-view-shot');
-        // Player đang đóng: gỡ tạm khỏi khung hình rồi mới chụp (log 13/11: đổi sang Trời sao trong Theme Studio làm app đơ 7–9 giây
-        // ngay lúc chụp; player đĩa than ẩn bên dưới có ảnh to, khói Skia và kính mờ)
+        // Player closed: temporarily remove it from the frame before snapshotting (log: switching to Starry in Theme Studio froze the app 7–9 s
+        // right at the snapshot; the hidden vinyl player underneath has a big image, Skia smoke and frosted glass)
         const { playerShotHide, playerProgress } = require('../components/PlayerTransition') as typeof import('../components/PlayerTransition');
         const hide = playerProgress.value < 0.003;
         if (hide) {
@@ -133,7 +133,7 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
         const { log } = require('../data/applog') as typeof import('../data/applog');
         log('jank', `theme change: screenshot ${Date.now() - t0}ms`);
 
-        // Bộ có hiệu ứng riêng: nạp ảnh chụp vào Skia để shader "xoá" dần
+        // Set with its own effect: load the snapshot into Skia so the shader "wipes" it away
         let effect: ThemeEffect | null = EFFECT_OF[id];
         let image: Shot['image'] = null;
         if (effect && effects && !effects.effectReady(effect)) {
@@ -152,7 +152,7 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
         progress.value = 0;
         setHoldImage(true);
         setShot({ uri, effect, image, origin: origin ?? { x: width / 2, y: height / 2 } });
-        // Lưới an toàn: quá 1,5 giây mà theme vẫn chưa đổi (ảnh chụp không hiện được...) thì đổi thẳng và gỡ ảnh chụp
+        // Safety net: if after 1.5 s the theme still hasn't changed (snapshot failed to show...), switch directly and remove the snapshot
         setTimeout(() => {
           if (pending.current !== id || switched.current) return;
           applyPreset(id);
@@ -167,18 +167,18 @@ export function ThemeTransition({ children }: { children: React.ReactNode }) {
     [setPreset, applyPreset, finish, fade, progress, width, height]
   );
 
-  // Ảnh chụp đã hiện lên trên cùng (chờ thêm một khung hình cho chắc): lúc này mới đổi theme bên dưới
+  // The snapshot is on top (wait one more frame to be sure): now change the theme underneath
   const onShotShown = () => {
     const id = pending.current;
     if (id) requestAnimationFrame(() => applyPreset(id));
   };
 
-  // Theme mới đã vẽ xong bên dưới: chạy hiệu ứng gỡ ảnh chụp
+  // New theme finished drawing underneath: run the snapshot removal effect
   useEffect(() => {
     if (!shot || !pending.current || theme.preset !== pending.current) return;
     const raf = requestAnimationFrame(() => {
       if (shot.effect && effects) {
-        // Lớp Skia (đã vẽ sẵn ảnh chụp ở progress 0) thay chỗ ảnh chụp thường, rồi chạy hiệu ứng
+        // The Skia layer (already drawn with the snapshot at progress 0) replaces the plain snapshot, then the effect runs
         setHoldImage(false);
         progress.value = withTiming(1, { duration: effects.EFFECT_MS[shot.effect], easing: REasing.linear }, (done) => {
           if (done) runOnJS(finish)();

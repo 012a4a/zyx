@@ -31,19 +31,19 @@ let POP = false;
 const PAD = 16;
 const SHOW_WHY = false;
 const ROW_H = 60;
-const PAGE = 40; // số bài chờ dựng mỗi lần // mỗi bài trong hàng đợi cao đúng chừng này (ảnh 48 + đệm 6 trên dưới)
+const PAGE = 40; // songs to build each time // each queue row is exactly this tall (image 48 + 6 padding top and bottom)
 
-// Lò xo mềm, không nảy quá đà: mở / kéo lên xem hết / thả về đều trượt êm
+// Soft spring without overshoot: open / pull up to see all / release all slide smoothly
 const SPRING = { damping: 32, stiffness: 210, mass: 1, overshootClamping: true };
 
-// Tấm "Hàng đợi" trượt lên từ dưới trong màn hình player (giống Spotify).
-//  - Mở ra: chỉ cao nửa màn hình. Vuốt lên để xem hết, vuốt xuống để thu lại / đóng
-//  - Nền kính trong suốt hơi mờ, vẫn nhìn thấy player phía sau
-//  - Bấm một bài: phát bài đó. Nhấn giữ rồi kéo: đổi thứ tự. Nút ✕: bỏ khỏi hàng đợi. Bấm ra ngoài: đóng
-// Toàn bộ chuyển động chạy trên UI thread (Reanimated + Gesture Handler) nên ngón tay kéo tới đâu tấm theo tới đó, không khựng.
-// Tấm được dựng sẵn ngay từ đầu (nằm dưới đáy, ẩn) nên bấm mở là danh sách đã có, không bị hiện khung trống rồi mới hiện bài.
-// inModal: hiện trong cửa sổ riêng (Modal) luôn nằm trên cùng. Dùng ở player ngang: hai trang sách nghiêng 3D không đè lên
-// được nên khỏi phải duỗi phẳng chúng khi mở hàng chờ (ảnh bìa và lời đứng yên)
+// The "Queue" sheet slides up from the bottom of the player screen (like Spotify).
+//  - Opening: only half the screen tall. Swipe up to see everything, swipe down to shrink / close
+//  - Translucent frosted glass background, the player still visible behind
+//  - Tap a song: play it. Long-press then drag: reorder. ✕ button: remove from queue. Tap outside: close
+// All motion runs on the UI thread (Reanimated + Gesture Handler) so the sheet follows the finger exactly, no hitches.
+// The sheet is built up front (hidden at the bottom) so opening shows the list right away, no empty frame first.
+// inModal: shown in its own window (Modal) always on top. Used in the landscape player: the two 3D-tilted pages can't cover it
+// so they don't need flattening when the queue opens (cover and lyrics stay put)
 export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; onClose: () => void; inModal?: boolean }) {
   const { theme } = useTheme();
   const t = useT();
@@ -55,8 +55,8 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   SOFT = POP ? theme.colors.textSecondary : 'rgba(255,255,255,0.6)';
 
   const [box, setBox] = useState({ width: 0, height: 0 });
-  // Tấm luôn cao gần hết màn hình, chỉ trượt lên xuống:
-  //  y = 0 → mở hết, y = HALF → mở một nửa, y = CLOSED → đóng (nằm dưới đáy)
+  // The sheet is always nearly full-screen tall, it only slides up and down:
+  //  y = 0 → fully open, y = HALF → half open, y = CLOSED → closed (below the bottom)
   const sheetH = Math.max(0, box.height - insets.top - 12);
   const CLOSED = sheetH + 40;
   const HALF = Math.max(0, sheetH - Math.round(box.height * 0.5));
@@ -65,17 +65,17 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   const half = useSharedValue(HALF);
   const closed = useSharedValue(CLOSED);
   const isFull = useSharedValue(false);
-  const [full, setFull] = useState(false); // chỉ dùng để bật cuộn danh sách khi đã mở hết
-  const listY = useSharedValue(0); // vị trí cuộn của danh sách (0 = đang ở trên cùng)
-  // Dựng sẵn tấm sau khi player đã mở xong (dựng ngay lúc mở player sẽ làm hiệu ứng phóng to bị khựng).
-  // Bấm Queue trước lúc đó thì dựng luôn
+  const [full, setFull] = useState(false); // only used to enable list scrolling once fully open
+  const listY = useSharedValue(0); // list scroll position (0 = at the top)
+  // Build the sheet after the player has finished opening (building it as the player opens makes the zoom stutter).
+  // If Queue is tapped before then, build right away
   const [armed, setArmed] = useState(visible);
   useEffect(() => {
     if (visible) return setArmed(true);
     const id = setTimeout(() => setArmed(true), 900);
     return () => clearTimeout(id);
   }, [visible]);
-  // Tấm đang mở (hoặc đang trượt): danh sách chờ chỉ cập nhật khi tấm mở
+  // Sheet open (or sliding): the queue list only updates while the sheet is open
   const [glass, setGlass] = useState(visible);
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
     closed.value = CLOSED;
   }, [HALF, CLOSED]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Mở: từ đáy trượt lên nửa màn hình. Đóng: trượt hẳn xuống
+  // Open: slide up from the bottom to half the screen. Close: slide all the way down
   useEffect(() => {
     if (!sheetH) return;
     if (visible) {
@@ -106,7 +106,7 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
 
   const enableScrollLater = () => setTimeout(() => setFull(true), 280);
 
-  // Kéo tấm (chạy trên UI thread). Thả ra: dạt về vị trí gần nhất, tính cả đà vuốt
+  // Drag the sheet (on the UI thread). Release: snap to the nearest position, including swipe momentum
   const start = useSharedValue(0);
   const onBegin = () => {
     'worklet';
@@ -115,7 +115,7 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   const onUpdate = (e: { translationY: number }) => {
     'worklet';
     const v = start.value + e.translationY;
-    // Kéo quá mức mở hết thì chỉ nhích nhẹ (cảm giác dây chun)
+    // Pulling past fully open only nudges a little (rubber-band feel)
     y.value = v < 0 ? v * 0.2 : v;
   };
   const onDeactivate = (e: { translationY: number; velocityY: number }) => {
@@ -130,23 +130,23 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
     const toFull = p < h / 2;
     isFull.value = toFull;
     y.value = withSpring(toFull ? 0 : h, { ...SPRING, velocity: e.velocityY });
-    // Mở hết rồi mới cho cuộn danh sách (bật giữa chừng làm danh sách vẽ lại khi đang trượt → khựng)
+    // Only allow list scrolling once fully open (enabling it midway redraws the list while sliding → hitch)
     if (!toFull) scheduleOnRN(setFull, false);
     else scheduleOnRN(enableScrollLater);
   };
 
-  // Thanh trên cùng: lúc nào cũng kéo được
+  // Top bar: always draggable
   const headerPan = usePanGesture({ activeOffsetY: [-6, 6], onBegin, onUpdate, onDeactivate });
-  // Cả tấm:
-  //  - đang mở một nửa: vuốt dọc ở đâu cũng là kéo tấm
-  //  - đang mở hết: danh sách đang ở trên cùng mà vuốt xuống → kéo tấm xuống (thu lại / đóng),
-  //    còn lại (vuốt lên, hoặc danh sách đang cuộn giữa chừng) là cuộn danh sách như thường
-  //  - giữ lâu một bài (đổi thứ tự) hoặc vuốt ngang thì tấm đứng yên
+  // The whole sheet:
+  //  - half open: a vertical swipe anywhere drags the sheet
+  //  - fully open: list at the top and swiping down → drags the sheet down (shrink / close),
+  //    otherwise (swiping up, or list scrolled midway) scrolls the list normally
+  //  - long-pressing a song (reorder) or swiping sideways keeps the sheet still
   const sx = useSharedValue(0);
   const sy = useSharedValue(0);
   const reordering = useSharedValue(false);
-  // Cử chỉ cuộn của danh sách: cho chạy song song với việc kéo tấm. Trước đây việc cuộn (của iOS) hay giành mất cử chỉ
-  // khi đang mở hết mà vuốt xuống ở đầu danh sách → tấm không chịu đi xuống
+  // The list's scroll gesture runs alongside dragging the sheet. Before, (iOS) scrolling often took the gesture
+  // when fully open and swiping down at the list top → the sheet wouldn't go down
   const listNative = useNativeGesture({ delaysChildPressedState: false });
   const bodyPan = usePanGesture({
     manualActivation: true,
@@ -163,7 +163,7 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
       const dx = tt.absoluteX - sx.value;
       const dy = tt.absoluteY - sy.value;
       if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy)) return GestureStateManager.fail(e.handlerTag);
-      // Đang nhấc một bài lên để đổi thứ tự: để yên cho việc kéo bài
+      // A song is lifted for reordering: leave it to the song drag
       if (reordering.value) return GestureStateManager.fail(e.handlerTag);
       const atTop = isFull.value && listY.value <= 1;
       if (Math.abs(dy) < (atTop ? 5 : 8)) return;
@@ -179,9 +179,9 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: interpolate(y.value, [0, Math.max(1, half.value), closed.value], [0.35, 0.18, 0], 'clamp'),
   }));
-  // Chỉ dựng một phần danh sách chờ (mỗi bài là một ô kéo thả, khá nặng): phát cả playlist 200 bài
-  // mà dựng hết thì luồng JS bận vài giây, làm khựng cả hiệu ứng đóng / mở player.
-  // Bài phía sau vẫn nằm trong hàng chờ, bấm "Hiện thêm" để xem tiếp
+  // Only build part of the queue (each song is a drag-and-drop cell, fairly heavy): playing a 200-song playlist
+  // and building all of it keeps the JS thread busy for seconds, stuttering the player open / close.
+  // Later songs are still in the queue, tap "Show more" to see them
   const [limit, setLimit] = useState(PAGE);
   const allNext = queue.length - index - 1;
   const upNext = useMemo(() => queue.slice(index + 1, index + 1 + limit).map((q) => ({ id: q.qid, item: q })), [queue, index, limit]);
@@ -229,18 +229,18 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
   if (inModal && !visible && !glass) return null;
 
   const body = (
-    // zIndex cao: màn player ngang có hai "trang sách" nghiêng 3D chồm ra phía trước, không nâng lên thì chúng đè lên hàng chờ
+    // High zIndex: the landscape player has two 3D-tilted "book pages" leaning forward; without raising it they cover the queue
     <View style={[StyleSheet.absoluteFill, { zIndex: 500, elevation: 50 }]} pointerEvents={visible ? 'auto' : 'none'} onLayout={(e) => setBox(e.nativeEvent.layout)}>
-      {/* Phủ tối rất nhẹ phía sau, bấm vào để đóng */}
+      {/* Very light dark overlay behind, tap to close */}
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, backdropStyle]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
       </Animated.View>
 
       <GestureDetector gesture={bodyPan}>
       <Animated.View style={[styles.sheet, { height: sheetH, width: Math.min(box.width - 16, 520) }, sheetStyle]}>
-        {/* Kính trong suốt, mờ nhẹ phần player phía sau */}
+        {/* Clear glass, slightly blurring the player behind */}
         <FrostFill radius={32} wash={0.72} dark={!POP} /> {/* 11/12 (Tyson): frosted (was glass) */}
-        {/* Thanh trên: kéo lên / xuống */}
+        {/* Top bar: drag up / down */}
         <GestureDetector gesture={headerPan}>
         <View collapsable={false} style={{ paddingHorizontal: PAD, paddingBottom: 8 }}>
           <View style={[styles.grab, POP && { backgroundColor: SOFT }]} />
@@ -271,8 +271,8 @@ export function QueueSheet({ visible, onClose, inModal }: { visible: boolean; on
               {t(autoplay ? 'queue.endAuto' : 'queue.end')}
             </Text>
           )}
-          {/* Danh sách dựng sẵn từ trước (lúc tấm còn ẩn) và luôn giữ nguyên: mở tấm chỉ việc trượt lên,
-              không phải dựng hay hiện lại danh sách giữa lúc đang trượt → hết giật */}
+          {/* The list is built ahead (while the sheet is hidden) and always kept: opening just slides it up,
+              no building or re-showing the list mid-slide → no more jank */}
           {listW > 0 && upNext.length > 0 && (
             <Reorderable
               key={`${Math.round(listW)}`}

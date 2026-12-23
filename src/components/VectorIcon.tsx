@@ -1,22 +1,22 @@
 import React, { useMemo } from 'react';
 import { Image, Platform, View } from 'react-native';
 
-// Biểu tượng vẽ bằng Skia nhưng hiện ra như một ẢNH thường (vẽ một lần ra ảnh PNG, nhớ lại để dùng tiếp).
-// Lý do: khung vẽ Skia (<Canvas>) là lớp đồ hoạ riêng của GPU — lúc màn player được "chụp thành ảnh" để phóng to / thu nhỏ
-// cho mượt (shouldRasterizeIOS), các khung Skia KHÔNG được chụp vào → nút phát, tua, lặp, lời bài hát biến mất
-// suốt lúc mở player. Ảnh thường thì được chụp bình thường, nhìn y hệt bản Skia.
+// Icons drawn with Skia but shown as a plain IMAGE (drawn once to PNG, remembered for reuse).
+// Why: a Skia canvas (<Canvas>) is its own GPU layer — when the player screen is "snapshotted" to zoom in / out
+// smoothly (shouldRasterizeIOS), Skia canvases are NOT captured → play, seek, repeat, lyrics buttons vanish
+// while the player opens. Plain images are captured normally and look identical to Skia.
 const skia = Platform.OS === 'web' ? null : (require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia'));
 
-// clear: vẽ bằng "tẩy" (đục lỗ trong suốt) — ví dụ nốt nhạc khoét trong hình đặc
+// clear: draw with an "eraser" (punch a transparent hole) — e.g. a note cut out of a solid shape
 export type VectorOp =
-  | { d: string; fill?: boolean; stroke?: number; round?: boolean; clear?: boolean } // round: nối / đầu nét bo tròn
-  | { circle: [number, number, number]; stroke?: number; clear?: boolean }; // stroke: vòng tròn rỗng thay vì đặc
+  | { d: string; fill?: boolean; stroke?: number; round?: boolean; clear?: boolean } // round: rounded joins / caps
+  | { circle: [number, number, number]; stroke?: number; clear?: boolean }; // stroke: hollow ring instead of solid
 
 const cache = new Map<string, string>();
 
-// Vẽ biểu tượng bằng màu TRẮNG ĐẶC một lần cho mỗi (hình, cỡ); màu thật được nhuộm lúc hiện (Image tintColor) và độ trong
-// đặt bằng opacity. Trước đây mỗi màu vẽ + nén PNG riêng trên luồng JS: đổi theme (màu nhấn đổi) là mọi biểu tượng vẽ lại cùng
-// lúc → luồng JS đứng lâu. Vẽ màu đặc cũng giữ được nét liền mạch ở chỗ các nét chồng nhau
+// Draw the icon in SOLID WHITE once per (shape, size); the real color is tinted at display (Image tintColor) and transparency
+// set with opacity. Before, each color was drawn + PNG-encoded on the JS thread: a theme change (new accent) redrew every icon at
+// once → JS thread stalled. Solid drawing also keeps overlapping strokes seamless
 function render(ops: VectorOp[], box: number, px: number): string | null {
   if (!skia) return null;
   const key = `${px}|${box}|${JSON.stringify(ops)}`;
@@ -69,11 +69,11 @@ function render(ops: VectorOp[], box: number, px: number): string | null {
   }
 }
 
-// ops tính theo hệ toạ độ box × box (mặc định = size), hiện ra đúng size × size điểm
+// ops are in a box × box coordinate system (default = size), shown at exactly size × size points
 export function VectorIcon({ ops, size, color, box = size, fallback }: { ops: VectorOp[]; size: number; color: string; box?: number; fallback?: React.ReactNode }) {
   const scale = Platform.OS === 'web' ? 1 : Math.min(3, Math.max(2, Math.ceil((require('react-native').PixelRatio as typeof import('react-native').PixelRatio).get())));
   const uri = useMemo(() => render(ops, box, Math.round(size * scale)), [ops, box, size, scale]);
-  // màu → (màu đặc, độ trong)
+  // color → (solid color, opacity)
   const tint = useMemo(() => {
     if (!skia) return { c: color, a: 1 };
     const f = skia.Skia.Color(color);

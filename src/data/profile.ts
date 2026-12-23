@@ -36,15 +36,15 @@ export function useProfile(): Profile {
 }
 
 // ---------------------------------------------------------------------------
-// Chọn ảnh rồi chép vào thư mục riêng của app (để xoá ảnh gốc trong Photos thì profile vẫn còn)
+// Pick an image and copy it into the app's own folder (so deleting the original in Photos keeps the profile)
 // ---------------------------------------------------------------------------
 type PickResult = 'ok' | 'canceled' | 'denied' | 'failed';
-// Ảnh bìa vừa chọn, chờ người dùng cắt trên màn hình cắt
+// Cover image just picked, waiting for the user to crop it on the crop screen
 export type PickedImage = { uri: string; width: number; height: number };
 export type CropRect = { originX: number; originY: number; width: number; height: number };
 
-// Avatar: dùng khung cắt vuông của hệ thống rồi lưu luôn.
-// Ảnh bìa: không cắt ở đây, trả ảnh về (onCover) để mở màn hình cắt riêng của app (iOS chỉ cắt được hình vuông).
+// Avatar: use the system square crop and save right away.
+// Cover: not cropped here, the image is returned (onCover) to open the app's own crop screen (iOS only crops squares).
 export async function pickProfileImage(
   slot: ImageSlot,
   source: 'library' | 'camera',
@@ -78,7 +78,7 @@ export async function pickProfileImage(
   }
 }
 
-// Cắt ảnh bìa theo vùng người dùng chọn, thu nhỏ còn tối đa 1600px chiều ngang cho nhẹ, rồi lưu
+// Crop the cover to the user's chosen area, shrink to at most 1600px wide to keep it light, then save
 export async function saveCroppedCover(img: PickedImage, rect: CropRect): Promise<PickResult> {
   try {
     let uri = img.uri;
@@ -107,12 +107,12 @@ export function removeProfileImage(slot: ImageSlot) {
 }
 
 async function saveImage(slot: ImageSlot, src: string): Promise<string> {
-  if (Platform.OS === 'web') return src; // web: dùng thẳng link tạm
+  if (Platform.OS === 'web') return src; // web: use the temporary link directly
   const { Directory, File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
   const dir = new Directory(Paths.document, 'profile');
   if (!dir.exists) dir.create({ intermediates: true });
   const ext = (src.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
-  // Tên mới mỗi lần đổi ảnh, để ảnh hiển thị không bị dính bộ nhớ đệm của ảnh cũ
+  // New name on each image change, so the shown image isn't stuck on the old cached one
   const dest = new File(dir, `${slot}-${Date.now()}.${ext}`);
   new File(src).copySync(dest);
   const old = getProfile()[slot];
@@ -130,12 +130,12 @@ function deleteFile(uri: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Đo độ sáng ảnh bìa ở vùng có chữ (tên, #tag, chữ "Hồ sơ"): nền tối → chữ trắng, nền sáng → chữ đậm.
-// Cách làm: cắt đúng vùng sau chữ, thu nhỏ còn 32px cho nhẹ, rồi dùng Skia đọc màu từng điểm ảnh và tính độ sáng trung bình.
+// Measure the cover brightness behind the text (name, #tag, "Profile"): dark background → white text, light → dark text.
+// How: crop exactly the area behind the text, shrink to 32px to keep it light, read each pixel with Skia and average the brightness.
 // ---------------------------------------------------------------------------
-// Vùng chữ nằm trên ảnh bìa (tính theo tỉ lệ khung ảnh bìa): bên phải avatar, khoảng giữa chiều cao
+// Text area on the cover (as fractions of the cover frame): right of the avatar, around the middle height
 const TEXT_REGION = { x: 0.3, y: 0.14, w: 0.7, h: 0.28 };
-// Độ sáng (0..1) từ ngưỡng này trở lên thì coi là ảnh sáng. Để hơi cao vì chữ trắng có bóng đổ nên vẫn đọc được trên nền trung tính
+// Brightness (0..1) at or above this counts as a light image. A bit high since white text has a drop shadow and stays readable on neutral backgrounds
 const LIGHT_THRESHOLD = 0.6;
 
 async function measureCoverTone(uri: string): Promise<CoverTone | undefined> {
@@ -163,7 +163,7 @@ async function measureCoverTone(uri: string): Promise<CoverTone | undefined> {
     deleteFile(out.uri);
     if (!px || px.length < 4) return undefined;
 
-    // Độ sáng cảm nhận (relative luminance, theo chuẩn sRGB), lấy trung bình mọi điểm ảnh
+    // Perceived brightness (relative luminance, sRGB), averaged over every pixel
     const lin = (c: number) => {
       const v = c / 255;
       return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -174,7 +174,7 @@ async function measureCoverTone(uri: string): Promise<CoverTone | undefined> {
       sum += 0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]);
       n++;
     }
-    // Đổi về thang "mắt nhìn" (gần tuyến tính với cảm giác sáng/tối) rồi so ngưỡng
+    // Convert to a "perceptual" scale (close to linear with how bright it feels) then compare to the threshold
     const perceived = Math.pow(sum / n, 1 / 2.2);
     return perceived >= LIGHT_THRESHOLD ? 'light' : 'dark';
   } catch (e) {
@@ -183,7 +183,7 @@ async function measureCoverTone(uri: string): Promise<CoverTone | undefined> {
   }
 }
 
-// Ảnh bìa đặt từ bản cũ (chưa có coverTone): đo bù một lần
+// Cover set by an old version (no coverTone yet): measure once to catch up
 export async function ensureCoverTone() {
   const p = getProfile();
   if (!p.cover || p.coverTone) return;

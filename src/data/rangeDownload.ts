@@ -1,6 +1,6 @@
-// Tải một file nhạc của YouTube về máy theo TỪNG KHÚC (mỗi lần ~1,5 MB, gửi kèm "Range: bytes=a-b").
-// Lý do: máy chủ nhạc của YouTube (googlevideo) trả lỗi 403 khi xin cả file trong một lần (Nhật ký: "[download] … status 403"),
-// nhưng cho xin từng khúc — đúng cách trình phát nhạc vẫn làm, nên nghe online thì được mà bấm "Tải về" thì lỗi.
+// Download a YouTube audio file IN CHUNKS (~1.5 MB each, sent with "Range: bytes=a-b").
+// Why: YouTube's media server (googlevideo) returns 403 when asked for the whole file at once (Log: "[download] … status 403"),
+// but allows chunk requests — exactly what the player does, so streaming worked while "Download" failed.
 import type { File as FsFile } from 'expo-file-system';
 
 const CHUNK = 1_500_000;
@@ -17,7 +17,7 @@ async function fetchRange(url: string, start: number, end: number): Promise<Resp
     try {
       const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, signal: ctrl.signal });
       if (r.status === 206 || r.status === 200) return r;
-      // 403 / 410: link hết hạn hoặc bị từ chối → thử lại cũng vô ích, báo lên để lấy link mới
+      // 403 / 410: link expired or refused → retrying is useless, report it so a new link is fetched
       if (r.status === 403 || r.status === 410) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
       last = new Error(`HTTP ${r.status}`);
     } catch (e) {
@@ -31,7 +31,7 @@ async function fetchRange(url: string, start: number, end: number): Promise<Resp
   throw last instanceof Error ? last : new Error(String(last));
 }
 
-// Ghi url vào file target. Trả về số byte đã ghi. Lỗi thì xoá file dở dang và ném lỗi
+// Write url into the target file. Returns bytes written. On error, delete the partial file and throw
 // onProgress(done, total): after every chunk (total is 0 until the server says the size)
 export async function rangeDownload(url: string, target: FsFile, onProgress?: (done: number, total: number) => void): Promise<number> {
   const { FileMode } = fs();
@@ -54,7 +54,7 @@ export async function rangeDownload(url: string, target: FsFile, onProgress?: (d
       await h.writeBytes(buf);
       start += buf.length;
       onProgress?.(start, Number.isFinite(total) ? total : 0);
-      if (r.status === 200) break; // máy chủ gửi cả file trong một lần
+      if (r.status === 200) break; // server sent the whole file at once
     }
   } catch (e) {
     try {

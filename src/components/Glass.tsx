@@ -21,18 +21,18 @@ const LensMod: typeof import('./glass/Lens') | null = Platform.OS === 'web' ? nu
 const Lens = LensMod?.Lens ?? null;
 import type { Track } from '../data/mock';
 
-// Lớp kính mờ (frosted) phủ kín khung chứa nó, đặt làm con đầu tiên của dock, mini player, popup...
-// Gồm: làm mờ phần phía sau (độ mờ chỉnh trong Theme Studio) + lớp màu theo theme + viền mảnh.
-// Độ mờ = 0 thì thành nền đặc theo theme.
-// Android: expo-blur mặc định chỉ phủ màu trong suốt (làm mờ thật trên Android rất tốn máy), nhìn vẫn như kính nhạt.
-// solid: độ đậm tối thiểu của lớp màu (0..1). Dock dùng mức cao để luôn rõ ràng như thanh tab của Apple Music
-// slab: kiểu "tấm kính" của Apple Music: lớp màu mỏng hơn để thấy rõ phần mờ phía sau, thêm vệt sáng ở mép trên
-// và viền sáng mảnh như cạnh kính bắt sáng, nên trông như một tấm kính thật đặt nổi trên nền
-// Mức kính dùng chung cả app (thanh "Độ mờ kính" trong Theme Studio, 0..100):
-//  0   = gần như trong suốt: nhìn rõ nền phía sau (trời sao, ảnh...), chỉ phủ một lớp màu rất mỏng
-//  100 = kính mờ đục: làm nhoè mạnh, lớp màu dày
-// (Trước đây kéo về 0 lại thành nền đặc, ngược với cảm giác "trong suốt")
-// level: 0..1. intensity: độ nhoè cho BlurView. alpha(min, max): độ đậm lớp phủ theo mức kính
+// Frosted glass layer filling its container, placed as the first child of the dock, mini player, popups...
+// Made of: blur of what's behind (strength set in Theme Studio) + a theme tint + a thin border.
+// Blur = 0 makes it a solid theme background.
+// Android: expo-blur by default only lays a translucent tint (real blur on Android is very expensive), still looks like light glass.
+// solid: minimum tint strength (0..1). The dock uses a high value to stay crisp like Apple Music's tab bar
+// slab: Apple Music "glass slab" style: thinner tint to show the blur behind, plus a highlight on the top edge
+// and a thin bright rim like a glass edge catching light, so it looks like a real glass slab floating over the background
+// Glass level shared across the app (the "Glass blur" slider in Theme Studio, 0..100):
+//  0   = nearly transparent: the background behind is clearly visible (starry sky, image...), only a very thin tint
+//  100 = frosted opaque glass: strong blur, thick tint
+// (Before, dragging to 0 turned it solid, the opposite of "transparent")
+// level: 0..1. intensity: BlurView blur amount. alpha(min, max): tint strength by glass level
 export function useGlass() {
   const { theme } = useTheme();
   const level = Math.max(0, Math.min(1, theme.glass.blur / 100));
@@ -43,8 +43,8 @@ export function useGlass() {
   };
 }
 
-// Liquid Glass thật của iOS (iOS 26 trở lên, cần bản app có module expo-glass-effect).
-// Không có (Android, iOS cũ, bản app cũ chưa build lại) thì dùng kính tự vẽ bên dưới.
+// Real iOS Liquid Glass (iOS 26 and up, needs an app build with the expo-glass-effect module).
+// Without it (Android, old iOS, old app build not rebuilt) use the self-drawn glass below.
 type LGModule = typeof import('expo-glass-effect');
 const LG: LGModule | null = (() => {
   if (Platform.OS !== 'ios') return null;
@@ -58,11 +58,11 @@ const LG: LGModule | null = (() => {
 export const hasLiquidGlass = !!LG;
 // the raw module, for Glass Lab experiments only (null when real Liquid Glass is not available)
 
-// ---------------- Liquid Glass chỉ dùng ở dock + mini player ----------------
-// 4 lần sửa (2544d2d, 32c715e, 319da56, 43636ed) không giữ được Liquid Glass trong các vùng hay bị ẩn / làm mờ (tab, trang mở chồng,
-// player): log cho thấy JS đã bật kính đúng lúc nhưng iOS không vẽ. Apple (diễn đàn dev): kính từng ở trong view cha mờ thì không
-// vẽ lại, lỗi này không xảy ra với kính làm mờ kiểu cũ (UIBlurEffect). Dock và mini player luôn hiện nên chưa lần nào mất kính.
-// → Mọi tấm kính nằm trong GlassInside dùng kính tự vẽ (BlurView + lớp màu + viền sáng); ngoài GlassInside vẫn là Liquid Glass thật
+// ---------------- Liquid Glass only on the dock + mini player ----------------
+// 4 fixes (2544d2d, 32c715e, 319da56, 43636ed) couldn't keep Liquid Glass in areas often hidden / faded (tabs, stacked pages,
+// player): the log showed JS enabling the glass at the right time but iOS not drawing it. Apple (dev forums): glass that was inside a faded parent
+// doesn't redraw; this doesn't happen with the old blur (UIBlurEffect). The dock and mini player are always shown so they never lost the glass.
+// → Every glass inside GlassInside uses self-drawn glass (BlurView + tint + bright rim); outside GlassInside it's still real Liquid Glass
 const GlassInsideCtx = createContext(false);
 export function GlassInside({ children }: { children: React.ReactNode }) {
   return <GlassInsideCtx.Provider value>{children}</GlassInsideCtx.Provider>;
@@ -73,7 +73,7 @@ export function NoLens({ children }: { children: React.ReactNode }) {
   return <NoLensCtx.Provider value>{children}</NoLensCtx.Provider>;
 }
 
-// Ba loại kính (Theme Studio): Trong / Mờ / Khói. Thanh "Độ mờ kính" chỉnh độ đậm bên trong loại đó
+// Three glass types (Theme Studio): Clear / Frosted / Smoke. The "Glass blur" slider sets the strength within that type
 // Frosted (frost): the system's thick blur material, like the glass Tyson sees in the iOS app switcher — heavy blur,
 // darkened + lightly tinted with the theme colour, a thin light rim, no reflection or refraction. Not Liquid Glass
 // 27/11: the old self-drawn 'frost' was removed; 'frost' (Frosted) now uses the system thick-blur material that used to be
@@ -81,8 +81,8 @@ export function NoLens({ children }: { children: React.ReactNode }) {
 // 27/11: 'smoke' was removed too; saved 'smoke' themes are migrated to 'frost' in ThemeProvider.
 export type { GlassMaterial } from './glass/materials';
 
-// Bóng hai lớp của tấm kính đặt nổi trên mặt bàn (công thức chốt từ trang thử kính):
-// một bóng đậm, gọn sát chân + một bóng mềm, rộng. lift: độ nổi (1 = bình thường, cầm lên thì lớn hơn)
+// Two-layer shadow of a glass slab resting on a table (formula settled on the glass test page):
+// one dark tight shadow at the base + one soft wide shadow. lift: elevation (1 = normal, bigger when picked up)
 export function glassShadow(lift = 1, light = false) {
   // Pop: the hard shadow is drawn by GlassFill itself, on the same view as the outline — a shadow cast by the parent
   // left a thin light seam on curved edges however the colours were set (Library chips, 27/11). Here only the
@@ -111,7 +111,7 @@ export function solidShadow(lift = 1, light = false) {
   } as const;
 }
 
-// Góc bo liền mạch kiểu icon iPhone (squircle) cho mọi tấm kính
+// Continuous iPhone-icon-style corners (squircle) for every glass panel
 const SQUIRCLE = { borderCurve: 'continuous' as const };
 // The self-drawn glass itself has plain circular corners (09/12, "the glass edge is jagged / not one continuous line"):
 // its edge light is an inset box-shadow and its refraction is a Skia shape, and React Native draws both with circular
@@ -121,9 +121,9 @@ const SQUIRCLE = { borderCurve: 'continuous' as const };
 // With one curve for clip, rim, refraction and shadow, the rim is one even line.
 const EDGE = { borderCurve: 'circular' as const };
 
-// dark: luôn là kính tối (bảng mở từ trong player, chữ trắng) bất kể theme
-// noRim: tắt ánh sáng ở viền (vệt sáng mép trên, bóng tối mép dưới, viền bắt sáng) — tuỳ chọn của dock.
-// Liquid Glass thật của iOS tự vẽ ánh sáng viền và không tắt được, nên khi tắt thì dùng kính tự vẽ (vẫn mờ, vẫn trong)
+// dark: always dark glass (sheets opened from the player, white text) regardless of theme
+// noRim: turn off the rim light (top-edge highlight, bottom-edge shade, bright rim) — a dock option.
+// Real iOS Liquid Glass draws its own rim light and can't turn it off, so when off use self-drawn glass (still blurred, still clear)
 // material / liquid: overrides used by the Glass Lab debug screen (compare each material, real Liquid Glass vs self-drawn)
 // smaller things (chips, small buttons) get a slightly shorter shadow
 // Button shape "round" doubles an icon button's radius (size·0.3 → size·0.5), so the small-thing cut-off moves with it:
@@ -225,8 +225,8 @@ export function GlassFill({ sunk,
       />
     );
   }
-  // ---- Neon: gần như trong suốt (nhoè rất nhẹ + lớp tối mỏng), chỉ có viền phát sáng màu đèn (chọn trong Theme Studio).
-  // Quầng sáng toả RA NGOÀI nên lớp viền nằm ngoài khung cắt (không overflow: hidden), còn lớp nhoè nằm trong khung cắt
+  // ---- Neon: nearly transparent (very light blur + thin dark layer), only a glowing rim in the light color (chosen in Theme Studio).
+  // The glow spreads OUTWARD so the rim layer sits outside the clip (no overflow: hidden), while the blur layer is inside the clip
   if (material === 'neon') {
     const col = theme.glass.neon || theme.colors.accent;
     return (
@@ -311,15 +311,15 @@ export function GlassFill({ sunk,
   );
 }
 
-// Ảnh bìa là chính tấm kính (mini player): mặt ảnh đặc, không trong suốt, còn phần "kính" nằm ở mép và góc —
-// như ảnh được đúc trong một khối kính dày đặt trên mặt bàn:
-//  1. vành khúc xạ: dải mép rộng ~8% cạnh hiện lại chính ảnh đó nhưng phóng to + nhoè (ánh sáng bẻ cong qua mép vát)
-//  2. mép vát: sáng ở góc trên trái (đèn chiếu từ trên), tối dần về góc dưới phải
-//  3. đường cạnh: viền sáng mảnh bắt sáng ở mép ngoài + một đường mảnh nơi mép vát gặp mặt phẳng
-//  4. vệt phản chiếu chéo nhẹ trên mặt
-// Bóng đổ do khung bên ngoài lo (glassShadow)
+// The cover is the glass itself (mini player): the image face is solid, not transparent, while the "glass" is on the edges and corners —
+// like an image cast inside a thick glass block resting on a table:
+//  1. refraction rim: a ~8% edge band shows the same image again but zoomed + blurred (light bending through the beveled edge)
+//  2. bevel: bright at the top-left corner (light from above), darkening toward the bottom-right
+//  3. edge line: a thin bright rim catching light on the outer edge + a thin line where the bevel meets the flat face
+//  4. a soft diagonal reflection across the face
+// The drop shadow is handled by the outer frame (glassShadow)
 export function ArtSlab({ track, size, radius }: { track: Track; size: number; radius: number }) {
-  const E = Math.max(4, Math.round(size * 0.085)); // bề rộng mép vát
+  const E = Math.max(4, Math.round(size * 0.085)); // bevel width
   const masks = Platform.OS !== 'web';
   const round = [StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius }];
   const ring = (w: number) => <View style={[StyleSheet.absoluteFill, SQUIRCLE, { borderRadius: radius, borderWidth: w, borderColor: '#000' }]} />;
@@ -346,7 +346,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
           <Ionicons name="musical-notes" size={Math.round(size * 0.36)} color="rgba(255,255,255,0.85)" />
         </View>
       )}
-      {/* vệt phản chiếu chéo trên mặt */}
+      {/* diagonal reflection across the face */}
       <LinearGradient
         pointerEvents="none"
         colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0)']}
@@ -357,13 +357,13 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
       />
       {masks && (
         <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={ring(E)}>
-          {/* 1. vành khúc xạ */}
+          {/* 1. refraction rim */}
           {track.thumb ? (
             <View style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.14 }] }]}>
               <SmartImage url={track.thumb} size={96} blurRadius={4} style={StyleSheet.absoluteFill} />
             </View>
           ) : null}
-          {/* 2. mép vát: sáng trên trái → tối dưới phải */}
+          {/* 2. bevel: bright top-left → dark bottom-right */}
           <LinearGradient
             colors={['rgba(255,255,255,0.42)', 'rgba(255,255,255,0.1)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.34)']}
             locations={[0, 0.35, 0.65, 1]}
@@ -373,7 +373,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
           />
         </MaskedView>
       )}
-      {/* 3. đường cạnh: viền ngoài bắt sáng (sáng nhất ở góc trên trái, hắt lại nhẹ ở góc dưới phải) */}
+      {/* 3. edge line: outer rim catching light (brightest top-left, a faint bounce at bottom-right) */}
       {masks ? (
         <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={ring(1.25)}>
           <LinearGradient
@@ -387,7 +387,7 @@ export function ArtSlab({ track, size, radius }: { track: Track; size: number; r
       ) : (
         <View pointerEvents="none" style={[...round, { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }]} />
       )}
-      {/* đường mảnh nơi mép vát gặp mặt phẳng */}
+      {/* thin line where the bevel meets the flat face */}
       <View
         pointerEvents="none"
         style={[

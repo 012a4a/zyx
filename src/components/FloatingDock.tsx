@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import RAnimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 
-// Biểu tượng tab: tab đang chọn phóng to hơn một chút, chuyển tab khác thì thu về cỡ thường (êm, không nảy)
+// Tab icon: the selected tab is slightly bigger, switching tabs shrinks it back to normal (smooth, no bounce)
 function DockIcon({ active, children }: { active: boolean; children: React.ReactNode }) {
   const sc = useSharedValue(active ? 1.16 : 1);
   useEffect(() => {
@@ -33,12 +33,12 @@ import {
 } from './layout';
 
 const USE_NATIVE = Platform.OS !== 'web';
-// Màu "#RRGGBB" thêm độ trong suốt (0..1)
+// "#RRGGBB" color with added transparency (0..1)
 const withAlpha = (hex: string, a: number) => hex.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, '0');
 
 type Origin = { cx: number; cy: number };
 
-// Icon đặc cho mọi tab (kiểu Apple Music): tab đang mở tô màu nhấn, các tab khác màu chữ chính của theme
+// Solid icons for every tab (Apple Music style): open tab in the accent, others in the theme's main text color
 export const ICONS: Record<Exclude<TabId, 'player'>, keyof typeof Ionicons.glyphMap> = {
   home: 'home',
   search: 'search',
@@ -47,11 +47,11 @@ export const ICONS: Record<Exclude<TabId, 'player'>, keyof typeof Ionicons.glyph
   live: 'add',
 };
 
-// Nhãn dưới icon lấy từ bộ chữ theo ngôn ngữ
+// Labels under icons come from the strings
 export const LABELS = { home: 'tab.home', search: 'tab.search', library: 'tab.library', settings: 'tab.settings', live: 'tab.live' } as const;
 
-// Dock và mini player nổi trên nội dung, nên chỉ trả về safe area.
-// endPadding dùng để màn hình cuộn kéo được mục cuối lên khỏi các khối nổi ở đáy.
+// The dock and mini player float over the content, so only the safe area is returned.
+// endPadding lets scrolling screens pull the last item clear of the floating blocks at the bottom.
 // Same object while nothing changes (log 27/11: the Player re-rendered ~50 times a session listing "pad" as changed,
 // because a new object was returned on every render)
 export function useContentInsets() {
@@ -63,14 +63,14 @@ export function useContentInsets() {
 }
 
 function contentInsets(insets: { top: number; bottom: number; left: number; right: number }, landscape: boolean, mode: string, margin: number) {
-  // Màn hình ngang (dock dạng thanh): dock đứng dọc ở cạnh phải → chừa bên phải đúng bề dày dock, cuối danh sách chỉ cần chừa ít
+  // Landscape (bar dock): the dock stands vertically on the right edge → reserve exactly the dock thickness on the right, little at the list end
   if (landscape) {
     return {
       // sideways iOS has no status bar, so the top inset is 0 and Alex's hat / the avatar frame spilled off the top edge
       // (10/12): every page keeps at least 14 pt above its header
       top: Math.max(insets.top, 14),
       bottom: insets.bottom,
-      // vùng nội dung đã chừa sẵn tai thỏ và dock (ContentArea trong App.tsx), các màn hình không phải chừa thêm
+      // the content area already reserves the notch and dock (ContentArea in App.tsx), screens don't need extra
       left: 0,
       right: 0,
       // Apple / Seas docks keep the mini player as a bubble in the dock column sideways (10/12): no strip to leave free
@@ -110,7 +110,7 @@ function PlayerItem({
     Animated.timing(appear, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }).start();
   }, [appear]);
 
-  // Đo vị trí của mục này để mini player bay ra từ đúng chỗ đó
+  // Measure this item's position so the mini player flies out from exactly there
   const detach = () => {
     if (!ref.current) return onDetach(null);
     ref.current.measureInWindow((x, y, w, h) => onDetach({ cx: x + w / 2, cy: y + h / 2 }));
@@ -166,7 +166,7 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
   const vertical = isVertical(position);
   const lit = d.active || d.merging;
 
-  // Thụt vào cạnh màn hình mà dock đang đứng (dock ở dưới thì thụt xuống, bên trái thì thụt qua trái...). hidden=true là thụt vào.
+  // Tuck into the screen edge the dock sits on (bottom dock tucks down, left tucks left...). hidden=true tucks in.
   const slide = useRef(new Animated.Value(hidden ? 1 : 0)).current;
   useEffect(() => {
     if (hidden) {
@@ -175,13 +175,13 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
       Animated.timing(slide, { toValue: 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE }).start();
     }
   }, [hidden, slide]);
-  const OUT = 180; // đủ xa để dock ra khỏi màn hình hoàn toàn
+  const OUT = 180; // far enough to move the dock fully off screen
   const toX = position === 'top' || position === 'bottom' ? 0 : position.endsWith('left') || position === 'left' ? -OUT : OUT;
   const toY = position === 'top' ? -OUT : position === 'bottom' ? OUT : 0;
   const slideX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, toX] });
   const slideY = slide.interpolate({ inputRange: [0, 1], outputRange: [0, toY] });
 
-  // Ô sáng phía sau tab đang mở: trượt mượt sang tab mới khi đổi tab
+  // Highlight behind the open tab: slides smoothly to the new tab on tab change
   const activeIndex = ids.indexOf(active);
   const hi = useRef(new Animated.Value(Math.max(0, activeIndex))).current;
   useEffect(() => {
@@ -193,7 +193,7 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
   const cellH = vertical ? cell.main : cell.cross;
   const step = cell.main + DOCK_GAP;
   const hiMove = hi.interpolate({ inputRange: [0, 10], outputRange: [0, step * 10] });
-  // Tấm kính chữ nhật bo góc liền (squircle) như tấm kính mài cạnh, không còn dạng viên thuốc
+  // Rectangle glass with continuous rounded corners (squircle) like ground-edge glass, no longer a pill
   const radius = Math.round((cell.cross + DOCK_PADDING * 2) * 0.36);
   const hiColor = withAlpha(theme.colors.text, theme.colors.glassTint === 'dark' ? 0.16 : 0.1);
 
@@ -203,8 +203,8 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
     setMerged(false);
   };
 
-  // Bóng đổ nhẹ để dock tách khỏi nội dung phía sau; đang kéo thì nổi cao hơn
-  // Kính đặt nổi trên mặt bàn: bóng hai lớp (sát chân + lan); cầm lên để kéo thì nổi cao hơn
+  // Soft shadow to lift the dock off the content behind; higher while dragging
+  // Glass resting on a table: two-layer shadow (tight + spread); picked up to drag, it floats higher
   const glow = glassShadow(lit ? 1.7 : 1, theme.colors.glassTint !== 'dark');
 
   return (
@@ -214,14 +214,14 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
         <Animated.View style={{ transform: [{ translateX: slideX }, { translateY: slideY }] }}>
         <GestureDetector gesture={d.gesture}>
         <RAnimated.View style={[{ borderRadius: radius, borderCurve: 'continuous', ...glow }, d.fullStyle]}>
-          {/* Tấm kính nổi kiểu Apple Music: mờ phần phía sau + vệt sáng + cạnh kính */}
+          {/* Apple Music-style floating glass: blur behind + highlight + glass edge */}
           <GlassFill radius={radius} solid={0.5} slab dock chrome noRim={!hasLiquidGlass} />
-          {/* Giữ lâu vào khoảng trống giữa các nút cũng kéo được dock */}
+          {/* Long-press on the gaps between buttons also drags the dock */}
           <Pressable
             {...d.pressProps}
             style={{ flexDirection: vertical ? 'column' : 'row', padding: DOCK_PADDING, gap: DOCK_GAP }}
           >
-            {/* Ô sáng của tab đang mở */}
+            {/* Highlight of the open tab */}
             <Animated.View
               pointerEvents="none"
               style={{
@@ -248,7 +248,7 @@ export function FloatingDock({ active, onChange, hidden = false }: { active: Tab
                     cellW={cellW}
                     cellH={cellH}
                     onPress={() => onChange('player')}
-                    onDetach={detachPlayer} // giữ lâu để tách player ra khỏi dock
+                    onDetach={detachPlayer} // long-press to detach the player from the dock
                   />
                 );
               }

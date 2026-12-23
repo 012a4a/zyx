@@ -1,27 +1,27 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-// Các trang mở chồng lên tab hiện tại (bấm vào playlist/album ở Home, Search...).
-//  - source 'yt': playlist hoặc album trên YouTube Music
-//  - source 'local': playlist tự tạo trong máy
+// Pages that open on top of the current tab (tapping a playlist/album on Home, Search...).
+//  - source 'yt': a YouTube Music playlist or album
+//  - source 'local': a playlist made on the device
 //  - source 'liked': Liked Songs
-//  - source 'shared': playlist công khai của một người dùng (trên server Seas), id = id trên server
+//  - source 'shared': a user's public playlist (on the old server), id = server id
 export type CollectionPage = {
   type: 'collection';
-  source: 'yt' | 'local' | 'liked' | 'shared' | 'trending'; // trending: top Tháng / Năm cộng dồn (id dạng trending:VN:year)
+  source: 'yt' | 'local' | 'liked' | 'shared' | 'trending'; // trending: monthly / yearly top (id like trending:VN:year)
   kind: 'playlist' | 'album';
   id: string;
   title: string;
   thumb?: string;
 };
-// Trang nghệ sĩ (mở từ Search, Thư viện, hoặc từ trang nghệ sĩ khác)
+// Artist page (opened from Search, Library, or another artist page)
 export type ArtistPage = { type: 'artist'; id: string; name: string; thumb?: string };
-// Trang một thể loại / tâm trạng (mở từ lưới ô ở Search)
+// A genre / mood page (opened from the Search tile grid)
 export type GenrePage = { type: 'genre'; title: string; params: string; color: string };
-// Theme Studio: chọn bộ màu, nền, độ mờ kính (mở từ Cài đặt)
+// Theme Studio: palette, background, glass blur (opened from Settings)
 // A Home block's own page (··· next to the block's title, Home redesign 07/12)
 export type SectionKind = 'trending' | 'topArtists' | 'forYou' | 'picks';
 export type SectionPage = { type: 'section'; section: SectionKind };
-// Bảng tin đầy đủ (bấm >> ở mục Bảng tin trên Home)
+// Full feed page
 export type Page = CollectionPage | ArtistPage | GenrePage | SectionPage | { type: 'themeStudio' } | { type: 'log'; day?: string } /* day: one day's log (YYYY-MM-DD), opened from the Log overview */ | { type: 'stats' } | { type: 'homeEdit' } /* Settings → Edit Home */ | { type: 'dock' } /* Settings → Dock */ | { type: 'import' } /* Import from Spotify */ | { type: 'myCollection' } /* My Collection globe (10/12) */ | { type: 'settings' } /* Settings opened from the account drawer, as a page */;
 
 interface NavValue {
@@ -30,8 +30,8 @@ interface NavValue {
   reset: () => void;
 }
 
-// Tách làm hai: các lệnh (push/pop/reset, không bao giờ đổi) và chồng trang (đổi mỗi lần mở / đóng trang).
-// Màn hình chỉ cần lệnh thì không bị vẽ lại mỗi lần mở / đóng trang hay đổi tab. Chỉ App cần chồng trang
+// Split in two: the commands (push/pop/reset, never change) and the page stack (changes on every open / close).
+// Screens that only need commands don't redraw on every page open / close or tab change. Only App needs the stack
 const NavContext = createContext<NavValue | null>(null);
 const StackContext = createContext<Page[]>([]);
 
@@ -39,7 +39,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   const [stack, setStack] = useState<Page[]>([]);
   const push = useCallback((p: Page) => setStack((s) => [...s, p]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
-  const reset = useCallback(() => setStack((s) => (s.length ? [] : s)), []); // đang trống thì giữ nguyên (không vẽ lại)
+  const reset = useCallback(() => setStack((s) => (s.length ? [] : s)), []); // already empty: keep as is (no redraw)
 
   // The Android back button is handled in App.tsx (Root): it closes the player first, then pages, then goes Home
 
@@ -57,7 +57,7 @@ export function useNav() {
   return ctx;
 }
 
-// Chồng trang đang mở (chỉ App dùng để vẽ các trang)
+// The open page stack (only App uses it to draw the pages)
 export function useNavStack() {
   return useContext(StackContext);
 }

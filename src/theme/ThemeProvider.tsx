@@ -35,15 +35,15 @@ const LANGS = ['en'] as const; // a theme saved with another language falls back
 const BG_TYPES = ['preset', 'image', 'video'] as const;
 const clampN = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 
-// Màu luôn tính lại từ bộ màu đang chọn (không tin màu đã lưu, để đổi bảng màu trong code là app cập nhật theo)
+// Colors are always recomputed from the chosen palette (saved colors aren't trusted, so changing a palette in code updates the app)
 function derive(t: Theme): Theme {
-  // Bộ 'blue' cũ nay là 'ocean'
+  // The old 'blue' set is now 'ocean'
   const id = (t.preset as string) === 'blue' ? 'ocean' : t.preset;
   const preset: ThemePresetId = id in PRESETS ? id : defaultTheme.preset;
-  // Khói màu: nền / thẻ / kính / màu nhấn theo dải màu đã chọn ('cover' thì withCover phủ màu ảnh bìa lên sau)
+  // Color smoke: background / cards / glass / accent follow the chosen palette ('cover' then has withCover tint it with the cover later)
   const tone = t.effects?.smokeTone;
   const palette = preset === 'smoke' && tone && tone !== 'cover' ? { ...PRESETS.smoke, ...smokePalette(tone) } : PRESETS[preset];
-  // Nền là ảnh/video: thẻ dùng màu trong suốt một phần để lộ nền phía sau (trông như kính, cuộn vẫn mượt)
+  // Image/video background: cards use partly transparent colors to show the background (looks like glass, scrolling stays smooth)
   // Pop: its own flat palette (light or dark like the chosen preset); background media and effects are not drawn
   if (t.style === 'pop') {
     const pop = POP_THEMES[t.pop.theme] ?? POP_THEMES.paper;
@@ -63,7 +63,7 @@ function derive(t: Theme): Theme {
   const colors = { ...(media ? { ...base, surface: base.card } : base), accentText: base.accent };
   return { ...t, preset, colors, background: { ...t.background, color: palette.bg } };
 }
-// Bộ "Theo ảnh bìa": phủ màu lấy từ ảnh bìa bài đang phát lên bảng màu gốc
+// "From cover art" set: tint the base palette with colors from the playing song's cover
 // Whether the theme's colours follow the cover (the Pop player reads the cover colour on its own, see useCoverTint)
 export function themeUsesCover(t: Pick<Theme, 'preset' | 'style' | 'effects'>): boolean {
   const smokeCover = t.preset === 'smoke' && t.effects.smokeTone === 'cover';
@@ -76,14 +76,14 @@ function withCover(t: Theme, tint: CoverTint | null): Theme {
   return { ...t, colors, background: { ...t.background, color: tint.bg } };
 }
 
-// Bộ màu ứng với chế độ sáng/tối của điện thoại
+// Palette matching the phone's light/dark mode
 export const systemPreset = (scheme: string | null | undefined): ThemePresetId => (scheme === 'light' ? 'light' : 'dark');
 
 const LIBRARY_LAYOUTS: LibraryLayout[] = ['list', 'columns', 'covers2', 'covers3'];
 
-// Bản lưu cũ có miniPlayer.position (8 vị trí cố định): đổi sang vị trí tự do theo viền
+// Old saves have miniPlayer.position (8 fixed spots): convert to a free position along the edge
 function migrate(saved: unknown): unknown {
-  // Bản lưu từ trước khi có tuỳ chọn "Theo hệ thống": giữ nguyên bộ màu người dùng đã chọn
+  // Saves from before the "Follow system" option: keep the palette the user chose
   if (isPlainObject(saved) && !('followSystem' in saved)) saved = { ...saved, followSystem: false };
   // Library direction A (07/12): a save from before it that used the list or the old two-column cards moves to the
   // big-cover grid, once (dirA marks it done; the layout button keeps any later choice)
@@ -114,8 +114,8 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-// Trộn bản đã lưu vào bản mặc định: thiếu trường thì lấy mặc định, sai kiểu thì bỏ.
-// Nhờ vậy sau này thêm trường mới vào theme thì bản lưu cũ vẫn chạy được.
+// Merge the save into the default: missing fields take the default, wrong types are dropped.
+// So adding new theme fields later keeps old saves working.
 function merge<T>(base: T, saved: unknown): T {
   if (isPlainObject(base)) {
     const src = isPlainObject(saved) ? saved : {};
@@ -142,13 +142,13 @@ function sanitizePop(p: PopSettings): PopSettings {
   };
 }
 
-// Chặn giá trị không hợp lệ (ví dụ file lưu bị sửa tay hoặc từ phiên bản cũ)
+// Block invalid values (e.g. a hand-edited save file or one from an old version)
 function sanitize(t: Theme): Theme {
   const d = defaultTheme;
   // 07/12: Settings moved into the avatar menu; a saved dock that had it gets Live (+) in its place.
   // Without a server there is no Live: Settings takes its place
   const items = t.dock.items.map((i) => (i === 'live' ? 'settings' : i)).filter((i, k, a) => TABS.includes(i) && a.indexOf(i) === k);
-  // Giữ thứ tự đã lưu, bỏ khối lạ (bản cũ), thêm khối mới chưa có vào cuối
+  // Keep the saved order, drop unknown blocks (old versions), append new blocks not yet present
   const kept = t.home.sections.filter((s, i, a) => SECTIONS.includes(s) && a.indexOf(s) === i);
   // A block added in a later version goes in right after the block it follows in SECTIONS (Top artists after Trending),
   // not at the very end
@@ -196,7 +196,7 @@ function sanitize(t: Theme): Theme {
       ...t.dock,
       position: POSITIONS.includes(t.dock.position) ? t.dock.position : d.dock.position,
       items: items.length ? items : d.dock.items,
-      // dock bubble đã bỏ: ai đang dùng bubble chuyển sang kiểu Apple Music (gần nhất: tab gọn ở đáy)
+      // bubble dock removed: bubble users switch to the Apple Music style (closest: compact tabs at the bottom)
       mode: (t.dock.mode as string) === 'bubble' || t.dock.mode === 'apple' ? 'apple' : t.dock.mode === 'zyx' ? 'zyx' : 'bar',
     },
     miniPlayer: {
@@ -228,7 +228,7 @@ function sanitize(t: Theme): Theme {
 
 interface ThemeContextValue {
   theme: Theme;
-  landscape: boolean; // màn hình đang nằm ngang
+  landscape: boolean; // screen is in landscape
   setTheme: (t: Theme) => void;
   resetTheme: () => void;
   setDockPosition: (p: Position) => void;
@@ -254,7 +254,7 @@ interface ThemeContextValue {
   setGlassCards: (on: boolean) => void;
   setGlassCardLook: (m: LensMaterial) => void;
   setButtonShape: (s: 'square' | 'round') => void;
-  setGlassNeon: (c: string) => void; // màu đèn neon ('' = màu nhấn theme)
+  setGlassNeon: (c: string) => void; // neon light color ('' = theme accent)
   setStyle: (s: Theme['style']) => void; // Glass or Pop
   setPop: (patch: Partial<PopSettings>) => void; // Pop theme / look options
   setDotDark: (dark: boolean) => void; // Dot: light or dark
@@ -268,9 +268,9 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-// Màn hình ngang: dock luôn đứng dọc sát cạnh phải (không nằm trên / dưới vì màn ngang thấp),
-// mini player tách khỏi dock, thu thành bong bóng ở góc dưới phải. Chỉ đổi lúc hiển thị, KHÔNG ghi vào cài đặt:
-// xoay dọc lại thì mọi thứ về đúng như người dùng đã chỉnh
+// Landscape: the dock always stands vertically against the right edge (not top / bottom since landscape is short),
+// the mini player detaches from the dock and becomes a bubble in the bottom-right. Display only, NOT saved to settings:
+// rotating back to portrait restores exactly what the user set
 function orient(t: Theme, landscape: boolean): Theme {
   if (!landscape) return t;
   return {
@@ -283,8 +283,8 @@ function orient(t: Theme, landscape: boolean): Theme {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const screen = useScreenSize();
   const landscape = screen.width > screen.height;
-  noteOrientation(landscape); // ghi lúc vừa xoay → các màn trượt vào chỗ (rotateEnter.ts)
-  // Người dùng mới (theo hệ thống): mở app lên đã đúng sáng/tối của điện thoại
+  noteOrientation(landscape); // note the rotation → screens slide into place (rotateEnter.ts)
+  // New users (follow system): the app opens already matching the phone's light/dark
   // New users: Trending starts on the phone's country (if it has a chart), otherwise Global
   const [theme, setThemeState] = useState<Theme>(() =>
     derive({ ...defaultTheme, preset: systemPreset(Appearance.getColorScheme()), home: { ...defaultTheme.home, trendingRegion: deviceTrendingRegion() } })
@@ -300,7 +300,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState((t) => (t.home.trendingRegion === region ? t : { ...t, home: { ...t.home, trendingRegion: region } }));
   }, [country, ready]);
 
-  // Đọc theme đã lưu khi mở app
+  // Read the saved theme on app open
   useEffect(() => {
     let alive = true;
     AsyncStorage.getItem(STORAGE_KEY)
@@ -322,7 +322,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // "Theo hệ thống": điện thoại đổi sáng/tối (kể cả lúc app đang mở) thì đổi Light/Dark theo
+  // "Follow system": when the phone switches light/dark (even while the app is open) switch Light/Dark too
   const scheme = useColorScheme();
   useEffect(() => {
     if (!theme.followSystem) return;
@@ -336,12 +336,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (theme.pop.theme !== want) setThemeState((t) => derive({ ...t, pop: { ...t.pop, theme: want } }));
   }, [scheme, theme.pop.followSystem, theme.pop.theme]);
 
-  // Nhật ký: theme đang dùng lúc mở app (để biết theme nào khi dò giật lag)
+  // Log: the theme in use at app open (to know which theme when chasing jank)
   useEffect(() => {
     if (ready) appLog('ui', `theme: ${theme.style === 'pop' ? `pop ${theme.pop.theme} · ` : ''}${theme.preset}${theme.background.type !== 'preset' ? ` + background ${theme.background.type}` : ''}`);
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Lưu lại mỗi khi theme đổi (chờ 300ms để không ghi liên tục)
+  // Save whenever the theme changes (wait 300 ms to avoid constant writes)
   useEffect(() => {
     if (!ready) return;
     const id = setTimeout(() => {
@@ -350,7 +350,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [theme, ready]);
 
-  // Sao lưu theme cùng thư viện (src/data/backup.ts). Ảnh / video nền là file trong máy → cài lại là mất, nên khôi phục thì về nền thường
+  // Back up the theme with the library (src/data/backup.ts). Background images / videos are device files → lost on reinstall, so restore uses a plain background
   const themeRef = useRef(theme);
   themeRef.current = theme;
   useEffect(() => {
@@ -402,12 +402,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       theme: orient(withCover(theme, coverTint), landscape),
       landscape,
       setTheme: setThemeState,
-      resetTheme: () => setThemeState((t) => ({ ...defaultTheme, language: t.language })), // giữ ngôn ngữ đang chọn
+      resetTheme: () => setThemeState((t) => ({ ...defaultTheme, language: t.language })), // keep the chosen language
       setDockPosition: (position) =>
         setThemeState((t) => ({ ...t, dock: { ...t.dock, position } })),
       setDockLabels: (labels) => setThemeState((t) => ({ ...t, dock: { ...t.dock, labels } })),
       setDockRimLight: (rimLight) => setThemeState((t) => ({ ...t, dock: { ...t.dock, rimLight } })),
-      // Đổi sang Apple Music: mini player tách khỏi dock (dock đó có mini player riêng)
+      // Switching to Apple Music: the mini player detaches from the dock (that dock has its own mini player)
       setDockMode: (mode) => setThemeState((t) => ({ ...t, dock: { ...t.dock, mode }, miniPlayer: mode !== 'bar' ? { ...t.miniPlayer, merged: false } : t.miniPlayer })),
       setLyricLook: (lyricLook) => setThemeState((t) => ({ ...t, player: { ...t.player, lyricLook } })),
       setPlayerLook: (look) => setThemeState((t) => ({ ...t, player: { ...t.player, look } })),
@@ -421,7 +421,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setThemeState((t) => ({ ...t, library: { ...t.library, order } })),
       setHome: (patch) => setThemeState((t) => ({ ...t, home: { ...t.home, ...patch } })),
       setLanguage: (language) => setThemeState((t) => ({ ...t, language })),
-      // Chọn một bộ màu cụ thể thì thôi theo hệ thống; chọn "Theo hệ thống" thì followSystem = true
+      // Picking a specific palette stops following the system; picking "Follow system" sets followSystem = true
       setPreset: (preset, followSystem = false) => {
         appLog('ui', `theme → ${preset}${followSystem ? ' (follows system)' : ''}`);
         setThemeState((t) => derive({ ...t, preset, followSystem }));
@@ -454,14 +454,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setAmbient: (preset, on) =>
         setThemeState((t) => ({ ...t, effects: { ...t.effects, ambient: { ...t.effects.ambient, [preset]: on } } })),
       setMeteorLevel: (level) => setThemeState((t) => ({ ...t, effects: { ...t.effects, meteorLevel: Math.max(0, Math.min(3, Math.round(level))) } })),
-      // derive(): đổi dải màu thì bảng màu giao diện (nền, màu nhấn, kính) cũng đổi theo
+      // derive(): changing the palette also changes the UI colors (background, accent, glass)
       setSmokeTone: (smokeTone) => setThemeState((t) => derive({ ...t, effects: { ...t.effects, smokeTone } })),
       setAccent: (id) => setThemeState((t) => derive({ ...t, accent: id })),
       setSmokeSpeed: (speed) => setThemeState((t) => ({ ...t, effects: { ...t.effects, smokeSpeed: Math.max(0.3, Math.min(2, Math.round(speed * 100) / 100)) } })),
     };
   }, [theme, landscape, coverTint]);
 
-  // Chờ đọc xong để không bị nháy từ giao diện mặc định sang giao diện đã lưu
+  // Wait for the read to finish so it doesn't flash from the default look to the saved one
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: defaultTheme.background.color }} />;
   }

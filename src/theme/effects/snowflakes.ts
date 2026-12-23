@@ -1,7 +1,7 @@
-// Hình bông tuyết kiểu icon (6 cánh, có nhánh), vẽ bằng nét. Mỗi mẫu là một chuỗi SVG trong khung bán kính 1 quanh tâm (0,0).
-// Chuỗi là chữ thường nên chuyển sang luồng UI (worklet) thoải mái; dựng thành SkPath ngay trong worklet.
+// Icon-style snowflakes (6 arms, with branches), drawn as strokes. Each pattern is an SVG string in a radius-1 frame around (0,0).
+// Strings are plain text so they pass to the UI thread (worklet) freely; built into an SkPath inside the worklet.
 
-type Branch = [at: number, len: number]; // vị trí trên cánh (0 = tâm, 1 = đầu cánh), độ dài nhánh
+type Branch = [at: number, len: number]; // position on the arm (0 = center, 1 = tip), branch length
 
 const f = (n: number) => n.toFixed(3);
 
@@ -12,7 +12,7 @@ function arm(angle: number, from: number, to: number, branches: Branch[], spread
   for (const [at, len] of branches) {
     const px = dx * at;
     const py = dy * at;
-    // Hai nhánh chĩa ra ngoài, lệch khoảng 50 độ so với cánh
+    // Two branches pointing outward, about 50 degrees off the arm
     for (const s of [-1, 1]) {
       const a = angle + s * spread;
       d += `M${f(px)} ${f(py)}L${f(px + Math.cos(a) * len)} ${f(py + Math.sin(a) * len)}`;
@@ -43,17 +43,17 @@ function flake(opts: { from?: number; to?: number; branches: Branch[]; hex?: num
 }
 
 export const FLAKE_SVGS: string[] = [
-  // Cổ điển: hai cặp nhánh
+  // Classic: two pairs of branches
   flake({ branches: [[0.42, 0.3], [0.7, 0.22]] }),
-  // Lõi lục giác, một cặp nhánh gần đầu cánh
+  // Hexagon core, one pair of branches near the tip
   flake({ from: 0.28, branches: [[0.62, 0.26]], hex: 0.28 }),
-  // Kiểu lá dương xỉ: nhiều nhánh nhỏ
+  // Fern style: many small branches
   flake({ branches: [[0.3, 0.16], [0.48, 0.2], [0.66, 0.17], [0.82, 0.11]] }),
-  // Đầu cánh có hạt lục giác nhỏ
+  // Small hexagon bead at each arm tip
   flake({ to: 0.8, branches: [[0.45, 0.26]], tipHex: 0.1 }),
 ];
 
-// Vẽ một bông tuyết: path là mẫu (bán kính 1), r là bán kính thật (px), rot là góc xoay (độ)
+// Draw one snowflake: path is the pattern (radius 1), r the real radius (px), rot the rotation (deg)
 export function drawFlake(
   canvas: import('@shopify/react-native-skia').SkCanvas,
   paint: import('@shopify/react-native-skia').SkPaint,

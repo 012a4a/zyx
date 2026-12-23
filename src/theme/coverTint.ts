@@ -4,8 +4,8 @@ import type { Palette } from './presets';
 import { log } from '../data/applog';
 import { thumbCandidates } from '../components/Cover';
 
-// Bộ màu "Theo ảnh bìa": lấy màu nổi bật của ảnh bìa bài đang phát → nền tối ngả theo màu đó + màu nhấn sáng.
-// Ảnh bìa thu nhỏ còn 24×24 điểm bằng Skia rồi đọc màu (nhẹ, vài mili giây)
+// "From cover art" palette: take the dominant color of the playing song's cover → dark background tinted by it + bright accent.
+// The cover is shrunk to 24×24 with Skia and the pixels read (light, a few ms)
 // pop: the flat background of the Pop player — a soft pastel of the cover's main colour with dark text,
 // or a dark grey with light text when the cover has almost no colour
 export type CoverTint = Pick<Palette, 'bg' | 'surface' | 'card' | 'accent' | 'onAccent' | 'textSecondary' | 'glass' | 'glassRgb' | 'border' | 'switchOff'> & {
@@ -50,7 +50,7 @@ function toHsl(r: number, g: number, b: number) {
   return { h, s, l };
 }
 
-// Màu nổi bật: điểm ảnh vừa đậm vừa không quá tối / quá sáng, gom theo dải màu (hue) rồi lấy dải "nặng" nhất
+// Dominant color: pixels that are saturated and neither too dark nor too bright, grouped by hue, pick the "heaviest" hue band
 function pick(px: Uint8Array): { h: number; s: number } {
   const bins = new Array(24).fill(0);
   const sat = new Array(24).fill(0);
@@ -70,7 +70,7 @@ function pick(px: Uint8Array): { h: number; s: number } {
       best = i;
     }
   });
-  if (best < 0 || bw < 0.4) return { h: 230, s: 0.08 }; // ảnh gần như đen trắng: xám hơi lạnh
+  if (best < 0 || bw < 0.4) return { h: 230, s: 0.08 }; // nearly black and white image: slightly cool gray
   return { h: best * 15 + 7.5, s: Math.min(1, sat[best] / bw) };
 }
 
@@ -94,7 +94,7 @@ function build(h: number, s: number): CoverTint {
   };
 }
 
-// Tính màu cho ảnh bìa url (bỏ qua nếu vừa tính cho đúng ảnh này)
+// Compute the color for cover url (skip if it was just computed for this exact image)
 export async function updateCoverTint(url: string | undefined | null) {
   if (Platform.OS === 'web' || !url || url === tintFor) return;
   tintFor = url;

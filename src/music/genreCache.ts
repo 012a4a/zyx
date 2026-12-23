@@ -4,10 +4,10 @@ import { prefetchThumbs } from '../components/Cover';
 import { ytmusic } from './lazy';
 import type { Shelf } from './ytmusic';
 
-// Bộ nhớ đệm cho trang thể loại:
-//  - trong phiên: Map (mở lại là hiện ngay)
-//  - trên máy: lưu vào SQLite, mở app lần sau vẫn hiện ngay rồi mới làm mới ngầm (sau 12 tiếng)
-//  - tải sẵn: khi mở Search, tải trước vài thể loại đầu (chỉ dữ liệu + ảnh bìa) để bấm vào là có liền
+// Cache for genre pages:
+//  - in session: Map (reopening is instant)
+//  - on device: saved in SQLite, next app start still shows instantly, then refreshes in the background (after 12 hours)
+//  - prefetch: when Search opens, preload the first few genres (data + covers only) so tapping is instant
 export const GENRE_CARD = 150;
 const TTL = 12 * 3600 * 1000;
 const mem = new Map<string, Shelf[]>();
@@ -31,7 +31,7 @@ export function loadGenre(params: string): Promise<Shelf[]> {
     .then((s) => {
       mem.set(params, s);
       cacheSet(key(params), s);
-      // Ảnh bìa của 2 kệ đầu (phần nhìn thấy ngay khi mở trang)
+      // Covers of the first 2 shelves (the part visible right when the page opens)
       prefetchThumbs(s.slice(0, 2).flatMap((x) => x.cards.slice(0, 6).map((c) => c.thumb)), Math.round(GENRE_CARD * PixelRatio.get()));
       return s;
     })
@@ -40,7 +40,7 @@ export function loadGenre(params: string): Promise<Shelf[]> {
   return p;
 }
 
-// Tải sẵn lần lượt (từng cái một, không làm nghẽn mạng) các thể loại chưa có trên máy
+// Prefetch genres not yet on the device one at a time (don't clog the network)
 export async function warmGenres(list: string[]) {
   for (const params of list) {
     const c = cachedGenre(params);

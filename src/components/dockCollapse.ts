@@ -1,11 +1,11 @@
-// Dock kiểu Apple Music: cuộn xuống thì thu dock (thanh tab thành nút tròn, mini player chui xuống nằm cạnh),
-// cuộn lên / về đầu trang thì mở lại. Tính hoàn toàn trên luồng giao diện (worklet), không đụng luồng JS khi cuộn.
+// Apple Music-style dock: scrolling down collapses the dock (tab bar becomes a round button, mini player slides down beside it),
+// scrolling up / back to the top opens it again. Runs entirely on the UI thread (worklet), never touches JS while scrolling.
 import { makeMutable, SharedValue, useAnimatedReaction, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { beginMotionAny, endMotion } from './JankMonitor';
 
 const DOCK_SPRING = { stiffness: 300, damping: 28, mass: 1 };
-export const dockCollapse = makeMutable(0); // 0 = dock đầy đủ, 1 = đã thu (giá trị đang chạy, có lò xo)
+export const dockCollapse = makeMutable(0); // 0 = full dock, 1 = collapsed (live value, sprung)
 const target = makeMutable(0);
 
 export function setDockCollapsed(on: boolean) {
@@ -13,14 +13,14 @@ export function setDockCollapsed(on: boolean) {
   const v = on ? 1 : 0;
   if (target.value === v) return;
   target.value = v;
-  // ghi vào mục Chuyển động của Nhật ký (gọi được từ cả luồng giao diện lẫn luồng JS)
+  // write to the Motion section of the Log (callable from both the UI thread and the JS thread)
   beginMotionAny(on ? 'dock collapse' : 'dock expand');
   dockCollapse.value = withSpring(v, DOCK_SPRING, (done) => {
     if (done) scheduleOnRN(endMotion, '');
   });
 }
 
-// Gắn vào vị trí cuộn của một trang (scrollY là shared value, đơn vị điểm)
+// Attach to a page's scroll position (scrollY is a shared value, in points)
 export function useDockCollapse(scrollY: SharedValue<number>) {
   useAnimatedReaction(
     () => scrollY.value,

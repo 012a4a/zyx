@@ -9,27 +9,27 @@ import { drawBubble } from './ocean';
 import { drawFlake, FLAKE_SVGS } from './snowflakes';
 import { drawLeaf, LEAF_COLORS, LEAF_SVGS, makeLeafPaths } from './leaves';
 
-// Màu bông tuyết lúc chuyển theme: xanh xám vừa phải, thấy được trên cả nền tối lẫn nền trắng
+// Snowflake color during the theme transition: medium blue-gray, visible on both dark and white backgrounds
 const FLAKE_COLOR = '#7C9EC4';
 
 export type ThemeEffect = 'snow' | 'leaves' | 'ripple' | 'ink' | 'sun' | 'coffee';
 
-// Thời gian chạy của từng hiệu ứng (ms)
+// Duration of each effect (ms)
 export const EFFECT_MS: Record<ThemeEffect, number> = { snow: 1500, leaves: 1400, ripple: 1300, ink: 1500, sun: 1300, coffee: 1600 };
 
-// Dark và Latte: có một giọt (mực / cà phê) rơi xuống chỗ bấm trước, chiếm phần đầu của hiệu ứng; sau đó mới loang
+// Dark and Latte: a drop (ink / coffee) falls onto the tap point first, taking the first part of the effect; then it spreads
 const DROP = 0.22;
 
 type Props = {
   effect: ThemeEffect;
-  image: SkImage; // ảnh chụp màn hình cũ
-  origin: { x: number; y: number }; // chỗ bấm
+  image: SkImage; // old screen snapshot
+  origin: { x: number; y: number }; // tap point
   progress: SharedValue<number>; // 0 → 1
   width: number;
   height: number;
 };
 
-// Shader của hiệu ứng dựng được chưa (dựng lỗi thì chuyển theme kiểu mờ dần thay vì giật)
+// Whether the effect shader built (if it fails, the theme fades instead of jumping)
 const SHADERS = {
   snow: snowRevealShader, leaves: leafRevealShader, ripple: rippleRevealShader,
   ink: inkRevealShader, sun: sunRevealShader, coffee: coffeeRevealShader,
@@ -37,15 +37,15 @@ const SHADERS = {
 const shaderOf = (effect: ThemeEffect) => SHADERS[effect]();
 export const effectReady = (effect: ThemeEffect) => !!shaderOf(effect);
 
-// Số ngẫu nhiên cố định theo chỉ số (để mỗi lần vẽ, bông tuyết / chiếc lá thứ i luôn giống nhau)
+// Random numbers fixed by index (so on every draw, snowflake / leaf i always looks the same)
 const rnd = (i: number, k: number) => {
   const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
 
-// Lớp hiệu ứng chuyển theme, nằm trên cùng app:
-//  1. Ảnh chụp màn hình cũ, bị shader "xoá" dần từ chỗ bấm ra ngoài
-//  2. Các hạt bay phía trên (bông tuyết / lá), vẽ lại mỗi khung hình trên luồng UI
+// Theme transition effect layer, on top of the app:
+//  1. The old screen snapshot, "wiped" by the shader from the tap point outward
+//  2. Particles flying above (snowflakes / leaves), redrawn every frame on the UI thread
 export function EffectOverlay({ effect, image, origin, progress, width, height }: Props) {
   const source = shaderOf(effect);
   const maxR = Math.max(
@@ -59,10 +59,10 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
 
   const hasDrop = effect === 'ink' || effect === 'coffee';
   const uniforms = useDerivedValue(() => {
-    // Hiệu ứng có giọt rơi: chờ giọt chạm xuống rồi mới bắt đầu loang
-    // (giá trị âm trước lúc chạm để chỗ bấm chưa bị nhuộm màu sớm)
+    // Effects with a falling drop: wait until the drop lands before spreading
+    // (negative before landing so the tap point isn't tinted too early)
     const p = hasDrop ? Math.max(-0.15, (progress.value - DROP) / (1 - DROP)) : progress.value;
-    // Chậm lúc đầu, nhanh ở giữa, chậm lại lúc cuối
+    // Slow at first, fast in the middle, slow at the end
     const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
     return { origin: [ox, oy], progress: e, maxR };
   });
@@ -76,7 +76,7 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
         : [],
     [effect, width, height]
   );
-  // Chỉ chuyển chữ/số sang luồng UI; hình (SkPath) dựng ngay trong worklet cho chắc
+  // Only pass text/numbers to the UI thread; shapes (SkPath) are built inside the worklet to be safe
   const leafSvgs = LEAF_SVGS;
   const leafColors = LEAF_COLORS;
   const flakeSvgs = FLAKE_SVGS;
@@ -90,10 +90,10 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
       paint.setAntiAlias(true);
 
       if (effect === 'snow') {
-        // Bông tuyết (hình icon 6 cánh) rơi từ trên xuống, lắc nhẹ và xoay chậm; mờ dần ở cuối hiệu ứng
+        // Snowflakes (6-arm icon shape) fall from the top, swaying and slowly rotating; fade out at the end of the effect
         const shapes = flakeSvgs.map((d) => Skia.Path.MakeFromSVGString(d));
-        paint.setStyle(1); // vẽ nét
-        paint.setStrokeCap(1); // đầu nét tròn
+        paint.setStyle(1); // stroke
+        paint.setStrokeCap(1); // round caps
         paint.setStrokeJoin(1);
         paint.setColor(Skia.Color(FLAKE_COLOR));
         const fadeOut = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
@@ -115,7 +115,7 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
           drawFlake(canvas, paint, shape, x, y, r, phase * 57.3 + t * 90, 1.4);
         }
       } else if (hasDrop) {
-        // Giọt rơi từ mép trên xuống chỗ bấm (nhanh dần), chạm xuống thì bắn ra vài giọt nhỏ
+        // Drop falls from the top edge to the tap point (accelerating), splashes a few small droplets on landing
         const color = Skia.Color(effect === 'ink' ? '#0B0B0B' : '#5A3A24');
         paint.setStyle(0);
         paint.setColor(color);
@@ -123,7 +123,7 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
           const k = p / DROP;
           const y = -30 + (oy + 30) * k * k;
           const rx = 7;
-          const ry = 7 + 6 * k; // rơi càng nhanh giọt càng dài ra
+          const ry = 7 + 6 * k; // the faster it falls, the longer the drop
           canvas.drawOval(Skia.XYWHRect(ox - rx, y - ry, rx * 2, ry * 2), paint);
         } else {
           const k = (p - DROP) / 0.25;
@@ -139,7 +139,7 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
           }
         }
       } else if (effect === 'ripple') {
-        // Một chùm bong bóng sủi lên từ chỗ bấm, lắc lư rồi tan
+        // A cluster of bubbles rising from the tap point, wobbling then popping
         const blue = Skia.Color('#4F86C6');
         const white = Skia.Color('#FFFFFF');
         for (let i = 0; i < particles.length; i += 5) {
@@ -156,9 +156,9 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
           drawBubble(canvas, paint, x, y, r0 * (0.7 + 0.5 * t), blue, white, a * 0.85);
         }
       } else {
-        // Lá (hình icon) bay ra từ chỗ bấm, bị gió thổi sang phải, vừa bay vừa xoay và lật
+        // Leaves (icon shape) fly out from the tap point, blown right by the wind, spinning and flipping as they go
         const shapes = makeLeafPaths(Skia, leafSvgs);
-        paint.setStyle(0); // tô đặc
+        paint.setStyle(0); // fill
         for (let i = 0, k = 0; i < particles.length; i += 7, k++) {
           const start = particles[i];
           const angle = particles[i + 1];
@@ -182,7 +182,7 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
         }
       }
     } catch (e) {
-      // Lỗi khi vẽ hạt thì bỏ qua phần hạt, hiệu ứng "xoá" màn hình cũ vẫn chạy
+      // If drawing particles fails, skip them; the old-screen "wipe" still runs
     }
     return rec.finishRecordingAsPicture();
   });
@@ -202,7 +202,7 @@ export function EffectOverlay({ effect, image, origin, progress, width, height }
   );
 }
 
-// Mỗi bông tuyết 6 số: x, độ trễ, bán kính, độ lắc, pha, độ đậm
+// 6 numbers per snowflake: x, delay, radius, sway, phase, strength
 function makeFlakes(width: number, height: number) {
   const out: number[] = [];
   const count = Math.round(36 * Math.min(1.6, (width * height) / (390 * 844)));
@@ -212,14 +212,14 @@ function makeFlakes(width: number, height: number) {
   return out;
 }
 
-// Giọt bắn ra khi giọt mực / cà phê chạm xuống, mỗi giọt 3 số: hướng, quãng bay, bán kính
+// Droplets splashed when the ink / coffee drop lands, 3 numbers each: direction, distance, radius
 function makeSplash() {
   const out: number[] = [];
   for (let i = 0; i < 12; i++) out.push((i / 12) * Math.PI * 2 + rnd(i, 1) * 0.4, 30 + rnd(i, 2) * 50, 2 + rnd(i, 3) * 3.5);
   return out;
 }
 
-// Mỗi bong bóng 5 số: lúc xuất hiện, độ lệch ngang, quãng nổi lên, bán kính, pha lắc
+// 5 numbers per bubble: start time, horizontal offset, rise distance, radius, wobble phase
 function makeBubbles() {
   const out: number[] = [];
   for (let i = 0; i < 26; i++) {
@@ -228,11 +228,11 @@ function makeBubbles() {
   return out;
 }
 
-// Mỗi chiếc lá 7 số: lúc xuất hiện, hướng bay, tốc độ, kích thước, số vòng xoay, màu, sức gió
+// 7 numbers per leaf: start time, direction, speed, size, spins, color, wind strength
 function makeLeaves() {
   const out: number[] = [];
   for (let i = 0; i < 34; i++) {
-    const angle = -Math.PI / 2 + (rnd(i, 2) - 0.35) * Math.PI * 1.4; // phần lớn bay lên và sang phải
+    const angle = -Math.PI / 2 + (rnd(i, 2) - 0.35) * Math.PI * 1.4; // mostly up and to the right
     out.push(rnd(i, 1) * 0.4, angle, 160 + rnd(i, 3) * 300, 11 + rnd(i, 4) * 10, (rnd(i, 5) - 0.5) * 2.4, Math.floor(rnd(i, 6) * 5), 120 + rnd(i, 7) * 260);
   }
   return out;

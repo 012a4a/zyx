@@ -1,19 +1,19 @@
 import { useSyncExternalStore } from 'react';
 import { dbVersion, getLikedIds, getPlaylists, getSaved, subscribeDb } from './db';
 
-// Mọi thứ trong Thư viện, gom từ SQLite:
+// Everything in the Library, gathered from SQLite:
 //  - Liked Songs
-//  - playlist tự tạo
-//  - album / playlist YouTube / nghệ sĩ đã lưu (nút Lưu ở trang album, nút Theo dõi ở trang nghệ sĩ)
+//  - user-made playlists
+//  - saved albums / YouTube playlists / artists (Save on album pages, Follow on artist pages)
 type LibraryKind = 'liked' | 'local' | 'album' | 'playlist' | 'artist';
 export interface LibraryEntry {
-  key: string; // khoá duy nhất, dùng cho thứ tự tự sắp xếp: "liked", "local:<id>", "album:<id>"...
-  id: string; // id gốc (playlist trong máy, album/playlist/kênh trên YouTube)
+  key: string; // unique key, used for custom order: "liked", "local:<id>", "album:<id>"...
+  id: string; // original id (local playlist, YouTube album/playlist/channel)
   kind: LibraryKind;
   title: string;
   subtitle: string;
   thumb?: string;
-  addedAt: number; // để sắp theo "mới thêm"
+  addedAt: number; // for sorting by "recently added"
 }
 
 function getLibrary(): LibraryEntry[] {
@@ -29,9 +29,9 @@ function getLibrary(): LibraryEntry[] {
   return out;
 }
 
-// Tự đọc lại khi dữ liệu đổi (thích bài, tạo playlist, lưu album...)
-// Chỉ báo vẽ lại khi nội dung Thư viện thật sự đổi. Trước đây MỌI thay đổi trong SQLite (nghe một bài → ghi lịch sử,
-// đổi một cài đặt...) đều làm cả trang Thư viện dựng lại; tab đang ẩn thì dồn lại tới lúc mở tab → khựng 400-600ms
+// Re-read automatically when data changes (like a song, create a playlist, save an album...)
+// Only redraw when the Library content really changes. Before, EVERY SQLite change (playing a song → history write,
+// changing a setting...) rebuilt the whole Library page; a hidden tab piled them up until opened → 400-600 ms hitch
 let snap: { v: number; data: LibraryEntry[]; json: string } | null = null;
 function librarySnapshot(): LibraryEntry[] {
   const v = dbVersion();

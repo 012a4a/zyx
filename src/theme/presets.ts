@@ -1,28 +1,28 @@
-// Các bộ màu có sẵn. Mọi màn hình (trừ Player) lấy màu từ đây qua theme.colors.
-// Thêm bộ màu mới: thêm id vào ThemePresetId, thêm một mục vào PRESETS và tên vào PRESET_ORDER.
+// Built-in palettes. Every screen (except Player) takes its colors from here via theme.colors.
+// New palette: add the id to ThemePresetId, an entry to PRESETS and the name to PRESET_ORDER.
 
 export type ThemePresetId = 'dark' | 'light' | 'green' | 'ocean' | 'sea' | 'latte' | 'snow' | 'sakura' | 'meteor' | 'starry' | 'aurora' | 'smoke' | 'cover';
 
-// Các bộ có hiệu ứng nền chạy liên tục (bật/tắt bằng công tắc Hiệu ứng nền, nhớ riêng từng bộ)
+// Sets with a continuously running background effect (toggled by the Background effect switch, remembered per set)
 export type AmbientPresetId = 'snow' | 'green' | 'ocean' | 'sea' | 'latte' | 'sakura' | 'meteor' | 'starry' | 'aurora' | 'smoke';
 export const AMBIENT_PRESETS: AmbientPresetId[] = ['snow', 'green', 'ocean', 'sea', 'latte', 'sakura', 'meteor', 'starry', 'aurora', 'smoke'];
 
 export interface Palette {
-  bg: string; // nền của app
-  surface: string; // thẻ, ô, nút phụ (đặc)
-  card: string; // thẻ trong danh sách khi nền là ảnh/video (trong suốt một phần)
+  bg: string; // app background
+  surface: string; // cards, cells, secondary buttons (solid)
+  card: string; // list cards when the background is an image/video (partly transparent)
   text: string;
   textSecondary: string;
-  accent: string; // màu nhấn: nút phát, mục đang chọn...
+  accent: string; // accent: play button, selected item...
   accentText: string; // accent for TEXT / small icons on bg or surface (same as accent except Pop light themes, which need a darker shade)
-  onAccent: string; // chữ / icon đặt trên màu nhấn
+  onAccent: string; // text / icons placed on the accent
   border: string;
-  skeleton: string; // khung chờ khi đang tải
-  glass: string; // lớp màu phủ trên kính mờ (dock, mini player, popup), dùng khi cần một màu cố định
-  glassRgb: string; // màu gốc của lớp phủ kính ("r,g,b"), độ đậm tính theo thanh Độ mờ kính
-  glassTint: 'dark' | 'light'; // tông của kính mờ
+  skeleton: string; // placeholder while loading
+  glass: string; // tint over the frosted glass (dock, mini player, popups), used when a fixed color is needed
+  glassRgb: string; // base color of the glass tint ("r,g,b"), strength follows the Glass blur slider
+  glassTint: 'dark' | 'light'; // frosted glass tone
   statusBar: 'light-content' | 'dark-content';
-  switchOff: string; // nền công tắc khi tắt
+  switchOff: string; // switch background when off
 }
 
 export const PRESETS: Record<ThemePresetId, Palette> = {
@@ -60,7 +60,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'dark-content',
     switchOff: '#D0D0D0',
   },
-  // Xanh rừng tối (Tyson chọn 16/11: nền #1E321E như ảnh mẫu lá rơi), lá xanh tươi nổi trên nền, chữ sáng
+  // Dark forest green (background #1E321E like the falling-leaves sample), bright green leaves stand out, light text
   green: {
     bg: '#1E321E',
     surface: '#284228',
@@ -148,7 +148,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'dark-content',
     switchOff: '#C9D6E3',
   },
-  // Hoa anh đào: hồng phấn, chữ màu mận đậm
+  // Cherry blossom: powder pink, deep plum text
   sakura: {
     bg: '#FCEFF3',
     surface: '#F8DCE5',
@@ -166,7 +166,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'dark-content',
     switchOff: '#EBC4D1',
   },
-  // Mưa sao băng: trời đêm xanh đen, nhấn màu xanh tím nhạt như ánh sao
+  // Meteor shower: dark blue night sky, pale blue-violet accent like starlight
   meteor: {
     bg: '#070B1A',
     surface: '#141B36',
@@ -184,7 +184,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'light-content',
     switchOff: '#2A3458',
   },
-  // Trời sao (kiểu thiên văn): trời chàm có tinh vân tím, nhấn xanh lavender như ánh sao
+  // Starry sky (astronomy style): indigo sky with violet nebula, lavender accent like starlight
   starry: {
     bg: '#0B0F2E',
     surface: '#161B45',
@@ -202,7 +202,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'light-content',
     switchOff: '#2A3060',
   },
-  // Cực quang: trời đêm xanh đen, nhấn xanh lá ngọc như dải cực quang
+  // Aurora: dark blue night sky, jade green accent like the aurora band
   aurora: {
     bg: '#04101A',
     surface: '#0D1D2A',
@@ -220,7 +220,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'light-content',
     switchOff: '#1E3A44',
   },
-  // Khói màu: nền khói chuyển động (shader), mặc định dải cà phê. Nền / thẻ / kính / màu nhấn đổi theo dải màu người dùng chọn (smokeTones.ts)
+  // Color smoke: animated smoke background (shader), coffee palette by default. Background / cards / glass / accent follow the user's chosen palette (smokeTones.ts)
   smoke: {
     bg: '#120905',
     surface: '#2C160B',
@@ -238,7 +238,7 @@ export const PRESETS: Record<ThemePresetId, Palette> = {
     statusBar: 'light-content',
     switchOff: '#3E2410',
   },
-  // Theo màu ảnh bìa: bảng màu gốc (tối); khi đang nghe nhạc, nền + màu nhấn lấy từ ảnh bìa bài đang phát (coverTint.ts)
+  // From cover art: base palette (dark); while playing, background + accent come from the playing song's cover (coverTint.ts)
   cover: {
     bg: '#101014',
     surface: '#1C1C22',

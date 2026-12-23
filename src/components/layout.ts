@@ -3,23 +3,23 @@ import { EdgeInsets } from 'react-native-safe-area-context';
 import { useScreenSize } from './ScreenSize';
 import { Edge, MiniAnchor, Position, Theme } from '../theme/types';
 
-// Kích thước và vị trí của "khung điện thoại" trong cửa sổ (đo thật, xem ScreenSize.tsx)
+// Size and position of the "phone frame" in the window (measured, see ScreenSize.tsx)
 export function useFrame() {
   const { width, height } = useScreenSize();
   return { width, height, left: 0 };
 }
 
-// Ô của mỗi tab trên dock (kiểu Apple Music): ô dài theo chiều của dock để thanh trông thon dài, không vuông vức.
-// main = dọc theo dock, cross = bề dày dock. Có nhãn thì ô cao hơn để đủ chỗ cho chữ.
+// Each tab's cell on the dock (Apple Music style): long along the dock so the bar looks slim, not boxy.
+// main = along the dock, cross = dock thickness. With labels the cell is taller to fit the text.
 export const DOCK_PADDING = 6;
 export const DOCK_GAP = 2;
 export function dockCell(position: Position, labels: boolean) {
   const vertical = position !== 'top' && position !== 'bottom';
   if (vertical) return labels ? { main: 56, cross: 68 } : { main: 52, cross: 56 };
-  // Nằm ngang: to ngang dock dọc, ô rộng như tab bar của Apple Music
+  // Landscape: as wide as the vertical dock, cells wide like Apple Music's tab bar
   return labels ? { main: 80, cross: 62 } : { main: 72, cross: 58 };
 }
-// Bề dày lớn nhất của dock (dùng để chừa chỗ cuối danh sách cuộn)
+// Max dock thickness (used to reserve space at the end of scroll lists)
 export const DOCK_THICKNESS = 68 + DOCK_PADDING * 2;
 // Sideways Apple Music / Seas dock column (10/12: 76 looked too big, 62 on 20/11 too small): its width, and the strip
 // on the right that pages leave free for it (the column plus 4 pt each side)
@@ -34,7 +34,7 @@ export const MP_THICKNESS = MP_ALBUM + MP_PADDING * 2;
 
 export const STACK_GAP = 10;
 
-// Chỉ top và bottom nằm ngang, mọi vị trí còn lại xếp dọc
+// Only top and bottom are horizontal, every other position is vertical
 export const isVertical = (p: Position) => p !== 'top' && p !== 'bottom';
 
 export function dockSize(count: number, position: Position, labels: boolean) {
@@ -44,7 +44,7 @@ export function dockSize(count: number, position: Position, labels: boolean) {
   return isVertical(position) ? { width: thick, height: length } : { width: length, height: thick };
 }
 
-// offset: đẩy thêm theo trục dọc (dùng khi xếp chồng 2 khối cùng vị trí)
+// offset: extra push along the vertical axis (used when stacking 2 blocks at the same position)
 function place(position: Position, insets: EdgeInsets, m: number, offset = 0): ViewStyle {
   const top = insets.top + m;
   const bottom = insets.bottom + m;
@@ -84,13 +84,13 @@ const edgeVertical = (e: Edge) => {
   return e === 'left' || e === 'right';
 };
 
-// Kích thước mini player: dạng đầy đủ (thanh dài) hoặc dạng bubble (hình tròn / vuông bo góc)
+// Mini player size: full form (long bar) or bubble form (circle / rounded square)
 function miniSize(edge: Edge, collapsed: boolean) {
   if (collapsed) return { w: MP_THICKNESS, h: MP_THICKNESS };
   return edgeVertical(edge) ? { w: MP_THICKNESS, h: FULL_LENGTH } : { w: FULL_LENGTH, h: MP_THICKNESS };
 }
 
-// Hình chữ nhật mà dock đang chiếm trên màn hình
+// Rectangle the dock occupies on screen
 function dockRect(theme: Theme, insets: EdgeInsets, W: number, H: number): Rect {
   const { dock, miniPlayer } = theme;
   const m = dock.style.margin;
@@ -111,11 +111,11 @@ function dockRect(theme: Theme, insets: EdgeInsets, W: number, H: number): Rect 
 
 type MiniRect = Rect & { vertical: boolean };
 
-// Vị trí cuối cùng của mini player: dán vào viền theo anchor, rồi tránh dock nếu bị trùng.
-//  - Dock nằm giữa một cạnh (bottom/top/left/right) và mini player thả cùng cạnh đó: xếp ngay phía trong dock, canh giữa dock.
-//  - Dock ở góc (thanh dọc): thả ở cạnh trên/dưới sát dock thì mini player đứng dọc ngay cạnh dock, cùng đầu với dock.
-//    Thả ở cạnh của dock thì trượt dọc theo cạnh tới sát dock.
-// vertical = mini player đang đứng dọc hay nằm ngang (bubble thì vẫn nhớ hướng để lúc dãn ra đúng hướng).
+// Final mini player position: stick to the edge by anchor, then avoid the dock if they overlap.
+//  - Dock in the middle of an edge (bottom/top/left/right) and mini player dropped on the same edge: place it just inside the dock, centered.
+//  - Dock in a corner (vertical bar): dropped on the top/bottom edge next to the dock, the mini player stands vertically beside it, aligned with its end.
+//    Dropped on the dock's edge, it slides along the edge up to the dock.
+// vertical = whether the mini player is vertical or horizontal (a bubble still remembers it so it expands the right way).
 export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: number, anchor: MiniAnchor, collapsed: boolean): MiniRect {
   const m = theme.dock.style.margin;
   const gap = STACK_GAP;
@@ -126,7 +126,7 @@ export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: numb
   const horizontal = !edgeVertical(anchor.edge);
   const out = (r: Rect, vertical: boolean): MiniRect => ({ ...r, vertical });
 
-  // Tâm của mini player chạy trong khoảng [đầu + nửa bubble, cuối - nửa bubble] nên bubble và thanh dài cùng một tọa độ t
+  // The mini player center runs within [start + half bubble, end - half bubble] so bubble and long bar share the same t
   let x: number, y: number;
   if (horizontal) {
     x = clamp(L + half + t * (R - L - MP_THICKNESS) - w / 2, L, Math.max(L, R - w));
@@ -154,7 +154,7 @@ export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: numb
     }
   }
 
-  // Dock ở góc, mini player đang nằm ngang ở cạnh trên/dưới: đứng dọc ngay cạnh dock, cùng đầu với dock
+  // Dock in a corner, mini player horizontal on the top/bottom edge: stand vertically right beside the dock, aligned with its end
   const cornerDock = dp !== 'top' && dp !== 'bottom' && dp !== 'left' && dp !== 'right';
   if (cornerDock && horizontal) {
     const vs = collapsed ? { w: MP_THICKNESS, h: MP_THICKNESS } : { w: MP_THICKNESS, h: FULL_LENGTH };
@@ -171,7 +171,7 @@ export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: numb
     );
   }
 
-  // Trượt dọc theo cạnh sang phía nào còn chỗ và gần hơn
+  // Slide along the edge toward whichever side has room and is closer
   if (horizontal) {
     const options = [dock.x - gap - w, dock.x + dock.w + gap].filter((c) => c >= L - 0.5 && c <= R - w + 0.5);
     if (options.length) {
@@ -186,7 +186,7 @@ export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: numb
     }
   }
 
-  // Không còn chỗ để trượt: lùi vào phía trong dock
+  // No room to slide: move inside the dock
   switch (anchor.edge) {
     case 'bottom': return out(fit({ ...rect, y: dock.y - gap - h }), false);
     case 'top': return out(fit({ ...rect, y: dock.y + dock.h + gap }), false);
@@ -195,8 +195,8 @@ export function resolveMini(theme: Theme, insets: EdgeInsets, W: number, H: numb
   }
 }
 
-// Từ điểm ngón tay đang ở, tìm cạnh gần nhất và vị trí dọc theo cạnh đó.
-// prev: cạnh đang chọn. Gần góc thì giữ cạnh cũ trừ khi cạnh kia gần hơn hẳn, để không nhảy qua lại giữa hai cạnh.
+// From the finger position, find the nearest edge and the position along it.
+// prev: current edge. Near a corner keep the old edge unless the other is clearly closer, so it doesn't flip between two edges.
 // worklet: the drag of the mini player picks its spot on the UI thread
 export function targetAnchor(px: number, py: number, W: number, H: number, insets: EdgeInsets, m: number, prev?: Edge): MiniAnchor {
   'worklet';
@@ -209,12 +209,12 @@ export function targetAnchor(px: number, py: number, W: number, H: number, inset
   return { edge, t: hi > lo ? clamp((v - lo) / (hi - lo), 0, 1) : 0.5 };
 }
 
-// Chỉ dock còn dùng cách định vị cũ (8 vị trí cố định)
+// Only the dock still uses the old positioning (8 fixed spots)
 export function computeLayout(theme: Theme, insets: EdgeInsets) {
   return { dockStyle: place(theme.dock.position, insets, theme.dock.style.margin) };
 }
 
-// Chia màn hình thành lưới 3x3. Ô giữa thì chọn cạnh gần nhất.
+// Split the screen into a 3x3 grid. The center cell picks the nearest edge.
 export function targetPosition(x: number, y: number, w: number, h: number): Position {
   'worklet';
   const col = x < w / 3 ? 0 : x > (w * 2) / 3 ? 2 : 1;

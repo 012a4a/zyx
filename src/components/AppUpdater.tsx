@@ -10,12 +10,12 @@ const stopMusic = () => {
   if (musicSupported) audio().releaseForReload();
 };
 
-const CHECK_EVERY = 30 * 60 * 1000; // quay lại app thì kiểm tra lại, nhưng không quá 30 phút một lần
+const CHECK_EVERY = 30 * 60 * 1000; // check again when returning to the app, but at most once every 30 minutes
 
-// Cập nhật app không cần cài lại (EAS Update): code JS + ảnh mới được tải về từ máy chủ của Expo.
-//  - mở app (và mỗi lần quay lại app, cách nhau ít nhất 30 phút): hỏi xem có bản mới không
-//  - có thì tải ngầm, tải xong hỏi người dùng "Khởi động lại để cập nhật?"; chọn Để sau thì lần mở app sau tự dùng bản mới
-// Không làm gì trong Expo Go / lúc đang phát triển (expo-updates tắt ở đó) và trên web
+// App updates without reinstalling (EAS Update): new JS code + images downloaded from Expo's servers.
+//  - on app open (and each return to the app, at least 30 minutes apart): ask if there's a new version
+//  - if so, download in the background, then ask "Restart to update?"; choosing Later uses the new version on next launch
+// Does nothing in Expo Go / during development (expo-updates is off there) and on web
 export function AppUpdater() {
   const t = useT();
   const tRef = useRef(t);
@@ -23,7 +23,7 @@ export function AppUpdater() {
 
   useEffect(() => {
     if (Platform.OS === 'web' || __DEV__) return;
-    // Nạp lúc chạy để môi trường không có expo-updates (web) không lỗi
+    // Loaded at runtime so environments without expo-updates (web) don't crash
     const Updates = require('expo-updates') as typeof import('expo-updates');
     if (!Updates.isEnabled) return;
 
@@ -75,7 +75,7 @@ export function AppUpdater() {
           },
         ]);
       } catch (e) {
-        console.warn('[update]', e); // mất mạng, máy chủ lỗi...: lần sau thử lại
+        console.warn('[update]', e); // offline, server error...: try again next time
       } finally {
         busy = false;
       }

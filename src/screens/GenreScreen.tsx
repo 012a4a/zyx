@@ -23,9 +23,9 @@ const PAD = 16;
 const CARD = GENRE_CARD;
 const HERO_H = 230;
 
-// Trang một thể loại / tâm trạng (Pop, Lo-fi, Chill, Workout...):
-//  - phần đầu: màu của ô thể loại tan dần vào nền, tên thể loại thật to, nút Phát (trộn bài từ playlist nổi bật)
-//  - bên dưới: các kệ playlist của thể loại đó lấy từ YouTube Music (nổi bật, cộng đồng...)
+// A genre / mood page (Pop, Lo-fi, Chill, Workout...):
+//  - header: the genre tile's color fades into the background, big genre name, Play button (shuffles from the featured playlist)
+//  - below: that genre's playlist shelves from YouTube Music (featured, community...)
 export function GenreScreen({ page }: { page: GenrePage }) {
   const BACK_R = squareRadius(40); // computed while rendering so Theme Studio → Button shape applies
   const PLAY_R = squareRadius(56);
@@ -34,14 +34,14 @@ export function GenreScreen({ page }: { page: GenrePage }) {
   const pad = useContentInsets();
   const { push, pop } = useNav();
   const goBack = useAnimatedBack() ?? pop;
-  // Trượt vào xong mới dựng các kệ (nhiều ảnh) để hiệu ứng mở trang không bị khựng; trước đó chỉ dựng 1 kệ đầu
+  // Build the shelves (many images) only after the slide-in so opening doesn't stutter; before that only the first shelf
   const entered = useEntered();
   const { playTrack, shuffle, toggleShuffle } = usePlayerPick('playTrack', 'shuffle', 'toggleShuffle');
   const sheet = useActionSheet();
   const { text, textSecondary, accent, accentText, surface } = theme.colors;
   const { scrollY, onScroll } = useStretchScroll();
 
-  // Có sẵn trên máy (đã mở hoặc đã tải trước): hiện ngay, cũ quá thì làm mới ngầm
+  // Already on the device (opened or prefetched): show instantly, refresh in the background if too old
   const [shelves, setShelves] = useState<Shelf[] | null>(() => cachedGenre(page.params)?.shelves ?? null);
   const [status, setStatus] = useState<'loading' | 'done' | 'error'>(shelves ? 'done' : 'loading');
   const [retry, setRetry] = useState(0);
@@ -74,7 +74,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
     else if (c.song) playTrack(toTrack(c.song), [toTrack(c.song)]);
   };
 
-  // Nút Phát: lấy bài từ playlist đầu tiên của trang rồi phát trộn
+  // Play button: take songs from the page's first playlist and shuffle
   const playGenre = async () => {
     const first = shelves?.flatMap((s) => s.cards).find((c) => c.kind === 'playlist' || c.kind === 'album');
     if (!first || starting) return;
@@ -96,7 +96,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: pad.bottom + pad.endPadding }}>
-        {/* Màu của ô thể loại tan dần vào nền, tên thể loại đè lên */}
+        {/* Genre tile color fades into the background, genre name on top */}
         <View style={{ height: HERO_H + pad.top }}>
           <StretchyBg scrollY={scrollY} height={HERO_H + pad.top}>
             <LinearGradient colors={[page.color, page.color + 'AA', page.color.slice(0, 7) + '00']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />

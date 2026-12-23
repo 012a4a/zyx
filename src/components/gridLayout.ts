@@ -1,12 +1,12 @@
-// Tính toán lưới cho danh sách kéo thả. File thuần (không import React Native)
-// nên có thể test độc lập. Mọi ô được đặt tuyệt đối theo index, nên đổi thứ tự
-// chỉ là đổi toạ độ đích, không bao giờ làm layout thật thay đổi.
+// Grid math for drag-and-drop lists. Plain file (no React Native imports)
+// so it can be tested on its own. Every cell is positioned absolutely by index, so reordering
+// only changes target coordinates, never the real layout.
 //
-// Các hàm bên dưới có 'worklet' vì được gọi trực tiếp trên UI thread khi kéo
-// (xem Reorderable.tsx). Chúng vẫn gọi bình thường được ở JS thread.
+// The functions below are 'worklet' because they're called directly on the UI thread while dragging
+// (see Reorderable.tsx). They can still be called normally on the JS thread.
 
 export interface Geometry {
-  columns: number; // 1 = dạng danh sách
+  columns: number; // 1 = list view
   cellWidth: number;
   gapX: number;
   gapY: number;
@@ -20,12 +20,12 @@ export interface Rect {
 }
 
 export interface GridResult {
-  rects: Rect[]; // rects[i] là ô ở vị trí thứ i
+  rects: Rect[]; // rects[i] is the cell at position i
   totalHeight: number;
 }
 
-// heights: chiều cao đã đo của từng ô. Ô chưa đo thì dùng fallbackH.
-// Chiều cao của một hàng là chiều cao lớn nhất trong hàng đó, các ô canh theo mép trên.
+// heights: measured height of each cell. Unmeasured cells use fallbackH.
+// A row's height is the tallest cell in it, cells aligned to the top edge.
 export function computeSlots(
   ids: string[],
   heights: Record<string, number>,
@@ -65,7 +65,7 @@ export function computeSlots(
   return { rects, totalHeight };
 }
 
-// Vị trí (index) có tâm gần điểm (cx, cy) nhất. Trả -1 nếu không có ô nào.
+// Position (index) whose center is closest to (cx, cy). Returns -1 if there are no cells.
 export function slotIndexAt(rects: Rect[], cx: number, cy: number): number {
   'worklet';
   let best = -1;
@@ -83,7 +83,7 @@ export function slotIndexAt(rects: Rect[], cx: number, cy: number): number {
   return best;
 }
 
-// Trả mảng mới, id được chuyển tới vị trí toIndex. Không sửa mảng gốc.
+// Returns a new array with id moved to toIndex. Doesn't modify the original.
 export function moveId(order: string[], id: string, toIndex: number): string[] {
   'worklet';
   const from = order.indexOf(id);

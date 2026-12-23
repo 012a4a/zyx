@@ -5,11 +5,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 
-// Nền chung của cả app, nằm sau mọi màn hình (trừ Player):
-//  - 'preset': màu nền của bộ màu
-//  - 'image': ảnh hoặc GIF (expo-image tự chạy GIF)
-//  - 'video': video lặp, không tiếng
-// Phủ thêm một lớp tối (theme tối) hoặc sáng (theme sáng) theo "độ tối nền" để chữ luôn đọc được.
+// The app-wide background, behind every screen (except Player):
+//  - 'preset': the palette's background color
+//  - 'image': image or GIF (expo-image animates GIFs)
+//  - 'video': looping video, muted
+// Adds a dark (dark theme) or light (light theme) overlay by "background dim" so text stays readable.
 export function AppBackground() {
   const { theme } = useTheme();
   const { type, uri, dim } = theme.background;
@@ -34,13 +34,13 @@ function VideoBg({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = true;
-    // Trộn chung, không giành âm thanh: nhạc đang phát không bị dừng vì video nền
+    // Mix, don't take over audio: the playing music isn't stopped by the background video
     p.audioMixingMode = 'mixWithOthers';
     p.showNowPlayingNotification = false;
     p.staysActiveInBackground = false;
     p.play();
   });
-  // Ra khỏi app thì dừng video cho đỡ tốn pin, quay lại thì chạy tiếp
+  // Pause the video when leaving the app to save battery, resume on return
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       try {
@@ -53,10 +53,10 @@ function VideoBg({ uri }: { uri: string }) {
   return <VideoView player={player} contentFit="cover" nativeControls={false} style={StyleSheet.absoluteFill} />;
 }
 
-// Bản sao đứng yên của nền chung, đặt bên trong trang đang được vuốt quay lại: trang trượt đi nhưng nền vẫn
-// giữ nguyên chỗ (màu nền, ảnh, cảnh trời sao), không còn bị thay bằng một mảng màu trơn.
-// live: chỉ bật lúc trang đang trượt (không chạy hiệu ứng thứ hai suốt lúc trang đứng yên cho đỡ tốn pin).
-// Video thì không phát bản thứ hai (tốn pin): dùng lớp phủ tối / sáng như trước.
+// A still copy of the shared background, placed inside the page being swiped back: the page slides away but the background
+// stays put (color, image, starry scene) instead of being replaced by a flat color block.
+// live: only on while the page is sliding (no second effect running while the page sits still, saves battery).
+// Video doesn't play a second copy (battery): use the dark / light overlay as before.
 const scene = Platform.OS === 'web' ? null : (require('../theme/effects/Ambient') as typeof import('../theme/effects/Ambient'));
 export function PageBackdrop({ live = false }: { live?: boolean }) {
   const { theme } = useTheme();
@@ -72,13 +72,13 @@ export function PageBackdrop({ live = false }: { live?: boolean }) {
       )}
       {scene && !media && <scene.ThemeScene />}
       {!media && theme.preset === 'cover' && <CoverBackdrop />}
-      {/* Đang vuốt: chạy cả hiệu ứng (sao băng, hoa rơi...) theo cùng đồng hồ với nền chung nên khớp nhau */}
+      {/* While swiping: run the effect too (meteors, falling petals...) on the same clock as the shared background so they match */}
       {scene && live && <scene.AmbientEffect />}
     </View>
   );
 }
 
-// Bộ "Theo ảnh bìa": nền chuyển màu êm (~0,9s) mỗi khi đổi bài, kèm một quầng sáng nhẹ màu nhấn ở phía trên
+// "From cover art" set: background crossfades smoothly (~0.9 s) on each song change, plus a soft accent glow at the top
 function CoverBackdrop() {
   const { theme } = useTheme();
   const to = theme.background.color;

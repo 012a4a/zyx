@@ -41,7 +41,7 @@ import { sharedLink, ytLink } from '../data/shareLink';
 import { popMode, popRow, popThumb, POP_ACCENTS } from '../theme/pop';
 
 type Row = Track & { position?: number };
-const DL_GREEN = '#34C759'; // xanh lá kiểu iOS: cả danh sách đã tải về máy
+const DL_GREEN = '#34C759'; // iOS-style green: the whole list is downloaded
 type Info = { title: string; subtitle: string; thumb?: string; owner?: Collection['owner']; description?: string; cover?: string };
 
 const fmtTotal = (sec: number, t: Translate) => {
@@ -49,12 +49,12 @@ const fmtTotal = (sec: number, t: Translate) => {
   return m >= 60 ? t('col.hours', { h: Math.floor(m / 60), m: m % 60 }) : t('col.minutes', { m });
 };
 
-// Trang danh sách bài (kiểu trang album của Spotify):
-//  - ảnh bìa lớn tràn ngang ở trên, cạnh dưới tan dần vào nền; tên album ở giữa, nghệ sĩ (ảnh tròn nhỏ + tên), loại • năm
-//  - hàng nút: trộn bài | Phát | lưu vào Thư viện
-//  - danh sách bài: tên + nghệ sĩ, dấu tích xanh nếu đã thích, nút ... mở bảng thao tác
-//  - cuối trang: số bài • tổng thời lượng
-// Dùng cho: playlist / album trên YouTube Music, Liked Songs, playlist tự tạo
+// Song list page (like Spotify's album page):
+//  - big full-width cover at the top, bottom edge fading into the background; album name in the middle, artist (small round photo + name), type • year
+//  - button row: shuffle | Play | save to Library
+//  - song list: title + artist, green check if liked, ... button opens the action sheet
+//  - page end: song count • total duration
+// Used for: YouTube Music playlists / albums, Liked Songs, user-made playlists
 export function CollectionScreen({ page }: { page: CollectionPage }) {
   const TOP_R = squareRadius(42); // computed while rendering so Theme Studio → Button shape applies
   const ROUND_R = squareRadius(48);
@@ -63,21 +63,21 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const pad = useContentInsets();
   const { width, height } = useScreenSize();
   const { push, pop } = useNav();
-  const goBack = useAnimatedBack() ?? pop; // trượt ra rồi mới đóng
-  // Trượt vào xong mới dựng hết danh sách (trước đó chỉ vài bài đầu) để hiệu ứng mở trang không bị khựng
+  const goBack = useAnimatedBack() ?? pop; // slide out, then close
+  // Build the full list only after the slide-in (before that only the first few songs) so opening doesn't stutter
   const entered = useEntered();
   const { track, playTrack, shuffle, toggleShuffle, liked, addToQueue, toggleLike } = usePlayerPick('track', 'playTrack', 'shuffle', 'toggleShuffle', 'liked', 'addToQueue', 'toggleLike');
   const songMenu = useSongMenu();
   const sheet = useActionSheet();
   const dbv = useDbVersion();
   const { text, textSecondary, accent, accentText, surface, border } = theme.colors;
-  // Nút tròn (trộn bài, lưu, đổi tên, back) là tấm kính giống dock
+  // Round buttons (shuffle, save, rename, back) are glass tiles like the dock
   const gs = glassShadow(0.6, theme.colors.glassTint !== 'dark');
   const roundGlass = (p: SharedValue<number>) => <GlassFill radius={ROUND_R} solid={0.45} slab press={p} />;
 
   const [allRows, setRows] = useState<Row[]>([]);
-  // Nút "Đã tải" ở Thư viện đang bật: chỉ hiện (và chỉ phát) các bài đã tải về máy
-  // Offline: tự chỉ hiện bài đã tải (không đổi lựa chọn đã lưu của nút "Đã tải")
+  // Library's "Downloaded" button is on: only show (and only play) downloaded songs
+  // Offline: automatically show only downloaded songs (without changing the saved "Downloaded" choice)
   const offlineNow = useOffline();
   const onlyDl = useOnlyDownloaded() || offlineNow;
   const dlVer = useDownloadVersion();
@@ -93,7 +93,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     const shown = onlyDl ? allRows.filter((r) => isDownloaded(r.id)) : allRows;
     return az ? [...shown].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })) : shown;
   }, [allRows, onlyDl, dlVer, az]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Nút tải cả danh sách (bên phải nút Phát): xanh lá khi mọi bài đã tải; đang tải thì hiện số bài đã xong / tổng
+  // Download-whole-list button (right of Play): green when every song is downloaded; while downloading shows done / total
   const dlKey = `${page.source}:${page.id}`;
   const batch = batchOf(dlKey);
   const dlCount = allRows.reduce((n, r) => n + (isDownloaded(r.id) ? 1 : 0), 0);
@@ -103,7 +103,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const [isPublic, setIsPublic] = useState(false);
   const [retry, setRetry] = useState(0);
 
-  // Playlist / album YouTube: tải qua mạng (một lần)
+  // YouTube playlist / album: load over the network (once)
   useEffect(() => {
     if (page.source !== 'yt') return;
     if (!musicSupported) return setStatus('error');
@@ -131,7 +131,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     if (page.source === 'trending' || page.source === 'shared') setStatus('error');
   }, [page]);
 
-  // Liked Songs / playlist tự tạo: đọc từ máy, tự cập nhật khi dữ liệu đổi
+  // Liked Songs / user-made playlist: read from the device, updates when the data changes
   useEffect(() => {
     if (page.source === 'liked') {
       const list = getLikedTracks();
@@ -140,7 +140,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       setStatus('done');
     } else if (page.source === 'local') {
       const p = getPlaylist(page.id);
-      if (!p) return pop(); // playlist đã bị xoá
+      if (!p) return pop(); // playlist was deleted
       setRows(getPlaylistTracks(page.id));
       setInfo({ title: p.title, subtitle: '', thumb: p.thumb, description: p.description, cover: p.cover });
       setIsPublic(p.isPublic);
@@ -171,7 +171,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const yt = page.source === 'yt';
   const isAlbum = yt && page.kind === 'album';
 
-  // Album / playlist YouTube: lưu vào Thư viện
+  // YouTube album / playlist: save to Library
   const saved = useMemo(() => yt && isSaved(page.kind, page.id), [page, dbv, yt]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleSaved = () => {
     setSaved({ kind: page.kind, id: page.id, title: info.title, subtitle: info.subtitle, thumb: info.thumb }, !saved);
@@ -204,7 +204,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
       { label: t('col.deleteAction'), icon: 'trash-outline', destructive: true, run: () => { deletePlaylist(page.id); pop(); } },
     ]);
 
-  // Playlist tự tạo: đổi ảnh bìa (chọn ảnh vuông từ thư viện ảnh), bỏ ảnh bìa, sửa mô tả
+  // User-made playlist: change cover (pick a square photo), remove cover, edit description
   const changeCover = async () => {
     const r = await pickSquareImage('playlists');
     if (r === 'canceled') return;
@@ -219,7 +219,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const editDescription = () =>
     sheet.openInput({ title: t('col.descTitle'), initial: info.description ?? '', submit: t('sheet.save'), onSubmit: (v) => setPlaylistDescription(page.id, v) });
 
-  // Nút ... góc trên phải: các việc với cả album / playlist
+  // Top-right ... button: actions for the whole album / playlist
   const openMore = () => {
     const actions: SheetAction[] = [];
     if (yt) {
@@ -256,7 +256,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     );
   };
 
-  // ---- Phần đầu trang
+  // ---- Page header
   // 10/12 redesign (Tyson picked mock "1A · Ambient"): a square cover in the middle with a deep shadow and its own
   // colours glowing softly behind it (no colour wash over the user's background any more), the title and meta under
   // it, Play and Shuffle as two equal buttons, then a row of small chips for A–Z and Download. Pop style and
@@ -264,14 +264,14 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const lux = !popMode.on && !landscape;
   const coverSide = Math.min(Math.round(width * 0.56), 240);
   const heroH = Math.min(Math.round(width * 1.05), 480);
-  const { scrollY, onScroll } = useStretchScroll(); // ảnh bìa giãn ra khi kéo quá đầu trang
-  useDockCollapse(scrollY); // dock Apple Music: cuộn xuống thì thu dock
+  const { scrollY, onScroll } = useStretchScroll(); // cover stretches when overscrolling past the top
+  useDockCollapse(scrollY); // Apple Music dock: scroll down collapses it
   const imgSize = Math.round(width * PixelRatio.get());
   const meta = [info.subtitle].filter(Boolean).join(' • ');
 
   const infoBlock = (
     <>
-      {/* Tên, nghệ sĩ, loại • năm: nằm đè lên phần ảnh đã tan vào nền */}
+      {/* Title, artist, type • year: on top of the part of the image that fades into the background */}
       <View style={{ alignItems: 'center', marginTop: landscape ? 14 : lux ? 24 : -96, paddingHorizontal: 8 }}>
         <Text numberOfLines={2} style={[styles.title, { color: text }, lux && { fontWeight: '600', letterSpacing: -0.3 }]}>{info.title}</Text>
         {!!info.owner && (
@@ -281,7 +281,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
           </Tap>
         )}
         {!!meta && <Text numberOfLines={1} style={{ color: textSecondary, fontSize: 14, marginTop: 6 }}>{meta}</Text>}
-        {/* Mô tả của playlist tự tạo (bấm để sửa) */}
+        {/* Description of a user-made playlist (tap to edit) */}
         {(local || page.source === 'shared') && !!info.description && (
           <Tap kind="row" radius={12} onPress={editDescription} disabled={!local} style={{ marginTop: 8, paddingHorizontal: 12 }}>
             <Text numberOfLines={3} style={{ color: textSecondary, fontSize: 14, textAlign: 'center', lineHeight: 20 }}>{info.description}</Text>
@@ -338,7 +338,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   // 10/12: sideways uses the same style-1 buttons (Play + Shuffle, A–Z / Downloaded chips) as upright, outside Pop
   const actionsBlock = lux || (landscape && !popMode.on) ? luxActions : (
     <>
-      {/* Phát (trái) | A–Z, Tải, Trộn bài (phải). Lưu / Đổi tên nằm trong menu "…" */}
+      {/* Play (left) | A–Z, Download, Shuffle (right). Save / Rename are in the "…" menu */}
       <View style={[styles.actions, landscape && { gap: 12 }]}>
         {/* Pop: an accent block with an ink outline that sinks onto its own hard shadow, like every Pop button */}
         <Tap
@@ -378,7 +378,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             </>
           )}
         </Tap>
-        {/* Tải cả danh sách: chưa tải → mũi tên; đang tải → "đã xong/tổng" (chạm để dừng); tải hết → xanh lá (chạm để xoá bản tải) */}
+        {/* Download whole list: not downloaded → arrow; downloading → "done/total" (tap to stop); all done → green (tap to delete downloads) */}
         <Tap
           kind="button"
           radius={ROUND_R}
@@ -485,7 +485,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
             <Ionicons name="musical-notes" size={96} color={textSecondary} />
           </View>
         )}
-        {/* Tối nhẹ ở đỉnh cho nút back dễ thấy, cạnh dưới tan dần vào nền */}
+        {/* Slight darkening at the top so the back button stands out, bottom edge fades into the background */}
         <LinearGradient colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0)']} locations={[0, 0.35]} style={StyleSheet.absoluteFill} />
         </FadeBottom>
         </StretchyBg>
@@ -534,8 +534,8 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
         : []
     );
 
-  // Mỗi dòng là component riêng (memo): trạng thái nhạc đổi (bấm trộn bài, phát / dừng...) thì chỉ dòng nào thật sự đổi
-  // (bài đang phát, dấu tích thích) mới vẽ lại, không vẽ lại cả danh sách như trước
+  // Each row is its own component (memo): when player state changes (shuffle, play / pause...) only rows that really change
+  // (playing song, liked check) redraw, not the whole list like before
   const handlers = useRef({ play: (_r: Row) => {}, menu: (_r: Row) => {}, like: (_r: Row) => {} });
   handlers.current.like = (r: Row) => toggleLike(r.id, r);
   handlers.current.play = (r: Row) => playTrack(r, rows, ctx);
@@ -553,12 +553,12 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
     [track.id, liked, isAlbum, theme.colors, theme.buttonShape, dlVer] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // ================= Màn hình ngang =================
-  // Trái: ảnh bìa vuông + tên + nút Phát / Trộn / Lưu (cuộn riêng nếu dài). Phải: danh sách bài cuộn riêng
+  // ================= Landscape =================
+  // Left: square cover + title + Play / Shuffle / Save buttons (own scroll if long). Right: song list with its own scroll
   if (landscape) {
     // a fixed left column (approved sideways mock, 10/12): the rest of the width is the song list
     const leftW = Math.round(Math.min(300, Math.max(250, width * 0.36)));
-    // Ảnh vừa đủ để tên + các nút Phát / Trộn / Lưu bên dưới vẫn nằm trong màn hình
+    // Image just small enough that the title + Play / Shuffle / Save buttons below stay on screen
     const art = Math.max(110, Math.min(leftW - 96, 170, height - pad.top - pad.bottom - 250));
     return (
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
@@ -718,7 +718,7 @@ const SongRow = React.memo(function SongRow({
   const pop = popMode.on;
   const inner = (
     <>
-      {/* Album: các bài cùng ảnh bìa nên bỏ ảnh đi (giống Spotify); playlist thì giữ ảnh từng bài */}
+      {/* Album: songs share the cover so drop the images (like Spotify); playlists keep each song's image */}
       {showThumb &&
         (item.thumb ? (
           <Image source={{ uri: item.thumb }} style={[styles.thumb, { backgroundColor: colors.surface }, popThumb()]} />

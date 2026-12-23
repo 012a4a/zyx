@@ -1,14 +1,14 @@
 // 11/12 (Tyson): the bar is redrawn after the Dot / Material mocks — a pill that holds every tab, Search included (the
 // small Search bar above it is gone). The chosen tab opens out: a filled pill with the tab's name sliding out beside
 // its glyph, the other tabs move aside. Only transforms and opacity change (nothing is resized), the bubble stays.
-// Dock kiểu Seas (Cài đặt → Kiểu dock → Seas), dựng theo trang thử "Seas – Dock Seas":
-//  - thanh tab kính bo góc vuông (không phải viên thuốc như Apple Music), vệt chọn trượt dưới tab đang mở
-//  - bên phải: bong bóng mini player cố định (ảnh bìa đúc trong khối kính — giống bong bóng của dock Bar)
-//      chạm = mở player (player nở ra từ bong bóng) · giữ ~0,45s = phát / dừng (rung nhẹ)
-//      chưa có bài: bong bóng kính trong suốt có nốt nhạc, chạm = mở Tìm kiếm
-//  - phía trên, giữa dock: thanh "Search" nhỏ kiểu màn hình chính iOS — chạm = sang trang Tìm kiếm + bật bàn phím
-//  - dock và thanh Search luôn hiện đủ, không thu khi cuộn
-// Chỉ dùng khi màn hình dọc; xoay ngang thì App dùng lại dock dạng thanh dọc
+// Seas-style dock (Settings → Dock style → Seas), built from the "Seas – Dock" test page:
+//  - square-cornered glass tab bar (not a pill like Apple Music), selection slides under the open tab
+//  - right side: fixed mini player bubble (cover cast in a glass block — like the Bar dock bubble)
+//      tap = open player (player grows out of the bubble) · hold ~0.45 s = play / pause (light haptic)
+//      no song yet: clear glass bubble with a music note, tap = open Search
+//  - above, centered on the dock: small "Search" bar like the iOS home screen — tap = go to Search + open the keyboard
+//  - dock and Search bar always fully shown, don't collapse on scroll
+// Portrait only; in landscape App uses the vertical bar dock instead
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './T';
@@ -27,13 +27,13 @@ import { GlassFill, glassShadow, hasLiquidGlass } from './Glass';
 import { usePlayerPick, ViewRef } from '../player/PlayerProvider';
 import { playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition';
 
-// M: lề hai bên · H: cao dock · R: bo góc dock · B: cỡ bong bóng · GAP: khe dock ↔ bong bóng
+// M: side margin · H: dock height · R: dock corner radius · B: bubble size · GAP: dock ↔ bubble gap
 // SH: cao thanh Search · SGAP: khe thanh Search ↔ dock
 // 11/12 (Tyson): the bar spans the screen and the mini player is a pill above it, as in the Apple Music dock
 // SH / SGAP now measure that pill and the gap under it (they used to be the small Search bar)
 export const ZX = { M: 14, H: 66, R: 33, B: 66, GAP: 10, SH: 54, SGAP: 8 };
 const zxBottom = (insetBottom: number) => Math.max(14, insetBottom - 8);
-// Phần cuối trang cần chừa để mục cuối kéo lên được khỏi dock + thanh Search
+// Bottom space pages must leave so the last item can scroll clear of the dock + Search bar
 export const zxEndPadding = (insetBottom: number) => zxBottom(insetBottom) + ZX.H + ZX.SGAP + ZX.SH + 12 - insetBottom;
 
 const SNAP = { stiffness: 420, damping: 32, mass: 1 };
@@ -65,7 +65,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   const tw = ws;
   const idx = tabs.indexOf(active as Tab);
 
-  // ---- vệt chọn trượt dưới tab đang mở (mở player / tìm kiếm thì giữ chỗ tab cũ)
+  // ---- selection sliding under the open tab (opening player / search keeps the old tab's spot)
   const lastIdx = useRef(Math.max(0, idx));
   if (idx >= 0) lastIdx.current = idx;
   // sel: the open tab as a number that glides from the old tab to the new one; everything in the bar is placed from it
@@ -75,7 +75,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: sel.value * tw }] }));
 
-  // ---- nhấn: phản hồi ngay lúc chạm
+  // ---- press: respond right on touch
   const bubblePress = useSharedValue(1);
   const squish = (sv: typeof bubblePress, k: number) => ({
     in: () => (sv.value = withSpring(reduced ? 1 : k, SQUISH)),
@@ -84,18 +84,18 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   const bubbleSq = squish(bubblePress, 0.93);
   const bubbleStyle = useAnimatedStyle(() => ({ transform: [{ scale: bubblePress.value }] }));
 
-  // ---- theo độ mở của player: dock + thanh Search trượt xuống, bong bóng mờ đi ngay (player nở ra từ chính nó)
+  // ---- follows player openness: dock + Search bar slide down, bubble fades immediately (the player grows out of it)
   const pp = playerProgress;
   const sink = bottom + H + SGAP + SH + 24;
   const barsOut = useAnimatedStyle(() => ({
     opacity: interpolate(pp.value, [0, 0.7], [1, 0], 'clamp'),
     transform: [{ translateY: interpolate(pp.value, [0, 1], [0, sink]) }],
   }));
-  // Bong bóng thật tắt hẳn ngay khi player bắt đầu mở và chỉ hiện lại khi ảnh bìa đã đáp đúng chỗ (pp ≈ 0):
-  // trước đây nó hiện dần từ pp 0,22 trong lúc ảnh bìa còn đang bay → thấy hai ảnh cùng lúc ("dư ảnh")
-  // ...và trong đoạn cuối (pp < FADE_LAND) bong bóng thật đã nằm sẵn bên dưới để lớp hiệu ứng mờ dần lộ nó ra (Rect.fade)
+  // The real bubble turns off as soon as the player starts opening and only reappears once the cover has landed (pp ≈ 0):
+  // before, it faded in from pp 0.22 while the cover was still flying → two images at once ("ghosting")
+  // ...and in the last stretch (pp < FADE_LAND) the real bubble already sits underneath so the fading effect layer reveals it (Rect.fade)
 
-  // ---- bong bóng mini player
+  // ---- mini player bubble
   const { track, togglePlay, isPlaying, next } = usePlayerPick('track', 'togglePlay', 'isPlaying', 'next');
   const artRef = useRef<ViewRef>(null);
   const miniOut = useAnimatedStyle(() => ({ opacity: interpolate(pp.value, [0, 0.12], [1, 0], 'clamp') }));
@@ -113,7 +113,7 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   return (
     <View pointerEvents={hidden ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>
       <View pointerEvents="box-none" style={[styles.abs, { left: 0, right: 0, bottom, height: H + SGAP + SH + 12 }]}>
-        {/* thanh tab bo góc vuông */}
+        {/* square-cornered tab bar */}
         <Animated.View style={[styles.abs, { left: M, bottom: 0, width: dockW, height: H, borderRadius: R, borderCurve: 'continuous' }, glassShadow(1, light), barsOut]}>
           <GlassFill radius={R} solid={0.5} slab dock chrome noRim={noRim} />
           <Animated.View

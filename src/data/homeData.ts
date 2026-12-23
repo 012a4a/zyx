@@ -7,7 +7,7 @@ import type { TrendingRange, TrendingRegion } from '../theme/types';
 import type { Track } from './mock';
 
 // ---------------------------------------------------------------------------
-// Dữ liệu từ YouTube Music: tải một lần, dùng lại 30 phút (đổi tab qua lại không tải lại)
+// Data from YouTube Music: load once, reuse for 30 minutes (switching tabs doesn't reload)
 // ---------------------------------------------------------------------------
 export const TTL = 30 * 60 * 1000;
 const remote = new Map<string, { at: number; p: Promise<any> }>();
@@ -22,9 +22,9 @@ export function once<T>(key: string, load: () => Promise<T>): Promise<T> {
 export const homeFeed = () => once('home', () => ytmusic().getHomeShelves());
 export const explore = () => once('explore', () => ytmusic().getExploreShelves());
 
-// Dùng chung cho các khối tải qua mạng.
-// Có bản đã lưu trong máy thì hiện ngay (như Spotify), rồi tải bản mới chạy ngầm khi bản lưu đã cũ hơn `fresh`.
-// Tải lỗi mà đang có bản lưu thì cứ giữ bản lưu, không báo lỗi.
+// Shared by the blocks loaded over the network.
+// If a saved copy exists, show it instantly (like Spotify), then fetch a new one in the background when the saved one is older than `fresh`.
+// If loading fails while a saved copy exists, keep the saved copy, no error.
 export function useRemote<T>(key: string, load: () => Promise<T>, enabled = true, fresh = 60 * 60 * 1000) {
   const [state, setState] = useState<{ status: 'loading' | 'done' | 'error'; data?: T }>(() => {
     const disk = cacheGet<T>(`home:${key}`);
@@ -36,7 +36,7 @@ export function useRemote<T>(key: string, load: () => Promise<T>, enabled = true
     const disk = cacheGet<T>(`home:${key}`);
     if (disk) setState({ status: 'done', data: disk.value });
     if (!musicSupported) return setState((s) => (s.data ? s : { status: 'error' }));
-    if (disk && Date.now() - disk.at < fresh && retry === 0) return; // bản lưu còn mới: không cần tải
+    if (disk && Date.now() - disk.at < fresh && retry === 0) return; // saved copy still fresh: no need to load
     let dead = false;
     if (!disk) setState({ status: 'loading' });
     const run = () =>
@@ -49,8 +49,8 @@ export function useRemote<T>(key: string, load: () => Promise<T>, enabled = true
           console.warn(`[home:${key}]`, e);
           if (!dead) setState((s) => (s.data ? s : { status: 'error' }));
         });
-    // Đã có bản lưu (dù cũ) thì chờ 4 giây rồi mới cập nhật ngầm, để lúc vừa mở app không có việc nặng nào làm dock bị đơ.
-    // Chưa có gì để hiện thì tải ngay.
+    // With a saved copy (even old), wait 4 seconds before updating in the background, so nothing heavy freezes the dock right at launch.
+    // Nothing to show yet: load now.
     const timer = disk && retry === 0 ? setTimeout(run, 4000) : (run(), null);
     return () => {
       dead = true;

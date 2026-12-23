@@ -10,37 +10,37 @@ import { useScreenSize } from '../components/ScreenSize';
 import { PageBackdrop } from '../components/AppBackground';
 import { log } from '../data/applog';
 
-const EDGE = 28; // ngón tay đặt cách cạnh trái bao nhiêu px thì tính là vuốt để quay lại
-const SHADOW_W = 22; // bóng mềm ở mép trái trang
+const EDGE = 28; // how close (px) to the left edge the finger must start to count as a swipe back
+const SHADOW_W = 22; // soft shadow at the page's left edge
 const ENTER_MS = 350;
 const LEAVE_MS = 240;
 const PARALLAX = 0.3; // the layer underneath sits this share of the screen to the left while covered (like iOS)
 
-// Cho nút "quay lại" trong trang dùng chung hiệu ứng trượt ra
-// Ghi vào nhật ký (mục Vuốt) để dò lỗi lúc vuốt quay lại
+// Lets the in-page "back" button use the same slide-out effect
+// Write to the log (Swipe section) to debug swipe-back issues
 function swipeLog(msg: string) {
   log('swipe', msg);
-  // thả tay: đo nốt đoạn trang trượt ra / trượt về rồi ghi vào mục Chuyển động
+  // on release: measure the remaining slide out / back and write it to the Motion section
   if (msg.startsWith('released')) setTimeout(() => endMotion(msg.includes('back') ? 'went back' : 'stayed on page'), 320);
 }
 
 
 const BackContext = createContext<(() => void) | null>(null);
 export const useAnimatedBack = () => useContext(BackContext);
-// Trang đã trượt vào xong chưa. Trang nặng (danh sách dài, nhiều ảnh) đợi tới lúc này mới dựng phần nặng,
-// để hiệu ứng trượt vào không bị khựng vì máy đang bận dựng trang
+// Whether the page finished sliding in. Heavy pages (long lists, many images) wait for this before building the heavy parts,
+// so the slide-in doesn't stutter while the phone is busy building the page
 const EnteredContext = createContext(true);
 export const useEntered = () => useContext(EnteredContext);
 
-// Khung cho một trang mở chồng (playlist, album, nghệ sĩ, thể loại...):
-//  - mở ra: trượt vào từ bên phải
-//  - đặt ngón tay sát cạnh trái rồi vuốt sang phải: trang đi theo ngón tay, thả quá 1/3 màn hình (hoặc vuốt nhanh) thì quay lại
-//  - trong lúc trượt: trang có nền đặc + bóng mềm ở mép trái (giống thẻ trượt của iOS), đứng yên thì nền tan đi
-//    để nền chung và hiệu ứng tuyết / lá / cá vẫn chạy phía sau
-//  - `fade` (từ App) là độ hiện của lớp ngay bên dưới (tab, hoặc trang trước): trang mở ra thì lớp dưới mờ đi,
-//    vuốt quay lại thì lớp dưới hiện dần theo ngón tay
-// Toàn bộ chuyển động và cử chỉ chạy trên UI thread (Reanimated + Gesture Handler): luồng JS có bận dựng trang
-// thì hiệu ứng vẫn mượt. (Trước đây chạy bằng luồng JS nên mở trang nặng là khựng.)
+// Frame for a page opened on top (playlist, album, artist, genre...):
+//  - opening: slides in from the right
+//  - finger at the left edge swiping right: the page follows, release past 1/3 of the screen (or a fast swipe) goes back
+//  - while sliding: solid background + soft shadow on the left edge (like iOS sliding cards), at rest the background dissolves
+//    so the shared background and the snow / leaves / fish effects keep running behind
+//  - `fade` (from App) is the opacity of the layer just below (tab, or previous page): opening fades the layer below,
+//    swiping back brings it in with the finger
+// All motion and gestures run on the UI thread (Reanimated + Gesture Handler): even if the JS thread is busy building the page
+// the animation stays smooth. (It used to run on the JS thread, so heavy pages stuttered.)
 export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade?: SharedValue<number>; children: React.ReactNode }) {
   const { width } = useScreenSize();
   const w = useSharedValue(width);
@@ -51,14 +51,14 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   const cover = useSharedValue(1);
   const leaving = useSharedValue(false);
   const [entered, setEntered] = useState(false);
-  // Lớp nền phủ đang hiện (đang trượt vào / đang vuốt / đang trượt ra): chạy kèm hiệu ứng nền cho khớp
+  // Background cover layer showing (sliding in / swiping / sliding out): run the background effect with it so they match
   const [live, setLive] = useState(true);
   const coverDone = useCallback(() => setLive(false), []);
 
   const markEntered = useCallback(() => setEntered(true), []);
   const back = useCallback(() => onBack(), [onBack]);
 
-  // Trượt vào
+  // Slide in
   useEffect(() => {
     if (fade) fade.value = withTiming(0, { duration: ENTER_MS, easing: SHEET });
     x.value = withTiming(0, { duration: ENTER_MS, easing: SHEET }, (done) => {
@@ -70,7 +70,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Trượt ra rồi đóng trang (dùng cho cả nút back và vuốt)
+  // Slide out then close the page (used by both the back button and swipe)
   // velocity > 0 (a swipe): the page keeps the finger's speed and the layer underneath follows the page exactly
   const leaveWorklet = (velocity = 0) => {
     'worklet';
@@ -95,7 +95,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
     leaveWorklet();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Vuốt từ cạnh trái
+  // Swipe from the left edge
   const onActivate = () => {
     'worklet';
     cover.value = 1;
@@ -138,9 +138,9 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   });
 
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
-  // Nền đứng yên: trang dịch sang phải bao nhiêu thì lớp nền bên trong dịch ngược lại bấy nhiêu
+  // Still background: however far the page moves right, the inner background layer moves back the same amount
   const coverStyle = useAnimatedStyle(() => ({ opacity: cover.value, transform: [{ translateX: -x.value }] }));
-  // Bóng mép trái chỉ hiện khi trang đang trượt (màn hình ngang có chừa tai thỏ bên trái → nếu luôn hiện sẽ thành một lằn tối)
+  // Left-edge shadow only while sliding (landscape reserves the notch on the left → always on would show a dark line)
   const shadowStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, x.value / 24) }));
 
   return (
@@ -149,11 +149,11 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
         <EnteredContext.Provider value={entered}>
           <GestureDetector gesture={pan}>
             <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
-              {/* Bóng mềm ngay bên trái mép trang (chỉ thấy khi trang đã trượt sang phải) */}
+              {/* Soft shadow just left of the page edge (only visible once the page has slid right) */}
               <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: -SHADOW_W, width: SHADOW_W }, shadowStyle]}>
                 <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.16)']} style={StyleSheet.absoluteFill} />
               </Animated.View>
-              {/* Trong lúc trượt: phủ một bản sao nền chung (đứng yên, cắt theo khung trang) để che tab / trang phía dưới */}
+              {/* While sliding: cover with a copy of the shared background (still, clipped to the page) to hide the tab / page below */}
               <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
                 <Animated.View style={[StyleSheet.absoluteFill, coverStyle]}>
                   <PageBackdrop live={live} />
@@ -168,7 +168,7 @@ export function SwipeBack({ onBack, fade, children }: { onBack: () => void; fade
   );
 }
 
-// Lớp có độ hiện theo một shared value (tab bên dưới, hoặc trang bên dưới trang trên cùng)
+// Layer whose opacity follows a shared value (the tab below, or the page below the top page)
 // While covered it also sits a little to the left, and slides back in with the swipe (parallax, like iOS)
 export function FadeLayer({ value, style, pointerEvents, children }: {
   value: SharedValue<number>;

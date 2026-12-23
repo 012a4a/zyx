@@ -20,11 +20,11 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
   const { track, playerRef, emergeFrom, setEmergeFrom } = usePlayerPick('track', 'playerRef', 'emergeFrom', 'setEmergeFrom');
   const insets = useSafeAreaInsets();
 
-  // Vị trí và trạng thái bubble đang hiển thị nằm ở state cục bộ: đổi là mini player đổi ngay, chỉ nó vẽ lại.
-  // Theme (làm 10 nơi vẽ lại + stringify + ghi ổ đĩa) được cập nhật muộn, sau khi animation đã xong.
+  // The shown bubble position and state live in local state: a change updates the mini player instantly, only it redraws.
+  // The theme (redraws 10 places + stringify + disk write) is updated late, after the animation finishes.
   const [live, setLive] = useState({ anchor: theme.miniPlayer.anchor, collapsed: theme.miniPlayer.collapsed });
   useEffect(() => {
-    // Theme đổi từ nơi khác (đọc từ ổ đĩa, đặt lại mặc định...) thì theo theme
+    // Theme changed elsewhere (read from disk, reset to default...): follow the theme
     setLive((l) => (l.anchor === theme.miniPlayer.anchor && l.collapsed === theme.miniPlayer.collapsed ? l : { anchor: theme.miniPlayer.anchor, collapsed: theme.miniPlayer.collapsed }));
   }, [theme.miniPlayer.anchor, theme.miniPlayer.collapsed]);
 
@@ -59,35 +59,35 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
     },
     [persist]
   );
-  useEffect(() => flush, [flush]); // thoát màn hình thì ghi nốt phần còn chờ
+  useEffect(() => flush, [flush]); // on unmount, write whatever is pending
 
-  // Mini player giờ chỉ còn một "bong bóng": ảnh album tròn hoặc vuông bo góc (tuỳ chọn trong Cài đặt), không viền,
-  // không nút. Bấm vào thì bong bóng nở ra thành màn player (kiểu bong bóng cửa sổ nổi của Xiaomi / OPPO).
-  // Giữ lâu rồi kéo: đổi chỗ, hoặc thả vào dock để gộp (như cũ)
-  const S = MP_THICKNESS; // cỡ bong bóng
-  // Tấm kính vuông bo góc liền (squircle), ảnh bìa nằm bên trong tấm kính, cách mép một khoảng = độ dày kính
+  // The mini player is now just a "bubble": round or rounded-square album image (option in Settings), no border,
+  // no buttons. Tapping grows the bubble into the player screen (like Xiaomi / OPPO floating window bubbles).
+  // Long-press then drag: move it, or drop onto the dock to merge (as before)
+  const S = MP_THICKNESS; // bubble size
+  // Continuous rounded-square glass (squircle), the cover sits inside it, inset by the glass thickness
   const bubbleRadius = Math.round(S * 0.3);
-  // Cả ảnh bìa là tấm kính: không còn khung kính bao quanh ảnh nữa (INSET = 0), hiệu ứng nằm ở mép và góc (xem ArtSlab)
+  // The whole cover is the glass: no glass frame around the image anymore (INSET = 0), the effect sits on the edges and corners (see ArtSlab)
   const INSET = 0;
   const artRadius = bubbleRadius;
 
-  // Màn hình ngang (dock dạng thanh): góc dưới phải, ngay dưới dock dọc
+  // Landscape (bar dock): bottom-right corner, just below the vertical dock
   const anchor: MiniAnchor = landscape ? { edge: 'bottom', t: 1 } : live.anchor;
 
-  // ---- Hình học (tính trước mọi hook dùng tới nó): luôn ở dạng bong bóng
+  // ---- Geometry (computed before any hook that uses it): always the bubble form
   const rect = resolveMini(theme, insets, frame.width, frame.height, anchor, true);
   const half = S / 2;
   const geom = { x: rect.x + frame.left, y: rect.y };
   const geomRef = useRef(geom);
 
-  // Vị trí thật của bong bóng trên màn hình (tính từ hình học, không đo): player nở ra từ đây và thu về đúng đây
+  // Real bubble position on screen (from geometry, not measured): the player grows out of here and shrinks back exactly here
   useLayoutEffect(() => {
-    // Vẫn cập nhật khi đang ẩn (player đang mở): xoay màn hình thì player biết chỗ mới để thu về
+    // Still updated while hidden (player open): on rotation the player knows the new spot to shrink back to
     if (theme.miniPlayer.merged) return;
     playerOrigin.current = { x: geom.x + INSET, y: geom.y + INSET, w: S - INSET * 2, h: S - INSET * 2, r: artRadius, slab: true };
   }, [geom.x, geom.y, S, bubbleRadius, hidden, theme.miniPlayer.merged]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- Thả ở chỗ mới: trượt bong bóng từ chỗ ngón tay nhả tới chỗ mới
+  // ---- Dropped at a new spot: slide the bubble from the release point to the new spot
   const landing = useRef<{ dx: number; dy: number; vx: number; vy: number } | null>(null);
   const drop = useCallback(
     (a: MiniAnchor, dx: number, dy: number, vx: number, vy: number) => {
@@ -119,21 +119,21 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
     cancelAnimation(d.ty);
     d.tx.value = ox;
     d.ty.value = oy;
-    // Trượt tiếp từ đúng vận tốc lúc buông tay rồi hít vào chỗ mới (trước đây: luôn bay 220ms, bỏ qua cú ném → khựng lúc nhả)
+    // Continue from the exact release velocity then snap into the new spot (before: always a 220 ms flight, ignoring the fling → hitch on release)
     d.tx.value = withSpring(0, { ...GLIDE, velocity: clampV(l.vx) });
     d.ty.value = withSpring(0, { ...GLIDE, velocity: clampV(l.vy) });
   }, [geom.x, geom.y, anchor.edge, anchor.t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Bong bóng lún nhẹ khi ngón tay chạm vào
+  // Bubble sinks slightly when touched
   const press = useRef(new Animated.Value(1)).current;
   const pressIn = () => {
-    prewarmPlayer(); // ngón tay vừa chạm: đánh thức màn player trước, nhấc tay là mở ra đầy đủ nút
+    prewarmPlayer(); // finger just touched: wake the player screen early so lifting opens it with all buttons ready
     Animated.timing(press, { toValue: 0.9, duration: 70, useNativeDriver: USE_NATIVE }).start();
   };
   const pressOut = () => Animated.timing(press, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE }).start();
 
-  // Hiệu ứng tách ra: bay từ mục Player trên dock về vị trí của bong bóng.
-  // Chạy bằng layout effect để bong bóng được ẩn trước khi kịp hiện ra ở chỗ cuối.
+  // Detach effect: fly from the dock's Player item to the bubble position.
+  // Runs as a layout effect so the bubble is hidden before it can show at its final spot.
   useLayoutEffect(() => {
     if (theme.miniPlayer.merged || hidden) return;
     const origin = emergeFrom;
@@ -143,8 +143,8 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
     cancelAnimation(d.opacity);
     d.tx.value = 0;
     d.ty.value = 0;
-    // Lúc bấm mở player, hiệu ứng lún (0.9) bị ngắt giữa chừng vì bong bóng ẩn đi ngay => hiện lại phải về đúng cỡ,
-    // nếu không player thu về đúng 60pt rồi bong bóng lại hiện ở 54pt (trông như giật nhỏ lại)
+    // When tapping to open the player, the sink (0.9) is cut off midway because the bubble hides immediately => reappearing must reset the size,
+    // otherwise the player shrinks back to 60pt and then the bubble shows at 54pt (looks like a jerk smaller)
     press.stopAnimation();
     press.setValue(1);
 
@@ -168,11 +168,11 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
   }, [theme.miniPlayer.merged, hidden]);
 
   if (theme.miniPlayer.merged) return null;
-  if (theme.dock.mode === 'apple' || theme.dock.mode === 'zyx') return null; // dock Apple Music có mini player riêng (viên thuốc; xoay ngang thì nằm giữa đáy — AppleDockLand)
-  // Lúc player đang mở: bong bóng vẫn nằm đó (ẩn đi), không gỡ ra. Đóng player thì chỉ việc hiện lại — ảnh bìa, viền kính
-  // đã vẽ sẵn. Trước đây gỡ ra rồi dựng lại nên ảnh hiện trước, viền kính hiện sau một nhịp (thấy "giật" lúc đóng)
+  if (theme.dock.mode === 'apple' || theme.dock.mode === 'zyx') return null; // the Apple Music dock has its own mini player (pill; in landscape centered at the bottom — AppleDockLand)
+  // While the player is open: the bubble stays (hidden), not unmounted. Closing the player just shows it again — cover and glass edge
+  // are already drawn. Before it was unmounted and rebuilt, so the image showed first and the glass edge a beat later (a "jerk" on close)
 
-  // Bấm 1 lần: mở player ngay (không còn chờ xem có bấm đúp không)
+  // Single tap: open the player right away (no longer waits to see if it's a double tap)
   const openPlayer = () => {
     const g = geomRef.current;
     playerOrigin.current = { x: g.x + INSET, y: g.y + INSET, w: S - INSET * 2, h: S - INSET * 2, r: artRadius, slab: true };
@@ -214,10 +214,10 @@ export function MiniPlayer({ hidden, onOpen }: { hidden: boolean; onOpen: () => 
   );
 }
 
-// Vận tốc ngón tay (px/ms) → px/giây cho lò xo, giới hạn để cú ném quá mạnh không văng vọt
+// Finger velocity (px/ms) → px/s for the spring, capped so a hard fling doesn't fly off
 const clampV = (v: number) => Math.max(-4, Math.min(4, v || 0)) * 1000;
 
 const styles = StyleSheet.create({
   layer: { position: 'absolute' },
-  // Bong bóng không đổ bóng (trông tự nhiên hơn); lúc giữ để kéo thì chỉ phóng to nhẹ (1.08)
+  // Bubble has no shadow (looks more natural); while held to drag it only grows slightly (1.08)
 });

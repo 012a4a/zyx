@@ -13,12 +13,12 @@ const USE_NATIVE = Platform.OS !== 'web';
 const NAME_MAX = 30;
 const TAG_MAX = 20;
 
-// Hashtag chỉ gồm chữ, số và dấu gạch dưới (bỏ dấu #, khoảng trắng, ký tự lạ người dùng gõ vào)
-// (liệt kê thẳng dải chữ có dấu thay vì \p{L}, vì không chắc bộ máy JS của app hỗ trợ)
+// Hashtag is only letters, digits and underscore (strip #, spaces, odd characters the user types)
+// (accented letters listed explicitly instead of \p{L}, since the app's JS engine may not support it)
 const cleanTag = (v: string) => v.replace(/[^a-zA-Z0-9_\u00C0-\u024F\u1E00-\u1EFF]/g, '').slice(0, TAG_MAX);
 
-// Popup sửa tên và hashtag: nảy lên từ dưới, nền phía sau mờ nhẹ.
-// Hai ô đặt cạnh nhau, điền sẵn giá trị hiện tại; chữ gợi ý "Username" / "Hashtag" chỉ hiện khi ô trống.
+// Popup to edit name and hashtag: slides up from the bottom, background slightly dimmed.
+// Two fields side by side, prefilled with current values; "Username" / "Hashtag" placeholders only show when empty.
 export function ProfileEditSheet({
   visible,
   name,
@@ -41,7 +41,7 @@ export function ProfileEditSheet({
   const [tagV, setTagV] = useState(tag);
   const [mounted, setMounted] = useState(visible);
 
-  // Mỗi lần mở: điền lại giá trị đang có
+  // Each open: refill the current values
   useEffect(() => {
     if (visible) {
       setNameV(name);
@@ -49,7 +49,7 @@ export function ProfileEditSheet({
     }
   }, [visible, name, tag]);
 
-  // 0 = ẩn dưới đáy, 1 = hiện. Mở: lò xo nảy nhẹ. Đóng: trượt xuống.
+  // 0 = hidden below, 1 = shown. Open: gentle spring. Close: slide down.
   const show = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (visible) {
@@ -76,7 +76,7 @@ export function ProfileEditSheet({
 
   return (
     <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      {/* Nền mờ nhẹ, bấm ra ngoài để đóng */}
+      {/* Dimmed background, tap outside to close */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: show }]}>
         <BlurView intensity={25} tint={glassTint} style={StyleSheet.absoluteFill} />
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.25)' }]} onPress={onClose} />
@@ -93,7 +93,7 @@ export function ProfileEditSheet({
           <Text style={[styles.title, { color: text }]}>{t('profile.edit')}</Text>
 
           <View style={styles.row}>
-            {/* Tên */}
+            {/* Name */}
             <View style={[styles.box, { flex: 1.25, borderColor: border, backgroundColor: popupFill(glassTint !== 'dark') }]}>
               <TextInput
                 value={nameV}
@@ -106,7 +106,7 @@ export function ProfileEditSheet({
               />
             </View>
 
-            {/* Hashtag: dấu # xám cố định sát trái, người dùng gõ phần còn lại */}
+            {/* Hashtag: fixed gray # on the left, user types the rest */}
             <View style={[styles.box, { flex: 1, borderColor: border, backgroundColor: popupFill(glassTint !== 'dark'), flexDirection: 'row', alignItems: 'center' }]}>
               <Text style={[styles.hash, { color: textSecondary }]}>#</Text>
               <TextInput

@@ -3,17 +3,17 @@ import type { Track } from '../data/mock';
 import { crumb } from '../data/applog';
 
 export type LyricLine = { t: number | null; text: string };
-export type Lyrics = { synced: boolean; lines: LyricLine[]; source?: string }; // source: lời lấy từ đâu (hiện nhỏ ở cuối lời)
+export type Lyrics = { synced: boolean; lines: LyricLine[]; source?: string }; // source: where the lyrics came from (shown small at the end)
 type Status = 'idle' | 'loading' | 'done';
 
 const BASE = 'https://lrclib.net/api';
-// Kho lời của SimpMusic: lưu theo đúng mã video YouTube (videoId), nên mốc thời gian khớp đúng bản đang phát
+// SimpMusic lyrics store: keyed by the exact YouTube videoId, so timestamps match the playing version
 const SIMP = 'https://api-lyrics.simpmusic.org/v1';
 const cache = new Map<string, Lyrics | null>();
 const inflight = new Map<string, Promise<Lyrics | null>>();
-const MAX_DURATION_DIFF = 3; // giây
+const MAX_DURATION_DIFF = 3; // seconds
 
-// Bỏ các đoạn như (feat. ...), (Remix), (Remastered) để dễ khớp tên bài
+// Strip parts like (feat. ...), (Remix), (Remastered) to match titles more easily
 const cleanTitle = (s: string) => s.replace(/\s*[\(\[](?:feat|ft|with|remaster|live|version|remix)[^\)\]]*[\)\]]/gi, '').trim();
 
 function parseLrc(lrc: string): LyricLine[] {
@@ -53,16 +53,16 @@ async function getJson(url: string): Promise<any | null> {
   }
 }
 
-// Lời bài hát lấy từ lrclib.net (miễn phí, không cần khoá, có lời chạy theo thời gian)
-// duration: độ dài THẬT của bản đang phát (đọc từ trình phát), không dùng số trong thông tin bài
-// (nhiều bài từ kết quả tìm kiếm không có độ dài, hoặc là bản MV dài hơn bản gốc vì có đoạn mở đầu).
+// Lyrics from lrclib.net (free, no key, has time-synced lyrics)
+// duration: the REAL length of the playing version (read from the player), not the number in the song info
+// (many search results have no length, or are MV versions longer than the original because of an intro).
 //
-// Thứ tự tìm, từ khớp nhất tới kém nhất:
-//  1. Lời có giờ của chính YouTube Music, gắn đúng vào video đang phát (nguồn LyricFind / Musixmatch)
-//  2. Kho SimpMusic theo videoId: lời được cộng đồng canh giờ cho đúng video này
-//  3. LRCLIB theo tên bài + nghệ sĩ + độ dài thật (chỉ nhận bản lệch độ dài ≤ 3 giây)
-//  4. Zing MP3 theo tên bài + nghệ sĩ (lệch độ dài ≤ 4 giây)
-//  5. Không có lời chạy theo thời gian thì hiện lời thường (ưu tiên lời của YouTube Music)
+// Lookup order, best match to worst:
+//  1. YouTube Music's own timed lyrics, tied to the playing video (LyricFind / Musixmatch)
+//  2. SimpMusic store by videoId: lyrics community-timed for this exact video
+//  3. LRCLIB by title + artist + real length (only accepts versions within 3 seconds)
+//  4. Zing MP3 by title + artist (within 4 seconds)
+//  5. No timed lyrics: show plain lyrics (YouTube Music's preferred)
 async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
   let plainFallback: Lyrics | null = null;
   const keepPlain = (l: Lyrics) => {
@@ -104,7 +104,7 @@ async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
 
   const list = await getJson(`${BASE}/search?${qs}`);
   if (Array.isArray(list)) {
-    // Chỉ nhận bản có độ dài gần đúng bài đang phát. Lệch nhiều thường là bản khác (MV có intro, live, remix...)
+    // Only accept versions close to the playing song's length. A big difference is usually another version (MV with intro, live, remix...)
     const diff = (x: any) => Math.abs((x.duration ?? 0) - len);
     const near = len ? list.filter((x) => diff(x) <= MAX_DURATION_DIFF) : [];
     const sorted = [...near].sort((x, y) => diff(x) - diff(y));
@@ -120,7 +120,7 @@ async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
     }
   }
 
-  // 4. Zing MP3 (nguồn thứ hai, mạnh về nhạc Việt): chỉ hỏi khi các nguồn trên không có lời chạy theo thời gian
+  // 4. Zing MP3 (second source, strong on Vietnamese music): only asked when the sources above have no timed lyrics
   try {
     const { zingLyrics } = require('./zing') as typeof import('./zing');
     const z = await zingLyrics(title, artist, len || 0);
@@ -129,13 +129,13 @@ async function fetchLyrics(t: Track, duration: number): Promise<Lyrics | null> {
     console.warn('[lyrics] zing', e);
   }
 
-  // 5. Lời thường
+  // 5. Plain lyrics
   return plainFallback;
 }
 
-// duration: độ dài thật của bài đang phát (từ trình phát). Chờ có độ dài rồi mới tìm lời (tối đa 4 giây)
+// duration: real length of the playing song (from the player). Wait for it before searching lyrics (up to 4 seconds)
 export function useLyrics(track: Track, enabled: boolean, duration = 0) {
-  // Lời đã tải rồi (trong phiên): có ngay từ lần vẽ đầu, không phải qua bước "đang tải" (mở player là thấy chữ liền)
+  // Lyrics already loaded (this session): ready from the first render, no "loading" step (open the player and the text is there)
   const [state, setState] = useState<{ status: Status; lyrics: Lyrics | null }>(() =>
     cache.has(track.id) ? { status: 'done', lyrics: cache.get(track.id) ?? null } : { status: 'idle', lyrics: null }
   );
@@ -156,9 +156,9 @@ export function useLyrics(track: Track, enabled: boolean, duration = 0) {
     }
     let dead = false;
     setState({ status: 'loading', lyrics: null });
-    if (!known && !waited) return; // còn đang chờ trình phát báo độ dài bài
-    // cùng một bài chỉ tải MỘT lần dù được gọi lại khi đang tải (đóng / mở player liên tục) — trước đây mỗi lần là một lượt
-    // tải mới (log 13/11: tra lời Zing 2 lần liền cho cùng một bài)
+    if (!known && !waited) return; // still waiting for the player to report the length
+    // the same song loads only ONCE even if called again while loading (player opened / closed repeatedly) — before, each call was
+    // a new load (log: Zing looked up twice in a row for the same song)
     // Start the search only once the track has stayed the same for 600 ms, so a burst of Next presses searches (and
     // parses lyrics) only for the song the user lands on. A search already running is joined at once.
     const start = () => {

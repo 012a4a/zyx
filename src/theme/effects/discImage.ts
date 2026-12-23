@@ -1,19 +1,19 @@
-// Ảnh mặt đĩa than (bóng mềm + mặt đen + các rãnh + mép) vẽ MỘT LẦN bằng Skia rồi lưu thành file PNG trong bộ nhớ đệm của app.
-// Lần sau mở app chỉ việc đọc file, không vẽ lại.
-// Vì sao không vẽ trực tiếp:
-//  - khung Skia trên màn hình thì không được "chụp" vào ảnh lúc mở / thu nhỏ player → đĩa biến mất rồi hiện lại (giật)
-//  - vẽ bằng ~40 vòng tròn View (bản 13/11 14:15) thì lúc chụp màn player, iPhone phải vẽ từng vòng to ~1300 điểm
-//    → khựng 0,5–2 giây lúc mở / đóng player (log 15:25, Sentry "App Hang")
-//  - một ảnh thì chỉ là MỘT lớp: chụp nhanh, xoay / dời rẻ
+// Vinyl disc face image (soft shadow + black face + grooves + rim) drawn ONCE with Skia and saved as a PNG in the app cache.
+// Next launches just read the file, no redraw.
+// Why not draw it live:
+//  - an on-screen Skia canvas isn't "captured" in the snapshot while the player opens / shrinks → the disc vanishes and reappears (jerky)
+//  - drawing with ~40 View circles made the iPhone draw each ~1300-point ring when snapshotting the player
+//    → 0.5–2 s hitch on opening / closing the player ("App Hang")
+//  - one image is just ONE layer: fast to snapshot, cheap to rotate / move
 import { Platform } from 'react-native';
 import { log } from '../../data/applog';
 
-const K = 1.2; // độ nét: điểm ảnh trên mỗi điểm màn hình (rãnh mảnh nên không cần nét bằng màn hình)
-const VER = 1; // đổi cách vẽ thì tăng số này để vẽ lại
+const K = 1.2; // sharpness: pixels per screen point (grooves are thin so screen sharpness isn't needed)
+const VER = 1; // bump this when the drawing changes, to redraw
 const mem = new Map<number, string>();
 const pending = new Map<number, Promise<string | null>>();
 
-export const discPad = 30; // phần bóng mềm ngoài mép đĩa (điểm)
+export const discPad = 30; // soft shadow outside the disc edge (points)
 
 export function discImageCached(R: number): string | null {
   return mem.get(R) ?? null;
@@ -53,11 +53,11 @@ async function build(R: number): Promise<string | null> {
       p.setAntiAlias(true);
       c.drawCircle(half, half, rad, p);
     };
-    // bóng mềm quanh đĩa
+    // soft shadow around the disc
     fill(Skia.Shader.MakeRadialGradient(C, half, [Skia.Color('rgba(0,0,0,0.5)'), Skia.Color('rgba(0,0,0,0.5)'), Skia.Color('rgba(0,0,0,0)')], [0, r / half, 1], TileMode.Clamp), half);
-    // mặt đĩa
+    // disc face
     fill(Skia.Shader.MakeRadialGradient(C, r, [Skia.Color('#1b1b1d'), Skia.Color('#0d0d0e'), Skia.Color('#050505')], [0, 0.7, 1], TileMode.Clamp), r);
-    // rãnh
+    // grooves
     const stroke = (rad: number, w: number, col: string) => {
       const p = Skia.Paint();
       p.setStyle(1); // Stroke

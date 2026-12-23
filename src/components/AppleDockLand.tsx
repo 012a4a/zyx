@@ -1,11 +1,11 @@
-// Dock kiểu Apple Music lúc xoay NGANG (Tyson chốt 20/11):
-//  - dock đứng dọc sát cạnh phải: một viên thuốc kính dọc chứa các tab (trừ Tìm kiếm), vệt chọn trượt lên / xuống
+// Apple Music-style dock in LANDSCAPE:
+//  - vertical dock against the right edge: one vertical glass pill holding the tabs (except Search), selection slides up / down
 //  - 10/12 (Tyson): one column on the right, top to bottom: Search as its own round tile, the tab column, then the
 //    mini player as a round bubble (just the cover) where Search used to be; tap it = the full player grows from it.
 //    Nothing floats along the bottom any more, so pages keep the whole height sideways
-//  - mở player: dock + nút tìm kiếm trượt ra mép phải, viên mini player mờ đi (giống bản dọc)
-// Không có kính lúp và không thu nhỏ khi cuộn như bản dọc
-// Dock Seas lúc ngang dùng chung bố cục này (Tyson 21/11), chỉ đổi sang góc bo vuông vức của Seas (`square`)
+//  - opening the player: dock + search button slide off the right edge, the mini player pill fades (like portrait)
+// No magnifier and no shrink on scroll, unlike portrait
+// The Seas dock in landscape shares this layout, only switching to the Seas square corners (`square`)
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -26,10 +26,10 @@ import { ZX } from './ZyxDock';
 type Tab = Exclude<TabId, 'player'>;
 const SNAP = { stiffness: 420, damping: 32, mass: 1 };
 const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
-// bề ngang cột dock: gần bằng dải bên phải đã chừa cho dock (DOCK_THICKNESS 80). Bản đầu 62 → nhìn nhỏ, lệch với viên mini player (ảnh 20/11)
+// dock column width: about the right strip reserved for the dock (DOCK_THICKNESS 80). The first version used 62 → looked small, misaligned with the mini player pill
 const COL = LAND_COL; // 10/12: 64 (was 76, too big sideways)
 const ICON = 28; // tab icon (10/12: 33 was too big)
-const PAD = 4; // khe trong viên kính quanh các ô
+const PAD = 4; // gap inside the glass pill around the cells
 const GAP = 10; // gap between Search, the tabs and the mini bubble
 
 export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }: { active: TabId; onChange: (t: TabId) => void; onOpenPlayer: () => void; hidden: boolean; square?: boolean }) {
@@ -42,7 +42,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
   const reduced = useReducedMotion();
   const labels = theme.dock.labels;
   const bottom = amBottom(insets.bottom);
-  // nằm giữa dải bên phải mà vùng nội dung đã chừa cho dock (ContentArea trong App.tsx)
+  // centered in the right strip the content area reserves for the dock (ContentArea in App.tsx)
   const right = insets.right + theme.dock.style.margin + (landDockStrip(theme.dock.mode) - COL) / 2;
 
   const items = theme.dock.items.filter((i): i is Tab => i !== 'player');
@@ -59,14 +59,14 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
   const colBottom = base + (track ? COL + GAP : 0);
   const idx = tabs.indexOf(active as Tab);
 
-  // ---- vệt chọn trượt dọc
+  // ---- vertical sliding selection
   const pillY = useSharedValue(Math.max(0, idx) * cellH);
   useEffect(() => {
     if (idx >= 0) pillY.value = reduced ? idx * cellH : withSpring(idx * cellH, SNAP);
   }, [idx, cellH]); // eslint-disable-line react-hooks/exhaustive-deps
   const pillStyle = useAnimatedStyle(() => ({ opacity: idx >= 0 ? 1 : 0, transform: [{ translateY: pillY.value }] }));
 
-  // ---- mở player: dock + nút tìm kiếm trượt ra mép phải, viên mini player mờ đi
+  // ---- opening the player: dock + search button slide off the right edge, the mini player pill fades
   const pp = playerProgress;
   const sink = right + COL + 24;
   const barsOut = useAnimatedStyle(() => ({
@@ -77,7 +77,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
   // the bubble slides out with the column too, so the player grows from where it was and the column leaves as one
 
 
-  // ---- nhấn: phản hồi ngay lúc chạm
+  // ---- press: respond right on touch
   const miniPress = useSharedValue(1);
   const searchPress = useSharedValue(1);
   const squish = (sv: typeof miniPress, k: number, onIn?: () => void) => ({
@@ -103,7 +103,7 @@ export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }
       });
     });
   };
-  // góc bo: Apple = viên thuốc / tròn; Seas = góc vuông vức (ZX.R của dock Seas dọc)
+  // corners: Apple = pill / round; Seas = square (ZX.R of the portrait Seas dock)
   const colR = square ? ZX.R : COL / 2;
   const ART = COL - 10;
   const artR = square ? ZX.R - 6 : ART / 2;

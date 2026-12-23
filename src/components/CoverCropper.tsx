@@ -13,14 +13,14 @@ import { useScreenSize } from './ScreenSize';
 export type CropRect = { originX: number; originY: number; width: number; height: number };
 
 const MAX_ZOOM = 5;
-const SIDE = 16; // lề hai bên khung cắt
+const SIDE = 16; // side margins of the crop frame
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const SPRING = { duration: 400, dampingRatio: 0.9 };
 
-// Màn hình cắt ảnh bìa: khung cố định đúng tỉ lệ vùng ảnh bìa, ảnh nằm dưới khung.
-//  - một ngón: kéo ảnh
-//  - hai ngón: chụm / mở để thu phóng
-// Ảnh luôn phủ kín khung (không kéo hở ra ngoài được). Bấm Xong thì trả về vùng cắt tính theo pixel của ảnh gốc.
+// Cover crop screen: fixed frame at the exact cover aspect ratio, image under the frame.
+//  - one finger: drag the image
+//  - two fingers: pinch to zoom
+// The image always covers the frame (can't be dragged to leave a gap). Done returns the crop rect in original-image pixels.
 export function CoverCropper({
   uri,
   imageWidth,
@@ -32,7 +32,7 @@ export function CoverCropper({
   uri: string;
   imageWidth: number;
   imageHeight: number;
-  aspect: number; // rộng / cao của khung
+  aspect: number; // frame width / height
   onCancel: () => void;
   onDone: (rect: CropRect) => Promise<void> | void;
 }) {
@@ -44,8 +44,8 @@ export function CoverCropper({
 
   const fw = win.width - SIDE * 2;
   const fh = fw / aspect;
-  const minScale = Math.max(fw / imageWidth, fh / imageHeight); // vừa đủ phủ kín khung
-  // Ảnh được dựng ở cỡ vừa phủ khung (không dựng cỡ gốc vài nghìn px), phóng to thêm bằng scale tương đối
+  const minScale = Math.max(fw / imageWidth, fh / imageHeight); // just enough to cover the frame
+  // The image is rendered at cover-the-frame size (not its original thousands of px), zoomed further with a relative scale
   const dw = imageWidth * minScale;
   const dh = imageHeight * minScale;
 
@@ -165,7 +165,7 @@ export function CoverCropper({
 
   const done = async () => {
     const { s, tx: x, ty: y } = st.current;
-    // Góc trên trái khung, tính trong toạ độ ảnh gốc
+    // Top-left of the frame, in original-image coordinates
     const originX = clamp((imageWidth * s) / 2 - fw / 2 - x, 0, imageWidth * s) / s;
     const originY = clamp((imageHeight * s) / 2 - fh / 2 - y, 0, imageHeight * s) / s;
     const width = Math.min(fw / s, imageWidth - originX);
@@ -185,7 +185,7 @@ export function CoverCropper({
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
       <GestureDetector gesture={gesture}>
       <View collapsable={false} style={StyleSheet.absoluteFill}>
-        {/* Ảnh: tâm ảnh đặt ở tâm khung rồi dịch / phóng theo cử chỉ */}
+        {/* Image: centered in the frame, then moved / zoomed by gestures */}
         <Animated.View
           pointerEvents="none"
           style={[{
@@ -199,7 +199,7 @@ export function CoverCropper({
           <Image source={{ uri }} style={{ width: dw, height: dh }} />
         </Animated.View>
 
-        {/* Làm tối phần ngoài khung */}
+        {/* Darken outside the frame */}
         <View pointerEvents="none" style={[styles.dim, { top: 0, left: 0, right: 0, height: top, backgroundColor: dim }]} />
         <View pointerEvents="none" style={[styles.dim, { top: top + fh, left: 0, right: 0, bottom: 0, backgroundColor: dim }]} />
         <View pointerEvents="none" style={[styles.dim, { top, left: 0, width: SIDE, height: fh, backgroundColor: dim }]} />
@@ -208,7 +208,7 @@ export function CoverCropper({
       </View>
       </GestureDetector>
 
-        {/* Thanh trên: Huỷ / tiêu đề / Xong */}
+        {/* Top bar: Cancel / title / Done */}
         <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
           <Tap kind="button" radius={12} onPress={onCancel} hitSlop={12} disabled={busy}>
             <Text style={styles.barBtn}>{t('common.cancel')}</Text>

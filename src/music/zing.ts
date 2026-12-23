@@ -1,7 +1,7 @@
-// Nguồn lời thứ hai: Zing MP3 (mạnh về nhạc Việt, có lời chạy theo từng câu).
-// Cách gọi giống web zingmp3.vn: mỗi yêu cầu kèm chữ ký sig = HMAC-SHA512(đường dẫn + SHA256(tham số), khoá bí mật).
-// Phải ghé trang chủ một lần trước để nhận cookie (app tự giữ cookie cho các lần gọi sau).
-// Lỗi gì cũng chỉ trả về null + ghi Nhật ký, không làm hỏng các nguồn lời khác.
+// Second lyrics source: Zing MP3 (strong on Vietnamese music, has line-synced lyrics).
+// Called like the zingmp3.vn website: each request carries sig = HMAC-SHA512(path + SHA256(params), secret key).
+// Must visit the home page once first to get a cookie (the app keeps the cookie for later calls).
+// Any error just returns null + writes to the Log, never breaks the other lyrics sources.
 import { sha256 } from '@noble/hashes/sha256';
 import { sha512 } from '@noble/hashes/sha512';
 import { hmac } from '@noble/hashes/hmac';
@@ -43,7 +43,7 @@ async function call(path: string, q: Record<string, string>, sigParams: string, 
   return j.data;
 }
 
-// Bỏ dấu, ký tự lạ để so tên bài
+// Strip accents and odd characters to compare song titles
 const norm = (s: string) =>
   s
     .normalize('NFD')
@@ -92,7 +92,7 @@ export async function zingLyrics(title: string, artist: string, duration: number
         log('music', `Zing lyrics: synced lyrics (${lines.length} lines) for "${title}"`);
         return { synced: true, lines: lines.sort((a, b) => (a.t ?? 0) - (b.t ?? 0)) };
       }
-      // Không có lời theo câu: thử file .lrc nếu có
+      // No line-synced lyrics: try the .lrc file if there is one
       if (typeof d?.file === 'string' && d.file.startsWith('http')) {
         const txt = await (await timed(d.file, 6000)).text();
         const out: LyricLine[] = [];

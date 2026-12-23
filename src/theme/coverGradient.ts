@@ -1,12 +1,12 @@
-// Màu "tách từ ảnh bìa" cho player Đĩa than: ảnh bìa thu nhỏ còn 16×16 điểm bằng Skia, gom điểm ảnh theo dải màu → lấy 4 màu
-// nổi bật (cho nền khói — theme/effects/smoke.ts) + 1 màu nhấn sáng (thanh thời gian, nút phát)
-// Mỗi ảnh bìa chỉ tính một lần (nhớ lại 40 ảnh gần nhất). Tính mất vài mili giây, chạy lúc rảnh
+// "Extracted from cover" colors for the Vinyl player: cover shrunk to 16×16 with Skia, pixels grouped by hue → 4 dominant
+// colors (for the smoke background — theme/effects/smoke.ts) + 1 bright accent (progress bar, play button)
+// Each cover is computed once (last 40 remembered). Takes a few ms, runs when idle
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { log } from '../data/applog';
 
 type Rgb = [number, number, number];
-// rgb: 4 màu (0..1) cho shader nền khói · accent: màu sáng của ảnh bìa cho thanh thời gian / nút phát
+// rgb: 4 colors (0..1) for the smoke shader · accent: bright cover color for the progress bar / play button
 export type CoverGradient = { rgb: number[][]; colors: string[]; accent: string };
 
 const cache = new Map<string, CoverGradient>();
@@ -34,8 +34,8 @@ function fromHsl(h: number, s: number, l: number): Rgb {
 }
 const css = (c: Rgb, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-// Gom theo 12 dải màu (mỗi dải 30°). Màu nhạt / xám gom riêng theo độ sáng.
-// Mỗi màu được kéo về độ sáng vừa phải (chữ trắng luôn đọc được) và đậm lên chút cho nền có sức sống
+// Group into 12 hue bands (30° each). Pale / gray colors grouped separately by lightness.
+// Each color is pulled to a medium lightness (white text always readable) and saturated a bit so the background feels alive
 function palette(px: Uint8Array): Rgb[] {
   type Bin = { w: number; h: number; s: number; l: number };
   const bins: Bin[] = Array.from({ length: 12 }, () => ({ w: 0, h: 0, s: 0, l: 0 }));
@@ -50,7 +50,7 @@ function palette(px: Uint8Array): Rgb[] {
     const b = bins[Math.floor(h / 30) % 12];
     const w = 0.4 + s;
     b.w += w;
-    b.h += h * w; // (dải hẹp 30° nên cộng trung bình thẳng được)
+    b.h += h * w; // (bands are only 30° wide so a plain average works)
     b.s += s * w;
     b.l += l * w;
   }
@@ -62,7 +62,7 @@ function palette(px: Uint8Array): Rgb[] {
     const l = Math.min(0.5, Math.max(0.26, b.l / b.w));
     out.push(fromHsl(h, s, l));
   }
-  // Ảnh gần như đen trắng / ít màu: thêm các sắc xám hơi lạnh ở vài độ sáng khác nhau cho nền vẫn có chiều sâu
+  // Nearly black-and-white / low-color image: add slightly cool grays at a few lightness levels so the background keeps depth
   const base = top.length ? top[0].h / top[0].w : 230;
   const gl = grey.w ? grey.l / grey.w : 0.4;
   const greys: Rgb[] = [fromHsl(base, 0.08, Math.min(0.46, Math.max(0.3, gl))), fromHsl(base, 0.1, 0.2), fromHsl((base + 30) % 360, 0.12, 0.36), fromHsl(base, 0.06, 0.28)];
@@ -70,7 +70,7 @@ function palette(px: Uint8Array): Rgb[] {
   return out;
 }
 
-// Màu nhấn: màu đậm (bão hoà) nhất trong bảng màu, kéo sáng lên để nổi trên nền tối. Ảnh đen trắng → trắng ngà
+// Accent: the most saturated color in the palette, brightened to stand out on a dark background. Black and white image → ivory
 function accentOf(colors: Rgb[]): string {
   let best = toHsl(...colors[0]);
   for (const c of colors) {
@@ -109,15 +109,15 @@ export async function coverGradient(url: string): Promise<CoverGradient | null> 
     log('ui', `cover gradient: ${cols.length} colors (${Date.now() - t0}ms)`);
     return g;
   } catch (e) {
-    // trước đây lỗi (mất mạng, ảnh hỏng) chỉ in ra console → nền khói giữ nguyên màu bài TRƯỚC mà log không thấy gì (Tyson 21/11)
+    // before, errors (offline, broken image) only went to the console → smoke kept the PREVIOUS song's colors with nothing in the log
     log('ui', `cover gradient: error ${String((e as Error)?.message ?? e).slice(0, 80)} (${Date.now() - t0}ms)`);
     return null;
   }
 }
 
-// Gradient của ảnh bìa url (null trong lúc đang tính lần đầu; đổi bài thì giữ gradient cũ tới khi có cái mới).
-// Tính hỏng (mất mạng, ảnh lỗi) → trả null để nơi dùng chuyển sang màu dự phòng của bài MỚI (trước đây giữ luôn màu bài cũ:
-// Tyson 21/11 "nền khói không đổi màu theo ảnh album mà giữ màu album trước"), rồi thử lại 1 lần sau 4 giây
+// Gradient of cover url (null while computing the first time; on song change keep the old gradient until the new one is ready).
+// Failed (offline, bad image) → return null so callers switch to the NEW song's fallback color (before, the old song's color stuck:
+// "smoke doesn't follow the album art, keeps the previous album's color"), then retry once after 4 seconds
 export function useCoverGradient(url: string | undefined | null) {
   const [g, setG] = useState<CoverGradient | null>(() => (url ? cache.get(url) ?? null : null));
   useEffect(() => {

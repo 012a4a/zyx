@@ -3,21 +3,21 @@ import { useEffect, useState } from 'react';
 import type { Track } from './mock';
 
 // ---------------------------------------------------------------------------
-// Dữ liệu của người dùng, lưu ngay trong máy bằng SQLite:
-//   - lịch sử nghe (để dựng Recent, Recommend for you ở Home)
-//   - bài đã thích
-//   - playlist tự tạo (có cờ công khai, sau này profile cho người khác xem)
-//   - album / playlist YouTube / nghệ sĩ đã lưu vào thư viện
-// Sau này có backend thì đồng bộ các bảng này lên server.
+// The user's data, stored on the device with SQLite:
+//   - listening history (for Recent, Recommended for you on Home)
+//   - liked songs
+//   - user-made playlists (with a public flag, left over from the online version)
+//   - YouTube albums / playlists / artists saved to the library
+// Everything stays on the device.
 //
-// Trên web không dùng SQLite (cần cấu hình riêng), các hàm trả về rỗng.
+// SQLite isn't used on web (needs separate setup), the functions return empty.
 // ---------------------------------------------------------------------------
 
-// Đang phát từ đâu: dùng cho mục Recent ("vừa nghe playlist X")
-type ContextKind = 'playlist' | 'album' | 'liked' | 'local' | 'chart' | 'mix' | 'search' | 'artist' | 'shared'; // shared: playlist công khai của người dùng Seas
+// Where playback came from: used for Recent ("just played playlist X")
+type ContextKind = 'playlist' | 'album' | 'liked' | 'local' | 'chart' | 'mix' | 'search' | 'artist' | 'shared'; // shared: a public playlist from the old online version
 export interface PlayContext {
   kind: ContextKind;
-  id: string; // id playlist/album trên YouTube, id playlist trong máy, hoặc id bài gốc của mix
+  id: string; // YouTube playlist/album id, local playlist id, or the seed song id of a mix
   title: string;
   thumb?: string;
 }
@@ -27,15 +27,15 @@ interface LocalPlaylist {
   title: string;
   isPublic: boolean;
   count: number;
-  thumb?: string; // ảnh bìa: ảnh tự chọn, không có thì ảnh bài đầu tiên
+  thumb?: string; // cover: custom image, otherwise the first song's image
   updatedAt: number;
-  cover?: string; // ảnh bìa tự chọn
+  cover?: string; // custom cover
   description?: string;
 }
 
 export interface RecentItem extends PlayContext {
   playedAt: number;
-  track?: Track; // với kind 'search': chính bài đó
+  track?: Track; // for kind 'search': the song itself
 }
 
 const enabled = Platform.OS !== 'web';
@@ -76,13 +76,13 @@ function open(): DB | null {
       thumb TEXT, saved_at INTEGER NOT NULL, PRIMARY KEY (kind, id)
     );
   `);
-  // Cột thêm sau (bản cũ chưa có): ảnh bìa tự chọn và mô tả của playlist. Đã có rồi thì bỏ qua lỗi
+  // Columns added later (old versions lack them): playlist custom cover and description. If they already exist, ignore the error
   for (const col of ['cover TEXT', 'description TEXT']) {
     try {
       db.execSync(`ALTER TABLE playlists ADD COLUMN ${col}`);
     } catch {}
   }
-  // Số giây đã thật sự nghe của mỗi lượt (cho trang Thống kê). Bản cũ chưa có cột này → null (tính gần đúng theo độ dài bài)
+  // Seconds actually listened per play (for the Stats page). Old versions lack this column → null (estimated from the song length)
   try {
     db.execSync('ALTER TABLE play_history ADD COLUMN secs REAL');
   } catch {}
@@ -100,7 +100,7 @@ export function dismissPublicSwitchNotice() {
   kvSet(PUBLIC_DEFAULT_KEY, { notice: 0 });
 }
 
-// ---- Báo cho màn hình biết dữ liệu vừa đổi (Home, Library tự tải lại)
+// ---- Tell screens the data just changed (Home, Library reload themselves)
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let version = 0;
@@ -108,7 +108,7 @@ function changed() {
   version++;
   listeners.forEach((l) => l());
 }
-// Cho hook tự viết (useSyncExternalStore): đăng ký nghe thay đổi + đọc số phiên bản
+// For custom hooks (useSyncExternalStore): subscribe to changes + read the version number
 export function subscribeDb(l: () => void) {
   listeners.add(l);
   return () => {
@@ -160,7 +160,7 @@ const safe = <T>(fallback: T, fn: (d: DB) => T): T => {
   }
 };
 
-// ---------------- Lịch sử nghe ----------------
+// ---------------- Listening history ----------------
 export function recordPlay(t: Track, ctx: PlayContext) {
   if (t.id === 'none') return;
   safe(undefined, (d) => {
@@ -187,8 +187,8 @@ export function getPlayDays(limit = 400): string[] {
   );
 }
 
-// Những thứ vừa nghe, mỗi playlist/album/mix chỉ hiện một lần (lần nghe gần nhất).
-// Bài nghe lẻ (từ Search) thì hiện chính bài đó.
+// Recently played, each playlist/album/mix shown once (most recent play).
+// Single songs (from Search) show the song itself.
 export function getRecent(limit = 12): RecentItem[] {
   return safe([], (d) => {
     const rows = d.getAllSync<{
@@ -288,7 +288,7 @@ export function getListeningSummary(since: number): ListeningSummary {
   });
 }
 
-// Nghệ sĩ nghe nhiều nhất trong `days` ngày gần đây, kèm bài nghe nhiều nhất của họ (làm hạt giống cho mix)
+// Most played artists in the last `days` days, with their most played song (seed for mixes)
 export function getTopArtists(days = 30, limit = 4): { artist: string; plays: number; seed: Track }[] {
   return safe([], (d) => {
     const since = Date.now() - days * 86400000;
@@ -452,7 +452,7 @@ export function getTaste(days = 30): Taste {
   });
 }
 
-// Ghi số giây đã nghe vào lượt nghe gần nhất của bài này (gọi lúc rời bài). Không báo màn hình cập nhật (đỡ vẽ lại)
+// Write seconds listened into this song's most recent play (called when leaving the song). Doesn't notify screens (fewer redraws)
 export function setLastPlaySecs(trackId: string, secs: number) {
   if (!(secs > 0)) return;
   safe(undefined, (d) =>
@@ -463,7 +463,7 @@ export function setLastPlaySecs(trackId: string, secs: number) {
   );
 }
 
-// ---------------- Bài đã thích ----------------
+// ---------------- Liked songs ----------------
 export function getLikedIds(): Set<string> {
   return safe(new Set<string>(), (d) => new Set(d.getAllSync<{ track_id: string }>('SELECT track_id FROM liked').map((r) => r.track_id)));
 }
@@ -519,7 +519,7 @@ export function reorderLiked(trackIds: string[]) {
   changed();
 }
 
-// ---------------- Playlist trong máy ----------------
+// ---------------- Local playlists ----------------
 const newId = () => `pl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export function getPlaylists(): LocalPlaylist[] {
@@ -532,7 +532,7 @@ export function getPlaylists(): LocalPlaylist[] {
                  WHERE pt.playlist_id = p.id ORDER BY pt.position LIMIT 1) AS thumb
          FROM playlists p ORDER BY p.updated_at DESC`
       )
-      // Ảnh bìa: ảnh tự chọn nếu có, không thì ảnh bài đầu tiên
+      // Cover: custom image if set, otherwise the first song's image
       .map((r) => ({
         id: r.id, title: r.title, isPublic: !!r.is_public, count: r.count, thumb: r.cover ?? r.thumb ?? undefined, updatedAt: r.updated_at,
         cover: r.cover ?? undefined, description: r.description ?? undefined,
@@ -557,7 +557,7 @@ export function renamePlaylist(id: string, title: string) {
   changed();
 }
 
-// Ảnh bìa tự chọn (đường dẫn file trong máy; null = bỏ, quay lại dùng ảnh bài đầu tiên)
+// Custom cover (local file path; null = remove, back to the first song's image)
 export function setPlaylistCover(id: string, uri: string | null) {
   safe(undefined, (d) => d.runSync('UPDATE playlists SET cover = ?, updated_at = ? WHERE id = ?', [uri, Date.now(), id]));
   changed();
@@ -590,16 +590,16 @@ export function addToPlaylist(id: string, t: Track) {
   changed();
 }
 
-// Playlist này đã có bài này chưa (để hiện dấu tích trong bảng "Thêm vào playlist")
+// Whether this playlist already has this song (to show the check in "Add to playlist")
 export function playlistHas(id: string, trackId: string): boolean {
   return safe(false, (d) => !!d.getFirstSync('SELECT 1 FROM playlist_tracks WHERE playlist_id = ? AND track_id = ? LIMIT 1', [id, trackId]));
 }
 
-// ---------------- Bài đã tải về máy ----------------
+// ---------------- Downloaded songs ----------------
 export function getDownloads(): Map<string, string> {
   return safe(new Map(), (d) => new Map(d.getAllSync<{ track_id: string; file: string }>('SELECT track_id, file FROM downloads').map((r) => [r.track_id, r.file])));
 }
-// Bài đã tải về máy (mới tải trước) — cho mục "Nhạc đã tải" lúc offline
+// Downloaded songs (newest first) — for the "Downloaded" item while offline
 export function getDownloadedTracks(limit = 200): Track[] {
   return safe([], (d) =>
     d
@@ -653,8 +653,8 @@ export function getPlaylistTracks(id: string): (Track & { position: number })[] 
   );
 }
 
-// ---------------- Bộ nhớ đệm dữ liệu mạng ----------------
-// Lưu kết quả tải từ YouTube (bảng xếp hạng, trang chủ...) để lần sau mở app hiện ngay, rồi mới cập nhật ngầm.
+// ---------------- Network data cache ----------------
+// Save YouTube results (charts, home...) so the next launch shows them instantly, then updates in the background.
 export function cacheGet<T>(key: string): { value: T; at: number } | null {
   return safe(null, (d) => {
     const r = d.getFirstSync<{ value: string; at: number }>('SELECT value, at FROM kv WHERE key = ?', [key]);
@@ -670,8 +670,8 @@ export function cacheDel(key: string) {
   safe(undefined, (d) => d.runSync('DELETE FROM kv WHERE key = ?', [key]));
 }
 
-// ---------------- Lưu trữ khoá-giá trị (cài đặt nhỏ, profile...) ----------------
-// Giống cacheGet/cacheSet nhưng báo cho màn hình cập nhật khi đổi
+// ---------------- Key-value store (small settings, profile...) ----------------
+// Like cacheGet/cacheSet but tells screens to update on change
 export function kvGet<T>(key: string): T | null {
   return cacheGet<T>(key)?.value ?? null;
 }
@@ -681,7 +681,7 @@ export function kvSet(key: string, value: unknown) {
   changed();
 }
 
-// ---------------- Album, playlist YouTube và nghệ sĩ đã lưu vào thư viện ----------------
+// ---------------- YouTube albums, playlists and artists saved to the library ----------------
 type SavedKind = 'album' | 'playlist' | 'artist';
 interface SavedItem {
   kind: SavedKind;
@@ -721,7 +721,7 @@ export function setSaved(item: Omit<SavedItem, 'savedAt'>, on: boolean) {
   changed();
 }
 
-// ---------------- Sao lưu / khôi phục thư viện (xem src/data/backup.ts) ----------------
+// ---------------- Library backup / restore (see src/data/backup.ts) ----------------
 export interface LibraryDump {
   v: 1;
   tracks: [string, string, string, string | null, number, string | null][];
@@ -758,7 +758,7 @@ export function exportLibrary(historyLimit = 6000): LibraryDump | null {
   });
 }
 
-// Thêm dữ liệu sao lưu vào máy (không xoá gì đang có; trùng thì giữ cái trong máy)
+// Add backup data to the device (deletes nothing; on conflict keep the device copy)
 export function importLibrary(dump: LibraryDump): boolean {
   const ok = safe(false, (d) => {
     d.withTransactionSync(() => {
@@ -771,7 +771,7 @@ export function importLibrary(dump: LibraryDump): boolean {
       for (const r of dump.liked ?? []) d.runSync('INSERT OR IGNORE INTO liked (track_id, liked_at) VALUES (?, ?)', r);
       for (const r of dump.saved ?? [])
         d.runSync('INSERT OR IGNORE INTO saved (kind, id, title, subtitle, thumb, saved_at) VALUES (?, ?, ?, ?, ?, ?)', r);
-      // Lịch sử: gộp với những gì đang có trong máy (lượt nào đã có — cùng bài, cùng thời điểm — thì bỏ qua)
+      // History: merge with what's on the device (plays already present — same song, same time — are skipped)
       for (const r of [...(dump.history ?? [])].reverse())
         d.runSync(
           `INSERT INTO play_history (track_id, played_at, ctx_kind, ctx_id, ctx_title, ctx_thumb, secs)

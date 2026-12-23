@@ -15,35 +15,35 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from './ScreenSize';
 
-// ScrollView hỗ trợ kéo thả đa ngón:
-//  - Ngón thứ nhất (giữ lâu trên một ô) giữ thẻ đang kéo.
-//  - Ngón thứ hai chạm vào bất kỳ đâu rồi vuốt lên/xuống sẽ cuộn danh sách,
-//    thẻ vẫn bám theo ngón thứ nhất.
-//  - Kéo ngón thứ nhất sát mép trên/dưới thì danh sách tự cuộn.
+// ScrollView with multi-finger drag and drop:
+//  - The first finger (long press on a cell) holds the dragged card.
+//  - A second finger touching anywhere and swiping up/down scrolls the list,
+//    the card keeps following the first finger.
+//  - Dragging the first finger near the top/bottom edge auto-scrolls.
 //
-// Cuộn native bị tắt trong lúc kéo, toàn bộ việc cuộn do UI thread điều khiển
-// bằng scrollTo. Lý do: ScrollView native và PanResponder tính cử chỉ theo
-// trung điểm của mọi ngón, nên không thể tách "ngón giữ" và "ngón cuộn".
-// Ở đây ta đọc từng ngón riêng qua touch events của Gesture Handler (theo id).
+// Native scrolling is off while dragging, all scrolling is driven from the UI thread
+// with scrollTo. Why: native ScrollView and PanResponder compute gestures from
+// the midpoint of all fingers, so "holding finger" and "scrolling finger" can't be separated.
+// Here each finger is read separately through Gesture Handler touch events (by id).
 
-const EDGE = 110; // ngón cách mép màn hình bao nhiêu px thì bắt đầu tự cuộn
-const MAX_SPEED = 16; // px mỗi 16ms
-const FLING_MIN_VELOCITY = 0.05; // px/ms, chậm hơn mức này thì thả là dừng luôn
-const FLING_DECELERATION = 0.997; // càng gần 1 thì trôi càng xa
+const EDGE = 110; // how close (px) to the screen edge the finger must be to start auto-scrolling
+const MAX_SPEED = 16; // px per 16 ms
+const FLING_MIN_VELOCITY = 0.05; // px/ms, slower than this and release stops immediately
+const FLING_DECELERATION = 0.997; // closer to 1 glides farther
 
 interface ReorderContextValue {
-  // Gesture dùng chung để các ô khai báo simultaneousWith (không bị huỷ khi long press kích hoạt)
+  // Shared gesture so cells can declare simultaneousWith (not cancelled when the long press activates)
   manual: ReturnType<typeof useManualGesture>;
-  // Ngón vừa chạm xuống gần nhất khi chưa kéo (ứng viên để trở thành ngón giữ thẻ), -1 nếu không có
+  // The most recent finger down while not dragging (candidate to become the holding finger), -1 if none
   candidateId: SharedValue<number>;
-  // Ngón đang giữ thẻ, -1 nếu không đang kéo
+  // The finger holding the card, -1 when not dragging
   trackedId: SharedValue<number>;
-  // true nếu lần kết thúc gần nhất là bị huỷ (hệ thống cướp cử chỉ) thay vì nhả tay
+  // true if the last end was a cancel (the system took the gesture) rather than a release
   cancelled: SharedValue<boolean>;
-  // Toạ độ tuyệt đối (theo cửa sổ) của ngón giữ thẻ / ngón ứng viên
+  // Absolute (window) coordinates of the holding finger / candidate finger
   fingerX: SharedValue<number>;
   fingerY: SharedValue<number>;
-  // Vị trí cuộn hiện tại. Trong lúc kéo, đây là giá trị chuẩn (không đọc lại từ sự kiện native)
+  // Current scroll position. While dragging this is the source of truth (not re-read from native events)
   scrollY: SharedValue<number>;
 }
 
@@ -59,15 +59,15 @@ interface Props {
   children: React.ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
-  // false: tạm khoá cuộn (ví dụ tấm Hàng đợi đang mở một nửa, vuốt lên là kéo tấm chứ không cuộn)
+  // false: temporarily lock scrolling (e.g. the Queue sheet is half open, swiping up drags the sheet instead of scrolling)
   scrollEnabled?: boolean;
-  // Báo vị trí cuộn ra ngoài (ví dụ tấm Hàng đợi cần biết danh sách đã ở trên cùng chưa)
+  // Report the scroll position outward (e.g. the Queue sheet needs to know if the list is at the top)
   scrollYOut?: SharedValue<number>;
-  bounces?: boolean; // cho nảy khi kéo quá đầu/cuối (Thư viện bật; hàng chờ tắt để không đụng cử chỉ kéo đóng tấm)
-  // Báo ra ngoài: đang nhấc một ô lên để đổi thứ tự (tấm Hàng đợi khi đó phải đứng yên)
+  bounces?: boolean; // bounce when pulled past the top/bottom (Library on; queue off so it doesn't fight the sheet's drag-to-close)
+  // Report outward: a cell is lifted for reordering (the Queue sheet must stay still then)
   reorderingOut?: SharedValue<boolean>;
-  // Cử chỉ cuộn gốc của danh sách (tạo ở ngoài bằng useNativeGesture), để cử chỉ khác (kéo tấm Hàng đợi)
-  // chạy song song với việc cuộn thay vì bị việc cuộn giành mất
+  // The list's native scroll gesture (created outside with useNativeGesture), so other gestures (dragging the Queue sheet)
+  // run alongside scrolling instead of being taken over by it
   nativeGesture?: ReturnType<typeof useNativeGesture>;
   // Called once each time the list is scrolled to (near) the bottom, e.g. the Queue loads more songs
   onNearEnd?: () => void;
@@ -81,7 +81,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
 
   const candidateId = useSharedValue(-1);
   const trackedId = useSharedValue(-1);
-  const scrollerId = useSharedValue(-1); // ngón thứ hai đang điều khiển cuộn
+  const scrollerId = useSharedValue(-1); // the second finger driving the scroll
   const scrollerY = useSharedValue(0);
   const cancelled = useSharedValue(false);
   const fingerX = useSharedValue(0);
@@ -91,9 +91,9 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
   const viewH = useSharedValue(0);
   const winH = useSharedValue(winHeight);
 
-  // Quán tính sau khi ngón cuộn nhấc lên
+  // Momentum after the scrolling finger lifts
   const scrollerSampleY = useSharedValue(0);
-  const scrollerVel = useSharedValue(0); // px/ms của offset cuộn, làm mượt qua các frame
+  const scrollerVel = useSharedValue(0); // scroll offset px/ms, smoothed across frames
   const flingY = useSharedValue(0);
   const flinging = useSharedValue(false);
 
@@ -108,7 +108,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     winH.value = winHeight;
   }, [winHeight, winH]);
 
-  // Chỉ lấy vị trí cuộn từ sự kiện native khi không kéo và không đang trôi theo quán tính
+  // Only take the scroll position from native events when not dragging and not gliding with momentum
   const onScroll = useAnimatedScrollHandler((e) => {
     if (scrollYOut) scrollYOut.value = e.contentOffset.y;
     if (onNearEnd) {
@@ -127,7 +127,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     flinging.value = false;
   };
 
-  // Ngón cuộn nhấc lên: cho danh sách trôi tiếp với vận tốc của ngón rồi chậm dần
+  // Scrolling finger lifted: let the list glide on with the finger's velocity, then slow down
   const startFling = () => {
     'worklet';
     const v = scrollerVel.value;
@@ -143,10 +143,10 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     );
   };
 
-  // Gesture này không bao giờ tự kích hoạt: chỉ dùng để nhận touch events của từng ngón.
+  // This gesture never activates itself: it only receives each finger's touch events.
   const manual = useManualGesture({
     onTouchesDown: (e) => {
-      // Chạm vào màn hình lúc đang trôi thì dừng ngay
+      // Touching the screen while gliding stops it immediately
       stopFling();
       for (const t of e.changedTouches) {
         if (trackedId.value < 0) {
@@ -172,7 +172,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
           fingerX.value = t.absoluteX;
           fingerY.value = t.absoluteY;
         } else if (t.id === scrollerId.value) {
-          // Ngón cuộn: nội dung đi theo ngón nên vuốt xuống thì offset giảm
+          // Scrolling finger: content follows the finger, so swiping down decreases the offset
           const dy = t.absoluteY - scrollerY.value;
           scrollerY.value = t.absoluteY;
           const max = Math.max(0, contentH.value - viewH.value);
@@ -187,7 +187,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     onTouchesUp: (e) => {
       for (const t of e.changedTouches) {
         if (t.id === trackedId.value) {
-          // Nhả ngón giữ thẻ: kết thúc kéo (Reorderable lắng nghe trackedId để chốt vị trí)
+          // Holding finger released: end the drag (Reorderable watches trackedId to commit the position)
           cancelled.value = false;
           if (scrollerId.value >= 0) startFling();
           scrollerId.value = -1;
@@ -210,7 +210,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     },
   });
 
-  // Tắt cuộn native trong lúc kéo (cuộn do scrollTo ở trên điều khiển)
+  // Turn off native scrolling while dragging (scrolling is driven by scrollTo above)
   useAnimatedReaction(
     () => trackedId.value >= 0,
     (dragging, prev) => {
@@ -218,7 +218,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
     }
   );
 
-  // Mỗi khi flingY đổi (do withDecay) thì cuộn theo
+  // Scroll whenever flingY changes (from withDecay)
   useAnimatedReaction(
     () => flingY.value,
     (y) => {
@@ -229,7 +229,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
   );
 
   useFrameCallback((info) => {
-    // Đo vận tốc của ngón cuộn: nếu ngón dừng lại trước khi nhấc lên thì vận tốc về 0, không trôi
+    // Measure the scrolling finger's velocity: if it stops before lifting, velocity goes to 0, no glide
     if (scrollerId.value >= 0) {
       const dt = Math.max(1, info.timeSincePreviousFrame ?? 16);
       const dy = scrollerY.value - scrollerSampleY.value;
@@ -237,7 +237,7 @@ export function ReorderableScrollView({ children, contentContainerStyle, style, 
       scrollerVel.value = scrollerVel.value * 0.6 + (-dy / dt) * 0.4;
     }
 
-    // Tự cuộn khi ngón giữ thẻ ở sát mép trên/dưới màn hình
+    // Auto-scroll when the holding finger is near the top/bottom edge of the screen
     if (trackedId.value < 0) return;
     const fy = fingerY.value;
     const h = winH.value;

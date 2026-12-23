@@ -26,26 +26,26 @@ import { playerProgress } from './PlayerTransition';
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
 import { Tap } from './Tap';
 
-// Bảng thao tác của app (thay cho action sheet / hộp thoại của iOS):
-//  - nút ... của bài hát: chia sẻ, thêm vào Thư viện, thêm vào playlist, phát tiếp, thêm vào hàng chờ, tải về, xem nghệ sĩ
-//  - nút ... của album / playlist (trang danh sách bài)
-// Tấm kính bo góc nổi ở đáy màn hình (giống Spotify), vuốt xuống hoặc bấm ra ngoài để đóng.
-// "Thêm vào playlist" và "Playlist mới" mở ngay trong tấm, không bật popup khác.
+// The app's action sheet (replaces the iOS action sheet / dialogs):
+//  - a song's ... button: share, add to Library, add to playlist, play next, add to queue, download, view artist
+//  - an album / playlist's ... button (song list page)
+// Rounded glass panel floating at the bottom of the screen (like Spotify), swipe down or tap outside to close.
+// "Add to playlist" and "New playlist" open inside the panel, no other popup.
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export type SheetAction = {
   label: string;
   icon: IconName;
   run: () => void | Promise<void>;
-  on?: boolean; // đang bật: icon màu nhấn
-  busy?: boolean; // đang chạy: hiện vòng xoay thay icon
+  on?: boolean; // on: icon in the accent
+  busy?: boolean; // running: show a spinner instead of the icon
   destructive?: boolean;
-  keepOpen?: boolean; // bấm xong không đóng tấm
-  // Hàng nút chọn nhanh (vd tốc độ Slowed / Sped up): label là tiêu đề nhỏ phía trên, bấm chọn không đóng tấm
+  keepOpen?: boolean; // don't close the panel after tapping
+  // Quick-choice row (e.g. Slowed / Sped up speed): label is the small title above, choosing doesn't close the panel
   chips?: { label: string; on: boolean; run: () => void }[];
   closeOnPick?: boolean; // chips only: close the sheet after a chip is picked (so the toast is not hidden behind it)
 };
-// Giữ tương thích với chỗ cũ truyền thêm lựa chọn riêng (ví dụ "Xoá khỏi playlist")
+// Kept for older callers that pass their own extra options (e.g. "Remove from playlist")
 export type ExtraAction = { label: string; run: () => void; destructive?: boolean; icon?: IconName; on?: boolean };
 // frost (11/12, Tyson): draw the panel as a light frost instead of glass (the playlist page's ··· menu)
 type Header = { title: string; subtitle?: string; thumb?: string; icon?: IconName; round?: boolean; frost?: boolean };
@@ -69,7 +69,7 @@ type Ctx = {
   toast: (msg: string) => void;
 };
 const SheetContext = createContext<Ctx | null>(null);
-// Bảng đang hiện hay không (tách riêng để các màn hình khác không phải vẽ lại mỗi lần mở / đóng bảng)
+// Whether the sheet is showing (separate so other screens don't redraw on every open / close)
 const SheetOpenContext = createContext(false);
 export const useSheetOpen = () => useContext(SheetOpenContext);
 export const useActionSheet = () => {
@@ -81,7 +81,7 @@ export const useActionSheet = () => {
 const SPRING = { damping: 30, stiffness: 260, mass: 1, overshootClamping: true };
 const DANGER = '#FF453A';
 
-// Tách tên nghệ sĩ chính ("A, B", "A & B", "A feat. B", "A x B" → "A")
+// Get the main artist name ("A, B", "A & B", "A feat. B", "A x B" → "A")
 const mainArtist = (s: string) => s.split(/,|&| feat\.? | ft\.? | x | và /i)[0].trim();
 
 export function ActionSheetProvider({ children, closePlayer }: { children: React.ReactNode; closePlayer?: () => void }) {
@@ -89,14 +89,14 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const t = useT();
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useScreenSize();
-  // Màn hình ngang: bảng hẹp lại (nằm giữa, không phủ hết bề ngang) và phần nội dung cuộn được trong chiều cao còn lại
+  // Landscape: the sheet is narrower (centered, not full width) and the content scrolls within the remaining height
   const landscape = winW > winH;
-  const bodyMax = Math.max(150, Math.min(winH * 0.5, winH - insets.top - insets.bottom - 150)); // khoảng nửa màn hình, không che hết
+  const bodyMax = Math.max(150, Math.min(winH * 0.5, winH - insets.top - insets.bottom - 150)); // about half the screen, never covers it all
   const { liked, toggleLike, playNext, addToQueue } = usePlayerPick('liked', 'toggleLike', 'playNext', 'addToQueue');
   const { push } = useNav();
   const dlState = useDownloads();
-  useDbVersion(); // playlist đổi thì vẽ lại (dấu tích, số bài)
-  // Mở từ trong player: kính mờ tối giống bảng hàng chờ (chữ trắng), thay vì màu theo theme
+  useDbVersion(); // redraw when playlists change (checks, song counts)
+  // Opened from the player: dark frosted glass like the queue sheet (white text), instead of theme colors
   const [dark, setDark] = useState(false);
   const colors = useMemo(
     () =>
@@ -108,21 +108,21 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   const { text, textSecondary, accent, accentText, border } = colors;
 
   const [content, setContent] = useState<Content | null>(null);
-  const [shown, setShown] = useState(false); // đang mở (khác với content: content còn giữ trong lúc trượt xuống)
+  const [shown, setShown] = useState(false); // open (unlike content: content is kept while sliding down)
   const [busyArtist, setBusyArtist] = useState(false);
   const cardH = useSharedValue(600);
   const y = useSharedValue(2000);
 
-  // ---- Mở / đóng
-  const mountedRef = useRef(false); // tấm đang có trên màn hình (kể cả lúc đang trượt xuống)
+  // ---- Open / close
+  const mountedRef = useRef(false); // the panel is on screen (including while sliding down)
   mountedRef.current = !!content;
   const present = useCallback(
     (c: Content) => {
       if (!mountedRef.current) setDark(playerProgress.value > 0.5);
       setContent(c);
       setShown(true);
-      if (mountedRef.current) y.value = withSpring(0, SPRING); // đang đóng dở mà mở lại: kéo lên luôn
-      else y.value = 2000; // chưa có: chờ đo chiều cao rồi trượt lên (onCardLayout)
+      if (mountedRef.current) y.value = withSpring(0, SPRING); // reopened while closing: pull it back up
+      else y.value = 2000; // not there yet: wait to measure the height, then slide up (onCardLayout)
     },
     [y]
   );
@@ -148,7 +148,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   );
   const close = useCallback(() => dismiss(0), [dismiss]);
 
-  // Card vừa đo xong chiều cao lần đầu: trượt lên từ đáy
+  // Card height measured for the first time: slide up from the bottom
   const onCardLayout = (h: number) => {
     const first = y.value >= 1999;
     cardH.value = h;
@@ -158,7 +158,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     }
   };
 
-  // ---- Thông báo nhỏ (toast)
+  // ---- Small notice (toast)
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastA = useRef(new RNAnimated.Value(0)).current;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -176,7 +176,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
   );
   useEffect(() => () => void (toastTimer.current && clearTimeout(toastTimer.current)), []);
   useEffect(() => {
-    // Cho PlayerProvider (nằm ngoài tấm này) hiện thông báo nhỏ
+    // Lets PlayerProvider (outside this panel) show a small notice
     const fn = (key: StringKey) => toast(t(key));
     setToastImpl(fn);
     return () => {
@@ -184,7 +184,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     };
   }, [toast, t]);
 
-  // ---- Các việc của một bài hát
+  // ---- Actions for a song
   const goArtist = async (track: Track) => {
     if (!musicSupported) return;
     setBusyArtist(true);
@@ -257,7 +257,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
             toast(t('toast.downloadRemoved'));
             return;
           }
-          // Tải chạy nền: đóng tấm luôn, xong thì báo
+          // Download runs in the background: close the panel now, notify when done
           download(track).then((ok) => toast(ok ? t('toast.downloaded', { title: track.title }) : t('toast.downloadFailed')));
         },
       },
@@ -272,7 +272,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     ];
   };
 
-  // ---- API cho các màn hình
+  // ---- API for screens
   const ctx = useMemo<Ctx>(
     () => ({
       openSong: (track, extra = []) => present({ kind: 'song', track, extra }),
@@ -293,7 +293,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     [present, toast, t]
   );
 
-  // ---- Vuốt xuống để đóng (chạy trên UI thread)
+  // ---- Swipe down to close (runs on the UI thread)
   const onUpdate = (e: { translationY: number }) => {
     'worklet';
     y.value = e.translationY < 0 ? e.translationY * 0.15 : e.translationY;
@@ -310,7 +310,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     opacity: interpolate(y.value, [0, Math.max(1, cardH.value)], [1, 0], 'clamp'),
   }));
 
-  // ---- Vẽ
+  // ---- Render
   const headerOf = (c: Content): Header | null => {
     if (c.kind === 'song') return { title: c.track.title, subtitle: c.track.artist, thumb: c.track.thumb };
     if (c.kind === 'actions' || c.kind === 'custom') return c.header;
@@ -414,11 +414,11 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
               onLayout={(e) => onCardLayout(e.nativeEvent.layout.height)}
               style={[styles.card, { marginBottom: Math.max(8, insets.bottom - 26) }, landscape && { width: Math.min(winW - 32, 560), alignSelf: 'center', marginHorizontal: 0 }, cardStyle]}
             >
-              {/* Tấm kính (Liquid Glass trên iOS 26+): mở trong player thì kính tối, chữ trắng; bảng chứa chữ nên giữ lớp màu đủ đọc */}
+              {/* The glass panel (Liquid Glass on iOS 26+): opened in the player it's dark glass with white text; the sheet holds text so keep a readable tint */}
               {/* 11/12 (Tyson): every menu is a frosted panel now (was glass) */}
               <FrostFill radius={32} wash={0.72} dark={dark} />
 
-              {/* Phần đầu: thanh kéo + bài / album đang thao tác. Vuốt xuống ở đây để đóng */}
+              {/* Header: drag bar + the song / album being acted on. Swipe down here to close */}
               <GestureDetector gesture={drag}>
                 <View collapsable={false}>
                   <View style={[styles.grab, { backgroundColor: textSecondary }]} />
@@ -456,7 +456,7 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
     <SheetContext.Provider value={ctx}>
       <SheetOpenContext.Provider value={!!content}>{children}</SheetOpenContext.Provider>
 
-      {/* Thông báo nhỏ ở đáy màn hình. The view stays mounted (only its text and opacity change): mounting it in the
+      {/* Small notice at the bottom of the screen. The view stays mounted (only its text and opacity change): mounting it in the
           same moment its native-driven fade-in starts could leave it at opacity 0 on Android, so toasts never showed */}
       <RNAnimated.View
         pointerEvents="none"
@@ -471,8 +471,8 @@ export function ActionSheetProvider({ children, closePlayer }: { children: React
 
       {content &&
         (dark ? (
-          // Mở trong player: bảng nằm trong cửa sổ riêng (Modal) luôn ở trên cùng. Nhờ vậy hai trang sách nghiêng 3D của
-          // player ngang không đè lên bảng, không phải duỗi phẳng chúng ra nữa (ảnh bìa và lời đứng yên khi mở bảng)
+          // Opened in the player: the sheet lives in its own window (Modal) always on top. So the landscape player's two 3D-tilted pages
+          // don't cover it, and they no longer need flattening (cover and lyrics stay put while the sheet is open)
           <Modal visible transparent animationType="none" statusBarTranslucent supportedOrientations={ORIENTATIONS} onRequestClose={close}>
             <GestureHandlerRootView style={{ flex: 1 }}>{sheetView}</GestureHandlerRootView>
           </Modal>
@@ -626,7 +626,7 @@ function Thumb({ uri, icon, round, size = 52, colors }: { uri?: string; icon?: I
   );
 }
 
-// Ô nhập tên (playlist mới, đổi tên): nằm ngay trong tấm, bàn phím đẩy tấm lên
+// Name field (new playlist, rename): inside the panel, the keyboard pushes the panel up
 function InputBody({ c, onDone, colors, cancel }: { c: Extract<Content, { kind: 'input' }>; onDone: () => void; colors: Colors; cancel: string }) {
   const [v, setV] = useState(c.initial);
   const submit = () => {

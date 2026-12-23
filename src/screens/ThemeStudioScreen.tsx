@@ -35,8 +35,8 @@ import { Image } from 'react-native';
 
 const PAD = 16;
 
-// Gọi fn nhiều nhất mỗi `ms` một lần trong lúc kéo thanh trượt (đổi theme làm cả app vẽ lại, gọi liên tục sẽ giật);
-// lần cuối (khi nhả tay) luôn được áp dụng
+// Call fn at most once every `ms` while dragging a slider (changing the theme redraws the whole app, constant calls stutter);
+// the last call (on release) is always applied
 function useThrottle<T>(fn: (v: T) => void, ms = 120) {
   const last = useRef(0);
   return {
@@ -117,8 +117,8 @@ function MediaTile({ kind, selected, size, uri, busy, onPress }: { kind: 'image'
   );
 }
 
-// Trang Giao diện: bộ màu, nền (màu / ảnh / GIF / video), độ tối nền, độ mờ kính
-// Màu đèn neon cho loại kính Neon ('' = theo màu nhấn của theme)
+// Appearance page: palette, background (color / image / GIF / video), background dim, glass blur
+// Neon light color for the Neon glass style ('' = follow the theme accent)
 const NEON_COLORS = ['', '#7EF0FF', '#FF5FD2', '#B78CFF', '#6CFF9E', '#FFD15C', '#FF8A3D', '#FF4D6D'];
 
 export function ThemeStudioScreen() {
@@ -139,13 +139,13 @@ export function ThemeStudioScreen() {
 
   const dimS = useThrottle((v: number) => setBackground({ dim: Math.round(v * 0.8 * 100) / 100 }));
   const blurS = useThrottle((v: number) => setGlassBlur(Math.round(v * 100)));
-  // thanh 0..1 ↔ tốc độ khói 0.3..2
+  // slider 0..1 ↔ smoke speed 0.3..2
   const smokeS = useThrottle((v: number) => setSmokeSpeed(0.3 + v * 1.7));
   const smokeSpeed = theme.effects.smokeSpeed ?? 1;
 
   const tile = Math.floor((Math.min(width, 520) - PAD * 2 - 10 * 3) / 4); // 4 tiles a row, same as the Pop side
 
-  // Chọn ảnh / GIF / video làm nền: chép vào thư mục của app, xoá file nền cũ
+  // Pick an image / GIF / video as background: copy into the app folder, delete the old background file
   const pickBg = async (kind: 'image' | 'video', source: 'library' | 'camera' | 'files' = 'library') => {
     try {
       setPicking(kind);
@@ -158,7 +158,7 @@ export function ThemeStudioScreen() {
       }
       const options = {
         mediaTypes: [kind === 'image' ? 'images' : 'videos'] as ('images' | 'videos')[],
-        quality: 1, // giữ nguyên chất lượng (và giữ GIF chuyển động)
+        quality: 1, // keep full quality (and keep the GIF animated)
         allowsEditing: false,
         videoMaxDuration: 120,
       };
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   block: { paddingHorizontal: 16, paddingVertical: 14 },
 });
 
-// Ô chọn dải màu khói: chấm tròn tô chuyển màu của dải (Theo ảnh bìa: ba màu mẫu), vòng màu nhấn hiện / tắt êm khi chọn
+// Smoke palette tile: round dot filled with the palette gradient (From cover art: three sample colors), accent ring fades in / out on select
 const rgbHex = (c: number[]) => '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 function ToneChip({ tone, label, on, ring, text, dim, onPress }: { tone: SmokeTone; label: string; on: boolean; ring: string; text: string; dim: string; onPress: () => void }) {
   const colors: [string, string, string] =

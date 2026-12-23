@@ -52,7 +52,7 @@ const ROW_BLEED_BOTTOM = 28;
 
 
 // ---------------------------------------------------------------------------
-// Thành phần giao diện
+// UI components
 // ---------------------------------------------------------------------------
 // 11/12 (Tyson): no ··· / › buttons any more: tapping the section's title opens the whole list
 function SectionTitle({ title, right, onPress }: { title: string; right?: React.ReactNode; onPress?: () => void }) {
@@ -120,7 +120,7 @@ function Failed({ onRetry, text }: { onRetry: () => void; text?: string }) {
   const { theme } = useTheme();
   const t = useT();
   const offline = useOffline();
-  // tải lỗi: xem có phải do mất mạng không (mất mạng thì báo rõ, có mạng lại là tự tải lại được)
+  // load failed: check if it's because we're offline (offline says so clearly, and reloads by itself when back online)
   useEffect(() => {
     checkNetwork();
   }, []);
@@ -131,7 +131,7 @@ function Failed({ onRetry, text }: { onRetry: () => void; text?: string }) {
   );
 }
 
-// Offline: mục "Nhạc đã tải" hiện đầu Home — bấm là phát ngay từ file trong máy
+// Offline: the "Downloaded" item shows at the top of Home — tap to play straight from the files on the device
 function Downloaded() {
   const { theme } = useTheme();
   const t = useT();
@@ -169,7 +169,7 @@ function Downloaded() {
 }
 
 // ---------------------------------------------------------------------------
-// Các khối
+// Blocks
 // ---------------------------------------------------------------------------
 // "···" round button at the right of a block title (Home redesign 07/12): opens the block's deck or section page
 
@@ -261,10 +261,10 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
   );
 }
 
-// list: màn hình ngang — xếp dọc thành các ô giống "Playlist của tôi" thay vì hàng trượt ngang
-// Danh sách ĐỨNG YÊN trong lúc dùng app: bấm một mục cũ (mục đó được đưa lên đầu trong dữ liệu) thì hàng không bị
-// xếp lại, không bị giật về đầu nữa. Chỉ làm mới khi bấm nút ↻ cạnh tiêu đề, hoặc lần mở app sau.
-// Có mục mới chưa hiện thì nút ↻ sáng màu nhấn
+// list: landscape — stacked vertically as cells like "My playlists" instead of a horizontal scroll row
+// The list STAYS PUT while using the app: tapping an old item (moved to the top in the data) doesn't
+// reorder the row or jump it back to the start. It only refreshes with the ↻ button next to the title, or on next launch.
+// When new items aren't shown yet, the ↻ button lights up in the accent
 function Recent({ list }: { list?: boolean }) {
   const { theme } = useTheme();
   const t = useT();
@@ -272,7 +272,7 @@ function Recent({ list }: { list?: boolean }) {
   const [ver, setVer] = useState(0);
   const items = useMemo(() => getRecent(12), [ver]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useMemo(() => getRecent(12), [dbv]);
-  // Chưa có mục nào thì hiện ngay khi có (không bắt bấm ↻ cho lần đầu)
+  // No items yet: show as soon as there are some (no ↻ tap needed the first time)
   useEffect(() => {
     if (!items.length && latest.length) setVer((v) => v + 1);
   }, [latest]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -345,7 +345,7 @@ function Recent({ list }: { list?: boolean }) {
       }}
     />
   );
-  // Màn hình ngang: ảnh bìa to, 2 cột, trải dọc xuống (giống lưới trong Thư viện)
+  // Landscape: big covers, 2 columns, flowing down (like the Library grid)
   if (list) {
     return (
       <>
@@ -365,7 +365,7 @@ function Recent({ list }: { list?: boolean }) {
             <>
             {popMode.on && <GlassFill radius={16} solid={0.5} slab press={p} />}
             {r.kind !== 'liked' && r.thumb ? (
-              // Ảnh nét theo cỡ ô to (ảnh nhỏ của hàng trượt ngang phóng lên bị mờ)
+              // Image sharp at the big cell size (the small row image scaled up is blurry)
               <SmartImage url={r.thumb} size={600} style={[styles.bigCover, popThumb(10), r.kind === 'artist' && { borderRadius: 999 }]} />
             ) : (
               <View style={[styles.bigCover, { backgroundColor: r.kind === 'liked' ? '#5B3CC4' : theme.colors.skeleton, alignItems: 'center', justifyContent: 'center' }, popThumb(10)]}>
@@ -466,7 +466,7 @@ function Recommended() {
   const tops = useMemo(() => getTopArtists(30, 6), [dbv]);
   const { startMix } = useOpenContext();
   const { playTrack } = usePlayerPick('playTrack');
-  // Chưa có lịch sử nghe: dùng gợi ý chung của YouTube Music
+  // No listening history yet: use YouTube Music's general suggestions
   const fallback = useRemote('home', homeFeed, tops.length === 0, 3 * 60 * 60 * 1000);
 
   if (tops.length) {
@@ -573,7 +573,7 @@ function PlaylistPicks({ side }: { side?: boolean }) {
   const win = useWindowDimensions();
   const t = useT();
   const { push } = useNav();
-  // Chưa có tài khoản nên chưa có playlist của người dùng khác: tạm lấy playlist nổi bật của YouTube Music
+  // No other users' playlists: use YouTube Music's featured playlists instead
   const r = useRemote('picks', () => Promise.all([homeFeed().catch(() => []), explore().catch(() => [])]), true, 6 * 60 * 60 * 1000);
   const cards = useMemo(() => {
     const all = ((r.data ?? []) as Shelf[][]).flat().flatMap((s) => s.cards);
@@ -617,7 +617,7 @@ function PlaylistPicks({ side }: { side?: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// Chỉnh Home: bật/tắt khối và đổi thứ tự
+// Edit Home: toggle blocks and reorder them
 // ---------------------------------------------------------------------------
 export function EditHome({ onClose, bare }: { onClose?: () => void; bare?: boolean /* inside a sheet that has its own title */ }) {
   const { theme, setHome } = useTheme();
@@ -743,7 +743,7 @@ export function HomeScreen() {
   const t = useT();
   const pad = useContentInsets();
   const { push } = useNav();
-  // dock Apple Music: cuộn xuống thì thu dock, cuộn lên thì mở lại
+  // Apple Music dock: scroll down collapses it, scroll up opens it again
   const homeY = useSharedValue(0);
   const dockScroll = useAnimatedScrollHandler((e) => {
     homeY.value = e.contentOffset.y;
@@ -766,9 +766,9 @@ export function HomeScreen() {
   const rowTop = pad.top + HEADER_GAP; // where the list's content starts (its top padding), = the top row
   const sheet = useHomeSheet();
   useRenderProbe('Home', { theme, landscape, t, pad, push, offline });
-  // Xoay máy (dọc ⇄ ngang): bố cục Home đổi hẳn (một cột ⇄ hai cột) nên dựng lại từ đầu → trước đây các khối "nhảy" sang
-  // chỗ mới. Giờ ngay sau khi xoay, từng khối nảy vào chỗ của mình, lần lượt cách nhau 45ms (~0,5 giây cả màn):
-  // màn dọc trượt từ dưới lên, màn ngang cột trái trượt từ trái, cột phải từ phải. Mở app / đổi tab thì không chạy
+  // Rotating (portrait ⇄ landscape): Home's layout changes completely (one column ⇄ two) so it's rebuilt → blocks used to "jump" to
+  // their new spot. Now right after rotating, each block springs into place, staggered 45 ms (~0.5 s for the screen):
+  // portrait slides up from below, landscape left column from the left, right column from the right. Not on app open / tab change
   const prevLand = useRef(landscape);
   const rotatedAt = useRef(0);
   if (prevLand.current !== landscape) {
@@ -777,8 +777,8 @@ export function HomeScreen() {
   }
   const reducedMotion = useReducedMotion();
   const settling = !reducedMotion && Date.now() - rotatedAt.current < 900;
-  // CHỈ trượt, không mờ dần: Liquid Glass của iOS không vẽ nếu được dựng lúc khung cha còn mờ (độ hiện ~0) và không tự vẽ lại
-  // → bản trước dùng FadeIn… làm kính các ô ở Home mất hẳn sau khi xoay (ảnh 20/11 12:30)
+  // ONLY slides, no fade: iOS Liquid Glass doesn't draw if built while its parent is still faded (opacity ~0) and doesn't redraw itself
+  // → the earlier FadeIn… version made the Home cell glass disappear after rotating
   const enter = (i: number, from: 'up' | 'left' | 'right') => {
     if (!settling) return undefined;
     const dx = from === 'left' ? -60 : from === 'right' ? 60 : 0;
@@ -793,7 +793,7 @@ export function HomeScreen() {
       };
     };
   };
-  // Offline: chỉ giữ các mục đọc được từ máy (playlist của mình, nghe gần đây), thêm "Nhạc đã tải" lên đầu
+  // Offline: only keep items readable from the device (my playlists, recently played), add "Downloaded" at the top
   const visible = theme.home.sections.filter((s) => !theme.home.hidden.includes(s) && (!offline || s === 'myPlaylists' || s === 'recent'));
   const visibleKey = visible.join(',');
   const visibleStable = useMemo(() => visible, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -908,11 +908,11 @@ const styles = StyleSheet.create({
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 },
   sectionTitle: { fontSize: 20, fontWeight: '800', flexShrink: 1 },
-  // space-between + rowGap thay cho gap: 2 ô 48.8% luôn vừa một hàng ở mọi bề rộng (cột trái lúc ngang hẹp → trước đây rớt còn 1 cột)
+  // space-between + rowGap instead of gap: 2 cells of 48.8% always fit one row at any width (narrow left column in landscape → used to drop to 1 column)
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   bigItem: { width: '48.4%', marginBottom: 14 },
   bigCover: { width: '100%', aspectRatio: 1, borderRadius: 8 },
-  // Ô playlist = tấm kính nhỏ (giống dock): ảnh bìa nằm lọt bên trong, cách mép kính 6px
+  // Playlist cell = a small glass tile (like the dock): cover sits inside, 6px from the glass edge
   chipRow: { width: 160, marginVertical: 2 },
   chip: { width: '48.8%', height: 62, borderRadius: CHIP_R, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', padding: 6 },
   chipWide: { width: '100%', height: 58 },

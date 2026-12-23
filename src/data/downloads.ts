@@ -7,14 +7,14 @@ import { log } from './applog';
 import { rangeDownload } from './rangeDownload';
 import { readFileTags } from './fileTags';
 
-// Tải bài về máy để nghe không cần mạng.
-// File lưu trong thư mục Documents/downloads của app (iOS không tự xoá như thư mục cache).
-// Tải đúng loại link mà app đang phát (mp4 có âm thanh, iPhone phát được), nên phát lại y như online.
+// Download songs to the device to listen offline.
+// Files are saved in the app's Documents/downloads folder (iOS doesn't auto-clear it like the cache folder).
+// Downloads the same kind of link the app streams (mp4 with audio, iPhone can play it), so playback is identical to online.
 
 export type DownloadState = 'none' | 'downloading' | 'done';
 
 const busy = new Set<string>();
-let files: Map<string, string> | null = null; // id bài → tên file
+let files: Map<string, string> | null = null; // song id → file name
 const progress = new Map<string, number>(); // id → 0..1 while downloading
 const listeners = new Set<() => void>();
 let version = 0; // bumps on every change, so lists know when to redraw their rows
@@ -45,7 +45,7 @@ export function downloadState(id: string): DownloadState {
   return known().has(id) ? 'done' : 'none';
 }
 
-// Đường dẫn file đã tải (null nếu chưa tải, hoặc file đã mất)
+// Path of the downloaded file (null if not downloaded, or the file is gone)
 export function localUri(id: string): string | null {
   if (Platform.OS === 'web') return null;
   const name = known().get(id);
@@ -62,14 +62,14 @@ export async function download(t: Track): Promise<boolean> {
   busy.add(t.id);
   emit();
   try {
-    // Chỉ tải âm thanh (mp4a), không tải hình: nhẹ hơn 3-4 lần so với bản video 360p, tiếng cũng tốt hơn
+    // Audio only (mp4a), no video: 3-4x smaller than the 360p video version, and better sound
     const t0 = Date.now();
     const name = `${t.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.${t.id.startsWith('ia-') ? 'mp3' : 'mp4'}`; // free music is MP3; iOS goes by the extension
     const target = new (fs().File)(dir(), name);
     let bytes = 0;
-    // Tải từng khúc (xem rangeDownload.ts).
-    // Lần 1: bản CHỈ ÂM THANH (nhẹ hơn 3–4 lần). YouTube hay chặn tải loại này (403) dù vẫn cho phát.
-    // Lần 2: đúng bản trình phát đang dùng (mp4 360p có cả hình + tiếng) — nghe online được thì tải loại này được
+    // Download in chunks (see rangeDownload.ts).
+    // Try 1: AUDIO-ONLY (3–4x smaller). YouTube often blocks downloading this (403) while still allowing playback.
+    // Try 2: exactly what the player uses (360p mp4 with video + audio) — if it streams, this downloads
     let kind = 'audio';
     if (t.id.startsWith('sc-')) {
       // SoundCloud: the stream's segments joined into one file (music/soundcloud.ts)
@@ -138,7 +138,7 @@ export function removeDownload(t: Track) {
   emit();
 }
 
-// Màn hình nào cần hiện trạng thái tải thì dùng hook này để tự cập nhật
+// Screens that show download state use this hook to update automatically
 export function useDownloads() {
   const [, setV] = useState(0);
   useEffect(() => {
@@ -157,10 +157,10 @@ export function useDownloadVersion() {
   return version;
 }
 
-// ---- Chỉ hiện bài đã tải (nút "Đã tải" ở Thư viện) ----
-// Bật: Thư viện chỉ còn các playlist có bài đã tải (Bài hát đã thích + playlist của mình), mở playlist / album nào
-// cũng chỉ thấy bài đã tải. Tắt là hiện lại đủ. Nhớ giữa các lần mở app
-let onlyDownloaded: boolean | null = null; // đọc lần đầu khi cần (lúc nạp file này cơ sở dữ liệu có thể chưa sẵn)
+// ---- Show downloaded songs only (the "Downloaded" button in Library) ----
+// On: Library only shows playlists with downloaded songs (Liked Songs + my playlists), and any opened playlist / album
+// only shows downloaded songs. Off shows everything again. Remembered between launches
+let onlyDownloaded: boolean | null = null; // read on first use (the database may not be ready when this file loads)
 const onlyListeners = new Set<() => void>();
 function getOnlyDownloaded(): boolean {
   if (onlyDownloaded === null) {
@@ -190,9 +190,9 @@ export function useOnlyDownloaded(): boolean {
 }
 export const isDownloaded = (id: string) => known().has(id);
 
-// ---- Tải cả album / playlist (nút tải cạnh nút Phát ở trang danh sách bài — Tyson 21/11) ----
-// Chạy ở đây (ngoài màn hình) nên rời trang vẫn tải tiếp. Tải 2 bài cùng lúc, bài nào lỗi thì bỏ qua và đếm lại.
-// key: định danh danh sách (vd. "yt:<id>"); mỗi danh sách chỉ có một lượt tải chạy cùng lúc
+// ---- Download a whole album / playlist (download button next to Play on the song list page) ----
+// Runs here (outside the screen) so leaving the page keeps downloading. 2 songs at a time, failed ones are skipped and counted.
+// key: list id (e.g. "yt:<id>"); each list has only one download run at a time
 type Batch = { done: number; failed: number; total: number; cancelled: boolean };
 const batches = new Map<string, Batch>();
 export function batchOf(key: string): Batch | null {
@@ -225,13 +225,13 @@ export async function downloadAll(key: string, tracks: Track[], label: string) {
       `${b.failed ? `, ${b.failed} failed` : ''} (${Math.round((Date.now() - t0) / 1000)} s)`
   );
 }
-// Dừng lượt tải: bài đang tải dở vẫn tải nốt, các bài sau thì thôi
+// Stop the download run: the song in progress finishes, the rest are skipped
 export function cancelBatch(key: string) {
   const b = batches.get(key);
   if (b) b.cancelled = true;
   emit();
 }
-// Xoá bản tải của cả danh sách (vẫn nghe online được)
+// Delete the downloads of the whole list (still streamable)
 export function removeAll(tracks: Track[]) {
   let n = 0;
   for (const t of tracks) {

@@ -2,13 +2,13 @@ export type Position =
   | 'bottom' | 'top' | 'left' | 'right'
   | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
-// Mini player nằm tự do dọc viền màn hình: cạnh nào + vị trí dọc theo cạnh đó (0 = đầu cạnh, 1 = cuối cạnh)
+// Mini player moves freely along the screen edge: which edge + position along it (0 = start of edge, 1 = end)
 export type Edge = 'top' | 'bottom' | 'left' | 'right';
 export interface MiniAnchor { edge: Edge; t: number }
 
 // 'live' (07/12) is an action on the dock, not a screen: it opens "start a live room"; Settings left the dock
 export type TabId = 'home' | 'search' | 'library' | 'settings' | 'player' | 'live';
-// Các khối của Home (thứ tự trong home.sections = thứ tự hiển thị)
+// Home blocks (order in home.sections = display order)
 // 'feed' left Home's sections on 27/11: it is now Home's Community tab
 export type HomeSection = 'myPlaylists' | 'recent' | 'moments' | 'trending' | 'topArtists' | 'recommended' | 'playlistPicks';
 export type TrendingRange = 'week' | 'month' | 'year';
@@ -16,12 +16,12 @@ export type TrendingRange = 'week' | 'month' | 'year';
 // chart for about 60 countries; a country without one falls back to the global chart (data/homeData.ts)
 export type TrendingRegion = string;
 export type LibraryLayout = 'list' | 'columns' | 'covers2' | 'covers3';
-// Dock dạng thanh hoặc kiểu Apple Music (dạng bubble góc dưới đã bỏ)
+// Bar dock or Apple Music style (the bottom-corner bubble style was removed)
 type DockMode = 'bar' | 'apple' | 'zyx';
-// Kiểu hiện lời bài hát: phát sáng (Apple Music), karaoke (tô dần theo nhạc), nảy chữ
+// Lyrics style: glow (Apple Music), karaoke (fills along with the music), bouncing words
 // 'space' (test, 12/12): words hanging in a starry sky with a travelling camera; only the Halo player draws it for now
 type LyricLook = 'glow' | 'karaoke' | 'bounce' | 'space';
-// Kiểu màn player: classic = ảnh bìa lớn (kiểu Spotify / Apple Music) · vinyl = đĩa than một góc (VinylPlayer)
+// Player style: classic = big cover (Spotify / Apple Music style) · vinyl = vinyl disc in a corner (VinylPlayer)
 type PlayerLook = 'classic' | 'vinyl';
 // What the Halo player lies on: the cover's colours, the Dot / Material / Pop looks, or plain black / white
 type HaloBg = 'album' | 'dot' | 'material' | 'pop' | 'black' | 'white';
@@ -35,20 +35,20 @@ import type { SmokeTone } from './smokeTones';
 import type { PopSettings } from './pop';
 import type { GlassMaterial, LensMaterial } from '../components/glass/materials';
 
-// Nền của app: theo bộ màu, ảnh (cả GIF) hoặc video người dùng chọn
+// App background: from the palette, an image (GIF too) or a video the user picked
 export type BackgroundType = 'preset' | 'image' | 'video';
 
 export interface Theme {
   version: number;
   name: string;
-  language: Language; // ngôn ngữ giao diện
-  preset: ThemePresetId; // bộ màu đang dùng
+  language: Language; // UI language
+  preset: ThemePresetId; // palette in use
   // Button colour (accents.ts id). '' = the theme's own accent (saves from before 07/12 that picked a coloured theme)
   accent: string;
-  followSystem: boolean; // true: tự theo sáng/tối của điện thoại (Light ↔ Dark), preset được tính lại theo điện thoại
-  // color: màu nền của bộ màu (tính tự động). uri: file ảnh/video ('' = chưa có). dim: độ tối phủ lên ảnh/video cho dễ đọc chữ (0..0.8)
+  followSystem: boolean; // true: follow the phone's light/dark (Light ↔ Dark), preset recomputed from the phone
+  // color: palette background color (automatic). uri: image/video file ('' = none). dim: darkening over the image/video for readable text (0..0.8)
   background: { type: BackgroundType; color: string; uri: string; dim: number };
-  colors: Palette; // tính tự động từ preset, không tự sửa
+  colors: Palette; // computed from the preset, don't edit
   style: UiStyle; // Theme Studio → Default (glass) / Pop
   pop: PopSettings; // Pop's own theme + look options (glass keeps preset / glass / effects)
   material: { dark: boolean; accent: AccentId }; // Material's own light / dark and seed colour
@@ -59,21 +59,21 @@ export interface Theme {
   // lens: refraction on/off; rim: Liquid (iOS) white edge on/off (Theme Studio, 05/12)
   // material: one of the 8 looks from the lens test page, or Neon (see components/glass/materials.ts)
   buttonShape: 'square' | 'round'; // Theme Studio → Button shape (Tyson 05/12)
-  // Hiệu ứng nền của từng bộ: tuyết rơi (Snow), lá rơi (Green), bong bóng + cá (Ocean), hạt cà phê (Latte)
-  // meteorLevel: mật độ sao băng của bộ Mưa sao băng (0 = ít, 1 = vừa, 2 = nhiều, 3 = bão sao băng)
-  // smokeTone: dải màu của bộ Khói màu · smokeSpeed: tốc độ khói (0.3 = rất chậm … 2 = nhanh)
+  // Background effect per set: snowfall (Snow), falling leaves (Green), bubbles + fish (Ocean), coffee beans (Latte)
+  // meteorLevel: meteor density of the Meteor shower set (0 = few, 1 = medium, 2 = many, 3 = meteor storm)
+  // smokeTone: palette of the Color smoke set · smokeSpeed: smoke speed (0.3 = very slow … 2 = fast)
   effects: { ambient: Record<AmbientPresetId, boolean>; meteorLevel?: number; smokeTone?: SmokeTone; smokeSpeed?: number };
   dock: {
     position: Position;
     items: TabId[];
-    labels: boolean; // hiện chữ dưới icon (Trang chủ, Tìm kiếm...)
-    rimLight?: boolean; // ánh sáng ở viền trên / dưới của tấm kính dock (mặc định bật)
+    labels: boolean; // show text under icons (Home, Search...)
+    rimLight?: boolean; // light along the top / bottom rim of the dock glass (on by default)
     mode: DockMode;
     style: { background: string; radius: number; margin: number };
   };
   miniPlayer: {
     anchor: MiniAnchor;
-    collapsed: boolean; // đang thu nhỏ thành bubble (chỉ còn ảnh album)
+    collapsed: boolean; // shrunk into a bubble (album image only)
     merged: boolean;
     style: { background: string; rectRadius: number };
   };
