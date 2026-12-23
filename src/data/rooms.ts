@@ -8,8 +8,7 @@
 import { useEffect, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Track } from './mock';
-import { currentAccount } from './auth';
-import { cacheGet, cacheSet, getLikedTracks, getPlaylistTracks } from './db';
+import { cacheGet, cacheSet } from './db';
 import { log } from './applog';
 
 const sb = () => (require('../backend/supabase') as typeof import('../backend/supabase')).supabase;
@@ -297,79 +296,6 @@ function release(roomId: string) {
   entries.delete(roomId);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The contract used by the screens
-export async function reserveRoomCode(): Promise<string> {
-  const { data, error } = await sb().rpc('free_room_code');
-  if (error) throw error;
-  return String(data);
-}
-
-function tracksOfLocal(id: string): Track[] {
-  try {
-    return (id === 'liked' ? getLikedTracks() : getPlaylistTracks(id)).slice(0, 500).map(slimTrack);
-  } catch {
-    return [];
-  }
-}
-
-export async function createRoom(p: { code: string; name: string; privacy: RoomPrivacy; playlists: RoomPlaylist[] }): Promise<Room> {
-  // The room is created with each playlist's name and song count only (a small request); the songs follow in the
-  // background with set_room_tracks, so the room opens at once. Listeners only need the songs for the queue popup.
-  const lists = p.playlists.slice(0, 10).map((pl) => ({ source: pl.source, id: pl.id, title: pl.title, thumb: pl.thumb ?? null, tracks: tracksOfLocal(pl.id) }));
-  const payload = lists.map(({ tracks, ...meta }) => ({ ...meta, count: tracks.length }));
-  const { data, error } = await sb().rpc('create_room', { p_code: p.code, p_name: p.name, p_privacy: p.privacy, p_playlists: payload });
-  if (error) throw error;
-  const room = toRoom(data);
-  // a listener who opens their own room leaves the room they were in
-  const prev = getActiveRoom();
-  if (prev && prev.id !== room.id && !prev.host) leaveRoom(prev.id);
-  const e = entry(room.id, room);
-  for (const pl of lists) e.tracks.set(pl.id, pl.tracks);
-  setActive({ id: room.id, host: true, start: true });
-  log('ui', `phòng nhạc: tạo phòng ${room.code} (${room.privacy}, ${lists.length} playlist)`);
-  uploadTracks(room.id, lists);
-  return room;
-}
-
-// One playlist after another, after the room is open. A failed upload only leaves that playlist empty in the
-// listeners' queue popup; it is retried once.
-async function uploadTracks(roomId: string, lists: { id: string; tracks: Track[] }[]) {
-  for (const pl of lists) {
-    if (!pl.tracks.length) continue;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const { error } = await sb().rpc('set_room_tracks', { p_room: roomId, p_playlist: pl.id, p_tracks: pl.tracks });
-      if (!error) break;
-      log('ui', `phòng nhạc: tải bài của playlist ${pl.id} lỗi: ${error.message}`);
-      if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
-    }
-  }
-}
-
-// Errors (Error.message): not_found, too_many_attempts, full, hosting (you host a live room), not_signed_in
-export async function joinRoomByCode(code: string): Promise<Room> {
-  const { data, error } = await sb().rpc('join_room', { p_code: code });
-  if (error) throw error;
-  if (data?.error) throw new Error(String(data.error));
-  const room = toRoom(data);
-  entry(room.id, room);
-  const mine = room.hostId === currentAccount()?.id;
-  const prev = getActiveRoom();
-  if (prev && prev.id !== room.id) {
-    // a host keeps their own room running and only looks in; a listener moves to the new room
-    if (prev.host && !mine) return room;
-    if (!prev.host) leaveRoom(prev.id);
-  }
-  setActive({ id: room.id, host: mine });
-  return room;
-}
-
-export async function listPublicRooms(): Promise<Room[]> {
-  const { data, error } = await sb().from('rooms').select('*').eq('privacy', 'public').is('ended_at', null).order('listener_count', { ascending: false }).limit(30);
-  if (error) throw error;
-  return (data ?? []).map(toRoom);
-}
-
 export async function roomPlaylistTracks(roomId: string, playlistId: string): Promise<Track[]> {
   const e = entries.get(roomId);
   const hit = e?.tracks.get(playlistId);
@@ -401,119 +327,13 @@ export function useRoom(roomId: string): { room: Room | null; members: RoomMembe
 // Errors (Error.message): slow_down (more than 5 messages in 10 s), not_member
 // The message shows at once (id "tmp:…", the chat draws it faded) and is swapped for the saved row when the server
 // answers or when Realtime brings it back, whichever comes first. On an error it is taken out again.
-let tmpSeq = 0;
-export async function sendMessage(roomId: string, text: string): Promise<void> {
-  const body = text.trim().slice(0, 300);
-  if (!body) return;
-  const e = entries.get(roomId);
-  const me = currentAccount();
-  const tmpId = `tmp:${++tmpSeq}`;
-  if (e && me?.id) {
-    const myId = me.id;
-    const mine = e.members.find((m) => m.userId === myId);
-    e.messages = [...e.messages.slice(-(MAX_MESSAGES - 1)), { id: tmpId, userId: myId, name: mine?.name ?? me.username, avatar: mine?.avatar, text: body, at: Date.now(), kind: 'text' }];
-    notify(e);
-  }
-  const { data, error } = await sb().rpc('send_room_message', { p_room: roomId, p_body: body });
-  if (!e) {
-    if (error) throw new Error(error.message?.includes('slow_down') ? 'slow_down' : error.message);
-    return;
-  }
-  if (error) {
-    e.messages = e.messages.filter((m) => m.id !== tmpId);
-    notify(e);
-    throw new Error(error.message?.includes('slow_down') ? 'slow_down' : error.message);
-  }
-  // older server (returns nothing): Realtime replaces the temporary message (see the INSERT handler)
-  if (!data || typeof data !== 'object') return;
-  const saved = toMessage(data);
-  const hasSaved = e.messages.some((m) => m.id === saved.id);
-  e.messages = hasSaved ? e.messages.filter((m) => m.id !== tmpId) : e.messages.map((m) => (m.id === tmpId ? saved : m));
-  notify(e);
-}
-
-// Shown on my phone at once; sent to the others in one batch at most every 2.5 s
-export function sendReaction(roomId: string, emoji: string): void {
-  const e = entries.get(roomId);
-  if (!e || !isReaction(emoji)) return;
-  const me = currentAccount()?.id ?? 'me';
-  e.rx.forEach((f) => f(emoji, me));
-  e.rxOut[emoji] = (e.rxOut[emoji] ?? 0) + 1;
-  if (e.rxTimer) return;
-  e.rxTimer = setTimeout(() => {
-    e.rxTimer = undefined;
-    const c = e.rxOut;
-    e.rxOut = {};
-    if (Object.keys(c).length) e.ch?.send({ type: 'broadcast', event: 'rx', payload: { c, u: me } });
-  }, 2500);
-}
-
-export function onReaction(roomId: string, cb: (emoji: string, userId: string) => void): () => void {
-  const e = entry(roomId);
-  e.rx.add(cb);
-  return () => {
-    e.rx.delete(cb);
-  };
-}
 
 // The host's controls drive the host's own player; RoomSync then writes the new state to the room
 type Bridge = { togglePlay: () => void; next: () => void; prev: () => void; isPlaying: () => boolean };
-let bridge: Bridge | null = null;
-export function setRoomPlayerBridge(b: Bridge | null) {
-  bridge = b;
-}
-export async function hostControl(_roomId: string, action: 'play' | 'pause' | 'next' | 'prev'): Promise<void> {
-  if (!bridge) return;
-  if (action === 'next') bridge.next();
-  else if (action === 'prev') bridge.prev();
-  else if ((action === 'play') !== bridge.isPlaying()) bridge.togglePlay();
-}
+export function setRoomPlayerBridge(_b: Bridge | null) {}
 
 // Host only: what my player is playing now
 export async function publishNowPlaying(roomId: string, np: { track: Track; positionMs: number; paused: boolean; playlistId: string }) {
   const { error } = await sb().rpc('room_set_playing', { p_room: roomId, p_np: { ...np, track: slimTrack(np.track) } });
   if (error) log('ui', `phòng nhạc: không cập nhật được bài đang phát: ${error.message}`);
-}
-
-// The room's background (07/12): a song / playlist cover (already a web link) or a photo from the phone, which is
-// uploaded to the profiles bucket in the host's own folder first. null = back to the playing song's cover.
-export async function setRoomCover(roomId: string, uri: string | null): Promise<string | null> {
-  let url = uri ?? '';
-  if (url && !url.startsWith('https://')) {
-    const acc = currentAccount();
-    if (!acc) throw new Error('not signed in');
-    const { File } = require('expo-file-system') as typeof import('expo-file-system');
-    const ext = (url.split('?')[0].split('.').pop() || 'jpg').toLowerCase() === 'png' ? 'png' : 'jpg';
-    const path = `${acc.id}/room-${Date.now()}.${ext}`;
-    const body = await new File(url).arrayBuffer();
-    const up = await sb().storage.from('profiles').upload(path, body, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: true });
-    if (up.error) throw up.error;
-    url = sb().storage.from('profiles').getPublicUrl(path).data.publicUrl;
-  }
-  const { error } = await sb().rpc('set_room_cover', { p_room: roomId, p_url: url });
-  if (error) throw error;
-  log('ui', `phòng nhạc: đổi ảnh nền (${uri ? (uri.startsWith('https://') ? 'bìa' : 'ảnh từ máy') : 'bìa bài đang phát'})`);
-  return url || null;
-}
-
-export async function endLive(roomId: string): Promise<void> {
-  const { error } = await sb().rpc('end_room', { p_room: roomId });
-  if (error) throw error;
-  const e = entries.get(roomId);
-  if (e) roomEnded(roomId, e);
-  else if (active?.id === roomId) setActive(null);
-}
-
-// Listeners leave; the host leaving the page keeps the room going (it ends with "End live", or 15 minutes after the
-// host's phone was last seen)
-export function leaveRoom(roomId: string): void {
-  const a = getActiveRoom();
-  if (a?.id === roomId && a.host) return;
-  if (a?.id === roomId) setActive(null);
-  sb()
-    .rpc('leave_room', { p_room: roomId })
-    .then(({ error }) => {
-      if (error) log('ui', `phòng nhạc: rời phòng lỗi: ${error.message}`);
-    });
-  setTimeout(() => release(roomId), 0);
 }

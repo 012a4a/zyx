@@ -1,14 +1,12 @@
 import { useRenderProbe } from '../components/JankMonitor';
 import { ONLINE } from '../backend/online';
-import { SUPPORT_ON } from '../data/support';
 import { registerBenchScroll } from '../debug/bench';
 import { EdgeFade } from '../components/kit/EdgeFade';
-import { regionLabel } from '../data/country';
 import { GlassScroll } from '../components/glass/scrollContext';
 import { SplitPane } from '../components/SplitPane';
-import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components/Glass';
+import { GlassFill, glassShadow } from '../components/Glass';
 import { Tap } from '../components/Tap';
-import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, loadTrending, once, useRemote } from '../data/homeData';
+import { artistRefKey, ArtistRef, explore, findArtist, homeFeed, useRemote } from '../data/homeData';
 import { LoopPost } from '../components/feed/LoopPost';
 import { HOME_TAB_ORDER, HomeBento } from '../components/HomeBento';
 import { HomeSwitcher } from '../components/HomeSwitcher';
@@ -28,9 +26,9 @@ import { useActionSheet as useHomeSheet } from '../components/ActionSheet';
 import { feedKey, useFeed } from '../components/FeedList';
 import type { Post } from '../data/social';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, LayoutChangeEvent, Modal, PixelRatio, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
-import { Text, TextInput } from '../components/T';
-import Animated, { Easing, FadeIn, FadeOut, SharedValue, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/T';
+import Animated, { Easing, FadeIn, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { setDockCollapsed, useDockCollapse } from '../components/dockCollapse';
 import { Prof } from '../components/JankMonitor';
 import { onHomeReselect, onTabShown } from '../nav/homeEvents';
@@ -41,18 +39,16 @@ import { useContentInsets } from '../components/FloatingDock';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { useSongMenu } from '../components/useSongMenu';
 import { useNav, useNavStack } from '../nav/Nav';
-import { musicSupported, toTrack, ytmusic } from '../music/lazy';
+import { toTrack } from '../music/lazy';
 import type { Card, Shelf } from '../music/ytmusic';
-import type { HomeSection, TrendingRange, TrendingRegion } from '../theme/types';
-import type { Track } from '../data/mock';
+import type { HomeSection } from '../theme/types';
 import { useT } from '../i18n';
 import { SmartImage } from '../components/Cover';
 import { checkNetwork, useOffline } from '../data/net';
-import { cacheGet, cacheSet, createPlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, getTopTracks, isSaved, RecentItem, setSaved, useDbVersion } from '../data/db';
+import { cacheGet, createPlaylist, getDownloadedTracks, getLikedIds, getPlaylists, getRecent, getTopArtists, getTopTracks, isSaved, setSaved, useDbVersion } from '../data/db';
 import { useDisplayFont } from '../theme/fonts';
 import { useOpenContext } from './openContext';
-import { scheduleOnRN } from 'react-native-worklets';
-import { popEdge, popMode, popThumb } from '../theme/pop';
+import { popMode, popThumb } from '../theme/pop';
 
 const PAD = 16;
 type ScrollViewRef = React.ComponentRef<typeof ScrollView>;
@@ -323,14 +319,12 @@ function MyPlaylists({ row, side }: { row?: boolean; side?: boolean }) {
 // xếp lại, không bị giật về đầu nữa. Chỉ làm mới khi bấm nút ↻ cạnh tiêu đề, hoặc lần mở app sau.
 // Có mục mới chưa hiện thì nút ↻ sáng màu nhấn
 function Recent({ list }: { list?: boolean }) {
-  const EDIT_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
   const t = useT();
   const dbv = useDbVersion();
   const [ver, setVer] = useState(0);
   const items = useMemo(() => getRecent(12), [ver]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useMemo(() => getRecent(12), [dbv]);
-  const sig = (l: RecentItem[]) => l.map((r) => `${r.kind}:${r.id}`).join('|');
   // Chưa có mục nào thì hiện ngay khi có (không bắt bấm ↻ cho lần đầu)
   useEffect(() => {
     if (!items.length && latest.length) setVer((v) => v + 1);
@@ -463,99 +457,6 @@ function Recent({ list }: { list?: boolean }) {
     </HRow>
     {recentDeck}
     </>
-  );
-}
-
-export const REGIONS: TrendingRegion[] = ['ZZ', 'VN', 'KR', 'US'];
-export const REGION_FLAG: Record<TrendingRegion, string> = { ZZ: '🌍', VN: '🇻🇳', KR: '🇰🇷', US: '🇺🇸' };
-// search without accents / case: "viet" finds "Việt Nam"
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-
-// Small floating country picker under (or above) the Trending block. Opens / closes with a short scale + fade from
-// the block's corner; tapping outside closes it. Only regions with a chart are listed (the chart data is collected
-// for these on the server); the search box is ready for when more countries are added
-export function RegionPicker({ open, anchor, region, onPick, onClose }: {
-  open: boolean;
-  anchor: { x: number; y: number; w: number; h: number } | null;
-  region: TrendingRegion;
-  onPick: (r: TrendingRegion) => void;
-  onClose: () => void;
-}) {
-  const { theme } = useTheme();
-  const t = useT();
-  const win = useWindowDimensions();
-  const [mounted, setMounted] = useState(open);
-  const [q, setQ] = useState('');
-  const p = useSharedValue(0);
-  const reduced = useReducedMotion();
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-      setQ('');
-    }
-    const ease = Easing.bezier(0.23, 1, 0.32, 1);
-    p.value = withTiming(open ? 1 : 0, { duration: open ? 180 : 130, easing: ease }, (done) => {
-      if (done && !open) scheduleOnRN(setMounted, false);
-    });
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const W = 250;
-  const LIST_H = 220;
-  const above = !!anchor && anchor.y + anchor.h + 8 + 60 + LIST_H > win.height - 120; // too close to the bottom: open upwards
-  const boxStyle = useAnimatedStyle(() => ({
-    opacity: p.value,
-    transform: reduced ? [] : [{ scale: 0.92 + 0.08 * p.value }, { translateY: (above ? 6 : -6) * (1 - p.value) }],
-  }));
-  if (!mounted || !anchor) return null;
-  const { text, textSecondary, surface, border, accent, onAccent } = theme.colors;
-  const pop = popMode.on;
-  const list = REGIONS.filter((k) => !q.trim() || fold(regionLabel(t, k)).includes(fold(q.trim())) || k.toLowerCase().includes(fold(q.trim())));
-  const left = Math.min(Math.max(12, anchor.x), win.width - W - 12);
-  return (
-    <Modal visible transparent animationType="none" statusBarTranslucent supportedOrientations={['portrait', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
-      {/* the whole screen behind the popup closes it — including the Trending block itself */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('common.cancel')} />
-      <Animated.View
-        style={[
-          styles.regionPop,
-          { left, width: W, backgroundColor: surface, transformOrigin: above ? 'left bottom' : 'left top' },
-          above ? { bottom: win.height - anchor.y + 8 } : { top: anchor.y + anchor.h + 8 },
-          pop ? [popEdge(true), { borderRadius: 16 }] : [{ borderColor: border, borderWidth: StyleSheet.hairlineWidth }, solidShadow(1.2, theme.colors.glassTint !== 'dark')],
-          boxStyle,
-        ]}
-      >
-        <View style={[styles.regionSearch, { borderColor: pop ? theme.colors.border : border, borderWidth: pop ? 2 : StyleSheet.hairlineWidth }]}>
-          <Ionicons name="search" size={16} color={textSecondary} />
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            placeholder={t('home.regionSearch')}
-            placeholderTextColor={textSecondary}
-            autoCorrect={false}
-            style={{ flex: 1, color: text, fontSize: 15, paddingVertical: 8 }}
-          />
-        </View>
-        <ScrollView style={{ maxHeight: LIST_H }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {list.map((k) => {
-            const on = k === region;
-            return (
-              <Tap
-                kind="row"
-                radius={11}
-                key={k}
-                onPress={() => onPick(k)}
-                haptic="select"
-                style={[styles.regionRow, on && { backgroundColor: accent }, on && pop && { borderWidth: 2, borderColor: theme.colors.border }]}
-              >
-                <Text style={{ fontSize: 20 }}>{REGION_FLAG[k]}</Text>
-                <Text style={{ flex: 1, color: on ? onAccent : text, fontSize: 15, fontWeight: on ? '800' : '600' }}>{regionLabel(t, k)}</Text>
-                {on && <Ionicons name="checkmark" size={18} color={onAccent} />}
-              </Tap>
-            );
-          })}
-          {list.length === 0 && <Text style={{ color: textSecondary, fontSize: 13, padding: 12 }}>{t('home.regionNone')}</Text>}
-        </ScrollView>
-      </Animated.View>
-    </Modal>
   );
 }
 
@@ -958,8 +859,6 @@ export function HomeScreen() {
   const { width: winW } = useWindowDimensions();
   const rowTop = pad.top + HEADER_GAP; // where the list's content starts (its top padding), = the top row
   const sheet = useHomeSheet();
-  const openHomeFilter = () => sheet.openCustom({ title: t('home.edit.title'), icon: 'options-outline' }, () => <EditHome bare />);
-  const homeFiltered = theme.home.hidden.length > 0;
   useRenderProbe('Home', { theme, landscape, t, pad, push, offline });
   // Xoay máy (dọc ⇄ ngang): bố cục Home đổi hẳn (một cột ⇄ hai cột) nên dựng lại từ đầu → trước đây các khối "nhảy" sang
   // chỗ mới. Giờ ngay sau khi xoay, từng khối nảy vào chỗ của mình, lần lượt cách nhau 45ms (~0,5 giây cả màn):
@@ -1154,15 +1053,6 @@ export function HomeScreen() {
 }
 
 const CHIP_R = 16;
-// Bảng chọn nổi: hiện từ 95% + mờ → rõ (không mọc từ 0), đường cong ease-out mạnh, 160ms
-const popIn = () => {
-  'worklet';
-  const ease = Easing.bezier(0.23, 1, 0.32, 1);
-  return {
-    initialValues: { opacity: 0, transform: [{ scale: 0.95 }] },
-    animations: { opacity: withTiming(1, { duration: 160, easing: ease }), transform: [{ scale: withTiming(1, { duration: 160, easing: ease }) }] },
-  };
-};
 
 const styles = StyleSheet.create({
   greeting: { flex: 1, fontSize: 26, fontWeight: '800' },

@@ -57,7 +57,6 @@ const LG: LGModule | null = (() => {
 })();
 export const hasLiquidGlass = !!LG;
 // the raw module, for Glass Lab experiments only (null when real Liquid Glass is not available)
-export const liquidGlassModule = LG;
 
 // ---------------- Liquid Glass chỉ dùng ở dock + mini player ----------------
 // 4 lần sửa (2544d2d, 32c715e, 319da56, 43636ed) không giữ được Liquid Glass trong các vùng hay bị ẩn / làm mờ (tab, trang mở chồng,

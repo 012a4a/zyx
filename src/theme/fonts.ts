@@ -71,17 +71,3 @@ export function useDisplayFont(): { fontFamily?: string; fontWeight?: 'normal' }
   }, []);
   return theme.style === 'pop' && ready ? POP_FONT : NO_FONT;
 }
-
-// True once the fonts above are loaded (screens that must not jump from the system font wait for it)
-export function useFontsReady() {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    if (ready) return;
-    const f = () => bump((n) => n + 1);
-    waiting.add(f);
-    return () => {
-      waiting.delete(f);
-    };
-  }, []);
-  return ready;
-}

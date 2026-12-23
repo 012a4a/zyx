@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { ScrollView } from 'react-native';
 import { useContentInsets } from '../components/FloatingDock';
 import { PageHeader } from '../components/SettingsUI';

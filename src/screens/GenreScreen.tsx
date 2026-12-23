@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, PixelRatio, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,7 +38,7 @@ export function GenreScreen({ page }: { page: GenrePage }) {
   const entered = useEntered();
   const { playTrack, shuffle, toggleShuffle } = usePlayerPick('playTrack', 'shuffle', 'toggleShuffle');
   const sheet = useActionSheet();
-  const { text, textSecondary, accent, accentText, surface, bg } = theme.colors;
+  const { text, textSecondary, accent, accentText, surface } = theme.colors;
   const { scrollY, onScroll } = useStretchScroll();
 
   // Có sẵn trên máy (đã mở hoặc đã tải trước): hiện ngay, cũ quá thì làm mới ngầm

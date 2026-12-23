@@ -29,7 +29,7 @@ import type { Collection } from '../music/ytmusic';
 import { musicSupported, toTrack, ytmusic } from '../music/lazy';
 import {
   deletePlaylist, getLikedTracks, getPlaylist, getPlaylistTracks, isSaved, kvGet, kvSet, PlayContext, removeFromPlaylist, reorderLiked, reorderPlaylist,
-  renamePlaylist, setPlaylistCover, setPlaylistDescription, setPlaylistPublic, setSaved, useDbVersion,
+  renamePlaylist, setPlaylistCover, setPlaylistDescription, setSaved, useDbVersion,
 } from '../data/db';
 import { useScreenSize } from '../components/ScreenSize';
 import { Reorderable } from '../components/Reorderable';
@@ -38,10 +38,8 @@ import Animated, { type SharedValue } from 'react-native-reanimated';
 import { useDockCollapse } from '../components/dockCollapse';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { deleteAppFile, pickSquareImage } from '../data/images';
-import { openComposer } from '../components/PostComposer';
-import { currentAccount } from '../data/auth';
 import { fetchSharedPlaylist } from '../data/community';
-import { linkForMyPlaylist, sharedLink, ytLink } from '../data/shareLink';
+import { sharedLink, ytLink } from '../data/shareLink';
 import { popMode, popRow, popThumb, POP_ACCENTS } from '../theme/pop';
 
 type Row = Track & { position?: number };
@@ -74,7 +72,7 @@ export function CollectionScreen({ page }: { page: CollectionPage }) {
   const songMenu = useSongMenu();
   const sheet = useActionSheet();
   const dbv = useDbVersion();
-  const { text, textSecondary, accent, accentText, surface, border, bg } = theme.colors;
+  const { text, textSecondary, accent, accentText, surface, border } = theme.colors;
   // Nút tròn (trộn bài, lưu, đổi tên, back) là tấm kính giống dock
   const gs = glassShadow(0.6, theme.colors.glassTint !== 'dark');
   const roundGlass = (p: SharedValue<number>) => <GlassFill radius={ROUND_R} solid={0.45} slab press={p} />;

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FrostFill } from '../components/kit/FrostFill';
 import { hasLiquidGlass } from '../components/Glass';
 import { GLASS_MATERIALS, GLASS_TYPES, type LensMaterial } from '../components/glass/materials';
@@ -22,7 +22,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SMOKE_COLORS, SMOKE_TONES, type SmokeTone } from '../theme/smokeTones';
 import { Group, GROUP_COLORS, PageHeader, Row, Seg, Toggle } from '../components/SettingsUI';
-import { GlassFill, glassShadow } from '../components/Glass';
 import { POP_LINES, POP_PATTERNS, POP_SHADOW_COLORS, POP_SHADOWS, POP_THEME_NAMES, POP_THEME_ORDER, POP_THEMES, popSystemTheme, type PopThemeId } from '../theme/pop';
 import { Tap } from '../components/Tap';
 import { ThemeArt } from '../components/ThemeArt';

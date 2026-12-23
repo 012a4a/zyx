@@ -17,7 +17,6 @@ import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Tap } from '../Tap';
-import { GlassFill, glassShadow } from '../Glass';
 import { popMode } from '../../theme/pop';
 import { useTheme } from '../../theme/ThemeProvider';
 import { onImagePill, onImageText } from './pill';

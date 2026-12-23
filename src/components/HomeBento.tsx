@@ -11,7 +11,7 @@ import { popMode, POP_ACCENTS } from '../theme/pop';
 import { useT } from '../i18n';
 import { useSession } from '../data/auth';
 import { popShadowOffset, squareRadius } from './Glass';
-import { EASE, PopButton, PopCard } from './PopKit';
+import { EASE, PopButton } from './PopKit';
 import { FeedIcon, ForYouIcon, RoomIcon } from './ZyxIcons';
 
 export type HomeTabId = 'forYou' | 'community' | 'rooms';

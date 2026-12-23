@@ -1,7 +1,4 @@
-// Settings, design B (approved 10/12): the profile at the top, the Appearance group as four small live previews
-// (theme, player, dock, app icon), and the Support card as a plain card like the others. Every piece follows the
-// active theme: glass slab on Default, outlined card with a hard shadow on Pop.
-import { IS_LAB } from '../data/variant';
+
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from './T';
@@ -10,9 +7,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_THEME_NAMES } from '../theme/pop';
 import { useT } from '../i18n';
 import { FrostFill } from './kit/FrostFill';
-import { GlassFill, glassShadow } from './Glass';
 import { Tap } from './Tap';
-import { useNavStack } from '../nav/Nav';
 
 type ThemeT = ReturnType<typeof useTheme>['theme'];
 
@@ -139,7 +134,6 @@ export function LookTiles({ onTheme, onDock, onPlayer }: { onTheme: () => void; 
   const { theme } = useTheme();
   const t = useT();
   const pop = theme.style === 'pop';
-  const dark = theme.colors.glassTint === 'dark';
   const themeName = pop ? POP_THEME_NAMES[theme.pop.theme] : t(`preset.${theme.preset}` as never);
   const tiles: { key: string; title: string; value: string; preview: React.ReactNode; onPress: () => void; haptic?: 'select' }[] = [
     { key: 'theme', title: t('settings.theme'), value: themeName, preview: <ThemePreview />, onPress: onTheme },

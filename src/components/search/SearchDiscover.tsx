@@ -6,7 +6,7 @@
 // For you = songs picked from the radios of the artists you play most (the same picker as Autoplay, music/recommend);
 // (the list below has no panel behind it since 08/12)
 // Hot = this week's chart of your region (Home's trending source); Recent = what you played lately.
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../T';
 import { Ionicons } from '@expo/vector-icons';

@@ -1,7 +1,4 @@
-// Search redesign (08/12, Tyson's approved side-rail mockup): a column of vertical tabs on the left of Search.
-// Before typing: For you / Hot / Recent. After a search: All / Songs / Albums / Artists / From YouTube / People.
-// The chosen tab is bright with a short bar in the button colour beside it; the others are dimmed.
-import React from 'react';
+
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../T';
 import { useTheme } from '../../theme/ThemeProvider';

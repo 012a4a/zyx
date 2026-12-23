@@ -14,11 +14,8 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode } from '../theme/pop';
-import { GlassFill, glassShadow } from './Glass';
-import { Tap } from './Tap';
 
 const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 
@@ -82,16 +79,3 @@ const styles = StyleSheet.create({
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 20, fontWeight: '800' },
 });
-
-// A round glass button for the right side of the header (Library's filter, Live's options)
-export function HeaderCircle({ icon, label, onPress, active }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; active?: boolean }) {
-  const { theme } = useTheme();
-  const dark = theme.colors.glassTint === 'dark';
-  return (
-    <Tap kind="button" radius={22} haptic="select" onPress={onPress} hitSlop={6} accessibilityLabel={label} style={[circle.btn, glassShadow(0.6, !dark)]}>
-      <GlassFill radius={22} solid={0.5} slab dock />
-      <Ionicons name={icon} size={21} color={active ? theme.colors.accentText : theme.colors.text} />
-    </Tap>
-  );
-}
-const circle = StyleSheet.create({ btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } });

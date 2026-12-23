@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './T';
 import { BlurView } from './kit/Blur';
@@ -35,7 +35,7 @@ export function ProfileEditSheet({
   const { theme } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
-  const { text, textSecondary, accent, border, skeleton, onAccent, glassTint } = theme.colors;
+  const { text, textSecondary, accent, border, onAccent, glassTint } = theme.colors;
 
   const [nameV, setNameV] = useState(name);
   const [tagV, setTagV] = useState(tag);

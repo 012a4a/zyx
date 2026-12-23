@@ -14,7 +14,6 @@
 // turns it into a plain fade.
 import React, { useEffect, useState } from 'react';
 import { ONLINE } from '../backend/online';
-import { SUPPORT_ON } from '../data/support';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from './T';
 import { LinearGradient } from 'expo-linear-gradient';

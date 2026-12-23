@@ -9,7 +9,6 @@ export function useRenderProbe(_name: string, _deps: Record<string, unknown>) {}
 export function beginMotion(_label: string, _note = '') {}
 export function endMotion(_extra = '') {}
 export function beginMotionAny(_label: string, _note = '') {}
-export function endMotionAny(_extra = '') {}
 export function setPerfInfo(_s: string) {}
 
 // How much memory the JS engine uses, for the app log's startup line

@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from './kit/Blur';
 import { requireOptionalNativeModule } from 'expo';
 import * as Haptics from 'expo-haptics';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
 import { popMode, POP_ACCENTS } from '../theme/pop';
 import { SmartImage } from './Cover';
@@ -368,25 +368,6 @@ export function FloatPopup({
       </View>
     </Modal>
   );
-}
-
-// A header row for popups: title + a square close button
-export function PopupHeader({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
-  const { theme } = useTheme();
-  const pop = popMode.on;
-  return (
-    <View style={[styles.head, { borderBottomColor: pop ? `${popMode.ink}55` : theme.colors.border }]}>
-      <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.text, fontSize: 18, fontWeight: '900' }}>
-        {title}
-      </Text>
-      {right}
-      <PopButton square height={36} onPress={onClose} accessibilityLabel="close" icon={<CloseIcon />} />
-    </View>
-  );
-}
-function CloseIcon() {
-  const { theme } = useTheme();
-  return <Ionicons name="close" size={20} color={theme.colors.text} />;
 }
 
 const styles = StyleSheet.create({

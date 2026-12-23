@@ -9,13 +9,12 @@
 //  - phía trên, giữa dock: thanh "Search" nhỏ kiểu màn hình chính iOS — chạm = sang trang Tìm kiếm + bật bàn phím
 //  - dock và thanh Search luôn hiện đủ, không thu khi cuộn
 // Chỉ dùng khi màn hình dọc; xoay ngang thì App dùng lại dock dạng thanh dọc
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './T';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { skinMode } from '../theme/skin';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { TabId } from '../theme/types';
@@ -24,11 +23,9 @@ import { Tap } from './Tap';
 import { SmartImage } from './Cover';
 import { PlayPauseGlyph, SkipGlyph } from './PlayerIcons';
 import { LABELS } from './FloatingDock';
-import { ArtSlab, GlassFill, glassShadow, hasLiquidGlass, solidShadow } from './Glass';
+import { GlassFill, glassShadow, hasLiquidGlass } from './Glass';
 import { usePlayerPick, ViewRef } from '../player/PlayerProvider';
-import { FADE_LAND, playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition';
-import { hapticSnap } from './haptics';
-import { requestSearchFocus } from '../screens/searchFocus';
+import { playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition';
 
 // M: lề hai bên · H: cao dock · R: bo góc dock · B: cỡ bong bóng · GAP: khe dock ↔ bong bóng
 // SH: cao thanh Search · SGAP: khe thanh Search ↔ dock
@@ -41,7 +38,6 @@ export const zxEndPadding = (insetBottom: number) => zxBottom(insetBottom) + ZX.
 
 const SNAP = { stiffness: 420, damping: 32, mass: 1 };
 const SQUISH = { stiffness: 600, damping: 28, mass: 1 };
-const HOLD_MS = 450;
 
 type Tab = Exclude<TabId, 'player'>;
 
@@ -54,10 +50,9 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const { M, H, R, B, GAP, SH, SGAP } = ZX;
+  const { M, H, R, SH, SGAP } = ZX;
   const bottom = zxBottom(insets.bottom);
-  const labels = theme.dock.labels;
-  const { text, accent, accentText } = theme.colors;
+  const { text, accentText } = theme.colors;
 
   const tabs = theme.dock.items.filter((i): i is Tab => i !== 'player');
   const n = Math.max(1, tabs.length);
@@ -82,15 +77,12 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
 
   // ---- nhấn: phản hồi ngay lúc chạm
   const bubblePress = useSharedValue(1);
-  const searchPress = useSharedValue(1);
   const squish = (sv: typeof bubblePress, k: number) => ({
     in: () => (sv.value = withSpring(reduced ? 1 : k, SQUISH)),
     out: () => (sv.value = withSpring(1, SQUISH)),
   });
   const bubbleSq = squish(bubblePress, 0.93);
-  const searchSq = squish(searchPress, 0.95);
   const bubbleStyle = useAnimatedStyle(() => ({ transform: [{ scale: bubblePress.value }] }));
-  const searchStyle = useAnimatedStyle(() => ({ transform: [{ scale: searchPress.value }] }));
 
   // ---- theo độ mở của player: dock + thanh Search trượt xuống, bong bóng mờ đi ngay (player nở ra từ chính nó)
   const pp = playerProgress;
@@ -102,7 +94,6 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
   // Bong bóng thật tắt hẳn ngay khi player bắt đầu mở và chỉ hiện lại khi ảnh bìa đã đáp đúng chỗ (pp ≈ 0):
   // trước đây nó hiện dần từ pp 0,22 trong lúc ảnh bìa còn đang bay → thấy hai ảnh cùng lúc ("dư ảnh")
   // ...và trong đoạn cuối (pp < FADE_LAND) bong bóng thật đã nằm sẵn bên dưới để lớp hiệu ứng mờ dần lộ nó ra (Rect.fade)
-  const bubbleOut = useAnimatedStyle(() => ({ opacity: pp.value < FADE_LAND ? 1 : 0 }));
 
   // ---- bong bóng mini player
   const { track, togglePlay, isPlaying, next } = usePlayerPick('track', 'togglePlay', 'isPlaying', 'next');
@@ -118,33 +109,6 @@ export function ZyxDock({ active, onChange, onOpenPlayer, hidden }: { active: Ta
     });
   };
   const bubbleRef = useRef<ViewRef>(null);
-  const BR = Math.round(B * 0.3);
-  const held = useRef(false);
-  const openPlayer = () => {
-    bubbleRef.current?.measureInWindow((x, y, w, h) => {
-      // sized: player thu về đúng khung bong bóng rồi lớp hiệu ứng tắt ngay, bong bóng thật hiện lên đúng chỗ đó
-      // (trước đây lớp hiệu ứng còn đọng lại ~0,6s: thấy ảnh bìa trơn không viền đè lên bong bóng, rồi giật một cái)
-      if (w > 0) playerOrigin.current = { x, y, w, h, r: BR, sized: true, fade: true, art: { x, y, w, h, r: BR } };
-      onOpenPlayer();
-    });
-  };
-  const onBubblePress = () => {
-    if (held.current) return; // vừa giữ để phát / dừng → không mở player
-    if (track) openPlayer();
-    else goSearch();
-  };
-  const onBubbleHold = () => {
-    if (!track) return;
-    held.current = true;
-    hapticSnap();
-    togglePlay();
-  };
-
-  const goSearch = () => {
-    onChange('search');
-    // no keyboard on arrival (08/12): Search opens on its discover page; tap the field to type
-                void requestSearchFocus;
-  };
 
   return (
     <View pointerEvents={hidden ? 'none' : 'box-none'} style={StyleSheet.absoluteFill}>

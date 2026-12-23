@@ -47,10 +47,6 @@ export interface Streak {
 let cache: { v: number; extra: number; s: Streak } | null = null;
 let extra = 0; // bumps when only kv changed
 const subs = new Set<() => void>();
-const bump = () => {
-  extra++;
-  subs.forEach((f) => f());
-};
 
 // The play-history query is cached for 15 s: any kv write bumps the db version, and those are frequent
 let daysCache: { at: number; list: string[] } | null = null;
@@ -118,21 +114,4 @@ export function useStreak(): Streak {
     },
     getStreak
   );
-}
-
-// Spend this week's keep-streak on today. Returns false if it was already used.
-export function spendFreeze(): boolean {
-  const s = getStreak();
-  if (!s.freezeLeft || s.listenedToday) return false;
-  kvSet(K_FROZEN, [...(kvGet<string[]>(K_FROZEN) ?? []), dayKey()].slice(-30));
-  bump();
-  return true;
-}
-export function wearBorder(b: BorderId | null) {
-  kvSet(K_BORDER, b);
-  bump();
-}
-export function markUnlockSeen(b: BorderId) {
-  kvSet(K_SEEN, b);
-  bump();
 }

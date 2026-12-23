@@ -10,7 +10,7 @@ import { EASE_OUT as EASE } from '../theme/motion';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, TurboModuleRegistry, View } from 'react-native';
 import { Text } from './T';
-import Animated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

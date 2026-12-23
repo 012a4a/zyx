@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Svg, { Path, Line } from 'react-native-svg';
 import { skinMode } from '../theme/skin';
 import { View } from 'react-native';

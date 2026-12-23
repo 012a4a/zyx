@@ -6,13 +6,11 @@
 //  - mở player: dock + nút tìm kiếm trượt ra mép phải, viên mini player mờ đi (giống bản dọc)
 // Không có kính lúp và không thu nhỏ khi cuộn như bản dọc
 // Dock Seas lúc ngang dùng chung bố cục này (Tyson 21/11), chỉ đổi sang góc bo vuông vức của Seas (`square`)
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
-import { useT } from '../i18n';
-import { Tap } from './Tap';
 import { TabId } from '../theme/types';
 import { requestSearchFocus } from '../screens/searchFocus';
 import { DockGlyph } from './DockIcons';
@@ -20,7 +18,7 @@ import { GlassFill, glassShadow, hasLiquidGlass } from './Glass';
 import { SmartImage } from './Cover';
 import { usePlayerPick, ViewRef } from '../player/PlayerProvider';
 import { playerOrigin, playerProgress, prewarmPlayer } from './PlayerTransition';
-import { AM, amBottom, Cell } from './AppleDock';
+import { amBottom, Cell } from './AppleDock';
 import { LAND_COL, landDockStrip } from './layout';
 import { hapticTick } from './haptics';
 import { ZX } from './ZyxDock';
@@ -36,7 +34,6 @@ const GAP = 10; // gap between Search, the tabs and the mini bubble
 
 export function AppleDockLand({ active, onChange, onOpenPlayer, hidden, square }: { active: TabId; onChange: (t: TabId) => void; onOpenPlayer: () => void; hidden: boolean; square?: boolean }) {
   const { theme } = useTheme();
-  const t = useT();
   const light = theme.colors.glassTint !== 'dark';
   // Rim light only with real Liquid Glass (iOS 26+), which draws its own edge light; self-drawn glass has none (27/11: setting removed)
   const noRim = !hasLiquidGlass;

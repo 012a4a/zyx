@@ -1,7 +1,7 @@
 // Import from Spotify (28/11): paste a public playlist / album link, Seas looks up every song in its own catalogue and
 // builds a new playlist in the same order. Songs it can't find are listed so the user can look for them by hand.
 // Opened from the + button on the profile (Library) and from Settings
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';

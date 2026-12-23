@@ -4,7 +4,7 @@
 // the close one: the globe fills the screen and only its soft bulge shows.
 // Everything that moves (position, zoom, the glow on a card) is a shared value read on the UI thread; React does not
 // re-render while the globe is dragged.
-import React, { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { useScreenSize } from '../ScreenSize';
 import { Canvas, FilterMode, MipmapMode, Picture, Skia, TileMode, type SkImage, type SkPicture } from '@shopify/react-native-skia';

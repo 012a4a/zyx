@@ -15,14 +15,6 @@ export interface UserRow {
   followers: number;
 }
 
-export interface ProfileCard extends UserRow {
-  cover?: string;
-  wall: string;
-  following: number;
-  isFollowing: boolean;
-  posts: number;
-}
-
 export interface Comment {
   id: string;
   postId: string;
@@ -33,7 +25,6 @@ export interface Comment {
 }
 
 const COLOR = '#8E6CF0';
-const WALL = '#0B4A7A';
 const nameOf = (r: { display_name?: string | null }) => r.display_name || 'Seas';
 
 // Chữ "không có mạng / chưa đăng nhập" để màn hình hiện thông báo phù hợp
@@ -56,51 +47,6 @@ export async function searchUsers(q: string): Promise<UserRow[]> {
     color: r.avatar_color || COLOR,
     followers: Number(r.followers) || 0,
   }));
-}
-
-export async function getProfileCard(id: string): Promise<ProfileCard | null> {
-  const { data, error } = await sb().rpc('profile_card', { p_user: id });
-  if (error) throw error;
-  const r = (data ?? [])[0];
-  if (!r) return null;
-  return {
-    id: r.id,
-    name: nameOf(r),
-    tag: r.tag || '',
-    avatar: r.avatar_url ?? undefined,
-    cover: r.cover_url ?? undefined,
-    color: r.avatar_color || COLOR,
-    wall: r.wall_color || WALL,
-    followers: Number(r.followers) || 0,
-    following: Number(r.following) || 0,
-    isFollowing: !!r.is_following,
-    posts: Number(r.posts) || 0,
-  };
-}
-
-// Friend code (11/12): "zyx/<username>", "@username" or the bare username → that person's card; a zyx://u/<id> link
-// works too. null = nobody has that code.
-export async function findByCode(code: string): Promise<ProfileCard | null> {
-  requireAccount();
-  const raw = code.trim();
-  const link = raw.match(/^(?:seas|zyx):\/\/u\/([0-9a-f-]{36})/i);
-  if (link) return getProfileCard(link[1]);
-  const u = raw.toLowerCase().replace(/^zyx\//, '').replace(/^@/, '');
-  if (!/^[a-z0-9_.]{3,20}$/.test(u)) return null;
-  const { data, error } = await sb().rpc('user_by_username', { p_username: u });
-  if (error) throw error;
-  return data ? getProfileCard(data as string) : null;
-}
-
-export async function setFollow(userId: string, follow: boolean) {
-  const acc = requireAccount();
-  if (follow) {
-    const { error } = await sb().from('follows').insert({ followee: userId });
-    if (error && error.code !== '23505') throw error; // đã theo dõi rồi thì thôi
-  } else {
-    const { error } = await sb().from('follows').delete().eq('follower', acc.id).eq('followee', userId);
-    if (error) throw error;
-  }
 }
 
 // Bài đăng: userId = null → bảng tin (bài + lượt đăng lại của mọi người, mới nhất trước).
@@ -168,24 +114,6 @@ export interface SharedPlaylist {
   cover?: string;
   count: number;
   tracks?: import('./mock').Track[];
-}
-export async function fetchSharedPlaylists(userId: string): Promise<SharedPlaylist[]> {
-  const { data, error } = await sb()
-    .from('shared_playlists')
-    .select('id, user_id, local_id, title, description, cover_url, tracks')
-    .eq('user_id', userId)
-    .order('updated_at', { ascending: false })
-    .limit(100);
-  if (error) throw error;
-  return (data ?? []).map((r: any) => ({
-    id: r.id,
-    userId: r.user_id,
-    localId: r.local_id,
-    title: r.title,
-    description: r.description ?? undefined,
-    cover: r.cover_url ?? r.tracks?.[0]?.thumb ?? undefined,
-    count: Array.isArray(r.tracks) ? r.tracks.length : 0,
-  }));
 }
 // Bản Công khai trên server của một playlist trong máy người khác (theo tài khoản + id trong máy)
 export async function findSharedPlaylist(userId: string, localId: string): Promise<string | null> {
@@ -265,36 +193,6 @@ export const emitPostPatch = (p: Patch) => listeners.forEach((fn) => fn(p));
 export const applyPatch = (list: Post[], p: Patch) =>
   p.deleted ? list.filter((x) => x.id !== p.id) : list.map((x) => (x.id === p.id ? { ...x, ...p } : x));
 
-// The newest people who follow me (for the faces next to my name in Library) + how many follow me in total.
-// null = guest (no account) or not loaded. Later: a full followers list opens from the "…" bubble
-export interface FollowerPeek {
-  total: number;
-  recent: { id: string; name: string; avatar?: string; color: string }[];
-}
-export async function getMyFollowers(limit = 3): Promise<FollowerPeek | null> {
-  const acc = currentAccount();
-  if (!acc) return null;
-  const { data, count, error } = await sb()
-    .from('follows')
-    .select('follower, created_at', { count: 'exact' })
-    .eq('followee', acc.id)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-  if (error) throw error;
-  const ids = (data ?? []).map((r: any) => r.follower as string);
-  if (!ids.length) return { total: count ?? 0, recent: [] };
-  const { data: profs, error: e2 } = await sb().from('profiles').select('id, display_name, avatar_url, avatar_color').in('id', ids);
-  if (e2) throw e2;
-  const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
-  return {
-    total: count ?? ids.length,
-    recent: ids
-      .map((id) => byId.get(id))
-      .filter(Boolean)
-      .map((p: any) => ({ id: p.id, name: nameOf(p), avatar: p.avatar_url ?? undefined, color: p.avatar_color || COLOR })),
-  };
-}
-
 // ---------------- Feed redesign (07/12): comment threads, comment likes, people I follow ----------------
 // Threads and comment likes need supabase/018_comment_threads.sql. Until it runs, comments come back flat and
 // without likes (`threads: false`), and replies are sent as plain comments.
@@ -349,27 +247,4 @@ export async function setCommentLike(commentId: string, like: boolean) {
     const { error } = await sb().from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', acc.id);
     if (error) throw error;
   }
-}
-
-// People I follow, newest follow first
-export async function getFollowingIds(limit = 30): Promise<string[]> {
-  const acc = currentAccount();
-  if (!acc) return [];
-  const { data, error } = await sb().from('follows').select('followee').eq('follower', acc.id).order('created_at', { ascending: false }).limit(limit);
-  if (error) throw error;
-  return (data ?? []).map((r: any) => r.followee as string);
-}
-
-// "New from people you follow": each followed person who posted in the last 24 hours, with those posts (own posts
-// only, not reposts), newest person first
-export async function fetchFollowing24h(): Promise<{ user: Post['author'] & { id: string }; posts: Post[] }[]> {
-  const ids = await getFollowingIds(30);
-  const since = Date.now() - 24 * 3600_000;
-  const out = await Promise.all(
-    ids.map(async (id) => {
-      const posts = (await fetchPosts(id, undefined, undefined, 8).catch(() => [] as Post[])).filter((p) => !p.repostedBy && p.createdAt >= since);
-      return posts.length && posts[0].author ? { user: { ...posts[0].author, id }, posts } : null;
-    })
-  );
-  return out.filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.posts[0].createdAt - a.posts[0].createdAt);
 }

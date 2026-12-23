@@ -2,7 +2,6 @@
 // part fades to dark, the name sits big in the middle with a small line under it, then a wide Follow button and a
 // round play button. Tapping the card opens the artist page.
 import { skinMode } from '../../theme/skin';
-import React from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import { Text } from '../T';
 import { LinearGradient } from 'expo-linear-gradient';

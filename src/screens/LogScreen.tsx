@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, FlatList, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,7 +33,7 @@ const TAG_COLOR: Record<LogTag, string> = {
 export function LogScreen({ day = null }: { day?: string | null }) {
   const CIRCLE_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
   const { theme } = useTheme();
-  const { text, textSecondary, surface, accent, accentText, onAccent, border } = theme.colors;
+  const { text, textSecondary, surface, accent, onAccent, border } = theme.colors;
   const t = useT();
   const pad = useContentInsets();
   const { pop, push } = useNav();

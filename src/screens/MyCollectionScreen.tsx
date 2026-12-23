@@ -3,7 +3,7 @@
 // holding a playlist puts the whole playlist on the globe as one card with a "Playlist" tag. A tap on an empty card adds
 // into that exact place. A tap on a filled card shows it large with Play / Move / Remove. Edit: tap an item, then tap
 // where it goes (two items swap). Private, kept on the device (data/collection.ts).
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import { landDockStrip } from '../components/layout';
 import { useScreenSize } from '../components/ScreenSize';

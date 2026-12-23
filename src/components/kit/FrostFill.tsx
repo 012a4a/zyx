@@ -5,7 +5,6 @@
 // shaved along the bend (Glass.tsx explains the same bug). The edge is now the glass's own rim, an inset shadow on a
 // circular corner, so it reads as one even line and matches the glass beside it
 import { usePerfFlags } from '../../debug/perfFlags';
-import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../../theme/ThemeProvider';

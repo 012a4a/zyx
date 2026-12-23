@@ -1,5 +1,5 @@
-import React, { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArtSlab, glassShadow, solidShadow } from './Glass';
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArtSlab, solidShadow } from './Glass';
 import { skinMode } from '../theme/skin';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

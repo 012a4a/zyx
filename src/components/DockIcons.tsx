@@ -2,9 +2,8 @@
 // cut-out sliders for Settings, thick-stroke magnifier for Search.
 // Tất cả vẽ trong khung 24×24 rồi CÂN THỊ GIÁC: hình đặc / nét dày trông "nặng" và to hơn hình nét mảnh cùng kích thước,
 // nên mỗi icon có hệ số thu nhỏ riêng (scale) để đứng cạnh nhau trông đều nhau; icon thu nhỏ vẫn nằm giữa khung.
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
-import { Text } from './T';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RoomIcon } from './ZyxIcons';

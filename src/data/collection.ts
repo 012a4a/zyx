@@ -98,7 +98,6 @@ export function useCollection(): (CollectionItem | null)[] {
   );
 }
 export const collectionHas = (it: CollectionItem) => read().some((s) => s && itemKey(s) === itemKey(it));
-export const collectionCount = () => read().filter(Boolean).length;
 
 // Put an item into `place` if it is free, else into a random free place. Returns the place index, or -1 when the
 // collection is full, or -2 when the item is already in it.

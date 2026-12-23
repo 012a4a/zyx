@@ -149,5 +149,3 @@ export function sha256(msg: Uint8Array): Uint8Array {
   H.forEach((v, i) => ov.setUint32(i * 4, v >>> 0));
   return out;
 }
-
-export const _test = { base64url, ascii };

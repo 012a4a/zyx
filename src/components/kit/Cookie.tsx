@@ -1,6 +1,4 @@
-// Material's "cookie": a circle with a gently scalloped edge. Avatars and artist photos are cut to it in the Material
-// style, so people read differently from songs and playlists (rounded squares).
-import React from 'react';
+
 import Svg, { ClipPath, Defs, Image as SvgImage, Path, Text as SvgText } from 'react-native-svg';
 
 export function cookiePath(size: number, lobes = 9): string {

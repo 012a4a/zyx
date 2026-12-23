@@ -6,32 +6,10 @@
 //   seas://yt/album/<id>       a YouTube Music album
 //   seas://u/<id>              a user's profile (profile card Share button and the profile QR code, 07/12)
 import type { Page } from '../nav/Nav';
-import { currentAccount } from './auth';
-import { findSharedPlaylist } from './community';
-import { getPlaylist, setPlaylistPublic } from './db';
-import { syncSharedPlaylists } from './sharedSync';
 
 export const sharedLink = (serverId: string) => `seas://s/${serverId}`;
 export const ytLink = (kind: 'playlist' | 'album', id: string) => `seas://yt/${kind}/${id}`;
 export const userLink = (userId: string) => `seas://u/${userId}`;
-
-// A local playlist of mine: make it public if needed, push it to the server, then return its link.
-// null + reason when it can't be shared (not signed in, upload failed)
-export async function linkForMyPlaylist(localId: string): Promise<{ url: string; madePublic: boolean } | { error: 'signin' | 'failed' }> {
-  const uid = currentAccount()?.id;
-  if (!uid) return { error: 'signin' };
-  const p = getPlaylist(localId);
-  if (!p) return { error: 'failed' };
-  const madePublic = !p.isPublic;
-  if (madePublic) setPlaylistPublic(localId, true);
-  try {
-    await syncSharedPlaylists();
-    const id = await findSharedPlaylist(uid, localId);
-    return id ? { url: sharedLink(id), madePublic } : { error: 'failed' };
-  } catch {
-    return { error: 'failed' };
-  }
-}
 
 // seas://… → the page to open, or null when it isn't one of ours
 export function pageForLink(url: string): Page | null {

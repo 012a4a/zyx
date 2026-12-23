@@ -26,21 +26,3 @@ export function Bone({ w, h, r = 8, style }: { w: DimensionValue; h: number; r?:
   const { theme } = useTheme();
   return <View style={[{ width: w, height: h, borderRadius: r, borderCurve: 'continuous', backgroundColor: theme.colors.skeleton }, style]} />;
 }
-
-// A list of rows: picture, two lines, optional trailing bit — the shape of song rows, rooms and notifications
-export function RowBones({ count = 4, rowH = 66, art = 50, round = false, trailing = false }: { count?: number; rowH?: number; art?: number; round?: boolean; trailing?: boolean }) {
-  return (
-    <Pulse>
-      {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={{ height: rowH, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Bone w={art} h={art} r={round ? art / 2 : 12} />
-          <View style={{ flex: 1, gap: 8 }}>
-            <Bone w={`${62 - i * 7}%`} h={13} r={6} />
-            <Bone w={`${40 - i * 4}%`} h={11} r={5} />
-          </View>
-          {trailing && <Bone w={34} h={13} r={6} />}
-        </View>
-      ))}
-    </Pulse>
-  );
-}

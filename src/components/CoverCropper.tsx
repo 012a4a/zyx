@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { Tap } from './Tap';

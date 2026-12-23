@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { ScrollView, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { useContentInsets } from '../components/FloatingDock';

@@ -3,7 +3,7 @@ import { EASE_OUT as SEG_EASE } from '../theme/motion';
 import React from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { Text } from './T';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
 import { POP_ACCENTS, popMode } from '../theme/pop';
@@ -22,7 +22,6 @@ export const GROUP_COLORS = POP_ACCENTS;
 export function Group({ label, color, children, style, bare }: { label: string; color: string; children: React.ReactNode; style?: object; bare?: boolean }) {
   const { theme } = useTheme();
   const pop = theme.style === 'pop';
-  const gs = glassShadow(0.8, theme.colors.glassTint !== 'dark');
   return (
     <View style={[{ marginTop: pop ? 30 : 26 }, style]}>
       {bare ? null : pop ? (

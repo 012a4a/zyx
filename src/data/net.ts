@@ -52,8 +52,6 @@ export function isOnline(): Promise<boolean> {
 export function checkNetwork() {
   isOnline().catch(() => {});
 }
-
-export const getOffline = () => offline;
 export function useOffline() {
   return useSyncExternalStore(
     (l) => {

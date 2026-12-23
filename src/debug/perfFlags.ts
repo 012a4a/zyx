@@ -3,8 +3,7 @@
 // the number back up is the culprit. Every change is written to the log. Temporary: remove once the cause is fixed.
 import { useSyncExternalStore } from 'react';
 import { makeMutable } from 'react-native-reanimated';
-import { kvGet, kvSet } from '../data/db';
-import { log } from '../data/applog';
+import { kvGet } from '../data/db';
 
 export const PERF_FLAGS = [
   ['headerBlur', 'Dải blur đầu trang khi cuộn (ScrollEdge)'],
@@ -27,32 +26,6 @@ function safeGet(): Partial<Flags> | null {
   } catch {
     return null;
   }
-}
-function save() {
-  dockShrinkOn.value = flags.dockShrink ? 1 : 0;
-  try {
-    kvSet(KEY, flags);
-  } catch {}
-  subs.forEach((f) => f());
-}
-export function setPerfFlag(k: PerfFlag, on: boolean) {
-  flags = { ...flags, [k]: on };
-  const name = k === 'meter' ? 'Đồng hồ fps' : PERF_FLAGS.find(([id]) => id === k)?.[1] ?? k;
-  const off = PERF_FLAGS.filter(([id]) => !flags[id]).map(([, n]) => n);
-  log('ui', `dò fps: ${on ? 'BẬT' : 'TẮT'} ${name} · đang tắt: ${off.length ? off.join(', ') : 'không'}`);
-  save();
-}
-export function resetPerfFlags() {
-  flags = { ...DEFAULTS, meter: flags.meter };
-  log('ui', 'dò fps: bật lại tất cả');
-  save();
-}
-export const perfFlag = (k: PerfFlag) => flags[k];
-export const getPerfFlags = () => flags;
-// the benchmark flips switches many times: no log line per flip
-export function setPerfFlagsQuiet(next: Partial<Flags>) {
-  flags = { ...flags, ...next };
-  save();
 }
 // read on the UI thread (dockCollapse.ts): 1 = the dock may shrink while a page scrolls
 export const dockShrinkOn = makeMutable(flags.dockShrink ? 1 : 0);

@@ -3,8 +3,7 @@
 // "luồng JS khựng" / "giao diện khựng" thì đó là thủ phạm. Mỗi lần bật / tắt đều ghi vào nhật ký.
 // Chỉ là công cụ dò lỗi tạm thời — tìm ra thủ phạm và sửa xong thì gỡ.
 import { useSyncExternalStore } from 'react';
-import { kvGet, kvSet } from '../data/db';
-import { log } from '../data/applog';
+import { kvGet } from '../data/db';
 
 export const VINYL_FLAGS = [
   ['smoke', 'Nền khói (shader Skia)'],
@@ -31,25 +30,6 @@ function safeGet(): Partial<Flags> | null {
   } catch {
     return null;
   }
-}
-
-export function setVinylFlag(k: VinylFlag, on: boolean) {
-  flags = { ...flags, [k]: on };
-  try {
-    kvSet(KEY, flags);
-  } catch {}
-  const name = VINYL_FLAGS.find(([id]) => id === k)?.[1] ?? k;
-  const off = VINYL_FLAGS.filter(([id]) => !flags[id]).map(([, n]) => n);
-  log('ui', `dò lỗi: ${on ? 'BẬT' : 'TẮT'} ${name} · đang tắt: ${off.length ? off.join(', ') : 'không'}`);
-  subs.forEach((f) => f());
-}
-export function resetVinylFlags() {
-  flags = { ...ALL_ON };
-  try {
-    kvSet(KEY, flags);
-  } catch {}
-  log('ui', 'dò lỗi: bật lại tất cả');
-  subs.forEach((f) => f());
 }
 export function useVinylFlags(): Flags {
   return useSyncExternalStore(

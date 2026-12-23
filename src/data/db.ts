@@ -96,11 +96,6 @@ function open(): DB | null {
   } catch {}
   return db;
 }
-
-// How many playlists became public in the one-time switch, until the user closes the note (0 = no note)
-export function publicSwitchNotice(): number {
-  return cacheGet<{ notice: number }>(PUBLIC_DEFAULT_KEY)?.value?.notice ?? 0;
-}
 export function dismissPublicSwitchNotice() {
   kvSet(PUBLIC_DEFAULT_KEY, { notice: 0 });
 }
@@ -178,11 +173,6 @@ export function recordPlay(t: Track, ctx: PlayContext) {
     });
   });
   changed();
-}
-
-// How many songs were played since a moment (Alex's mood: listening a lot / a little)
-export function getPlayCountSince(since: number): number {
-  return safe(0, (d) => d.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM play_history WHERE played_at >= ?', [since])?.n ?? 0);
 }
 
 // Days (local time, YYYY-MM-DD) on which at least one song was played, newest first — for the listening streak
@@ -473,10 +463,6 @@ export function setLastPlaySecs(trackId: string, secs: number) {
   );
 }
 
-export function historyCount(): number {
-  return safe(0, (d) => d.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM play_history')?.n ?? 0);
-}
-
 // ---------------- Bài đã thích ----------------
 export function getLikedIds(): Set<string> {
   return safe(new Set<string>(), (d) => new Set(d.getAllSync<{ track_id: string }>('SELECT track_id FROM liked').map((r) => r.track_id)));
@@ -579,11 +565,6 @@ export function setPlaylistCover(id: string, uri: string | null) {
 
 export function setPlaylistDescription(id: string, text: string) {
   safe(undefined, (d) => d.runSync('UPDATE playlists SET description = ?, updated_at = ? WHERE id = ?', [text.trim() || null, Date.now(), id]));
-  changed();
-}
-
-export function setPlaylistPublic(id: string, isPublic: boolean) {
-  safe(undefined, (d) => d.runSync('UPDATE playlists SET is_public = ?, updated_at = ? WHERE id = ?', [isPublic ? 1 : 0, Date.now(), id]));
   changed();
 }
 
@@ -740,62 +721,6 @@ export function setSaved(item: Omit<SavedItem, 'savedAt'>, on: boolean) {
   changed();
 }
 
-// ---------------- Thống kê nghe nhạc (trang Wrapped) ----------------
-// Mỗi lượt nghe tính số giây thật sự nghe (secs); lượt cũ chưa có secs thì tính gần đúng = độ dài bài (tối đa 10 phút)
-const LISTENED = 'COALESCE(h.secs, MIN(CASE WHEN t.duration > 0 THEN t.duration ELSE 180 END, 600))';
-export interface ListenStats {
-  seconds: number;
-  plays: number;
-  songs: number;
-  artists: number;
-  topSongs: { track: Track; plays: number; seconds: number }[];
-  topArtists: { artist: string; plays: number; seconds: number; thumb?: string }[];
-  byDay: number[]; // giây nghe theo từng ngày trong khoảng (cũ → mới)
-  byHour: number[]; // 24 ô: giây nghe theo giờ trong ngày
-}
-export function getListenStats(since: number, buckets: number, bucketMs: number): ListenStats {
-  const empty: ListenStats = { seconds: 0, plays: 0, songs: 0, artists: 0, topSongs: [], topArtists: [], byDay: new Array(buckets).fill(0), byHour: new Array(24).fill(0) };
-  return safe(empty, (d) => {
-    const tot = d.getFirstSync<{ s: number | null; n: number; songs: number; artists: number }>(
-      `SELECT SUM(${LISTENED}) AS s, COUNT(*) AS n, COUNT(DISTINCT h.track_id) AS songs, COUNT(DISTINCT t.artist) AS artists
-       FROM play_history h JOIN tracks t ON t.id = h.track_id WHERE h.played_at >= ?`,
-      [since]
-    );
-    const songs = d.getAllSync<TrackRow & { plays: number; s: number }>(
-      `SELECT t.*, COUNT(*) AS plays, SUM(${LISTENED}) AS s FROM play_history h JOIN tracks t ON t.id = h.track_id
-       WHERE h.played_at >= ? GROUP BY h.track_id ORDER BY plays DESC, s DESC LIMIT 10`,
-      [since]
-    );
-    const artists = d.getAllSync<{ artist: string; plays: number; s: number; thumb: string | null }>(
-      `SELECT t.artist AS artist, COUNT(*) AS plays, SUM(${LISTENED}) AS s, MAX(t.thumb) AS thumb
-       FROM play_history h JOIN tracks t ON t.id = h.track_id
-       WHERE h.played_at >= ? AND t.artist <> '' GROUP BY t.artist ORDER BY s DESC LIMIT 10`,
-      [since]
-    );
-    const rows = d.getAllSync<{ at: number; s: number }>(
-      `SELECT h.played_at AS at, ${LISTENED} AS s FROM play_history h JOIN tracks t ON t.id = h.track_id WHERE h.played_at >= ?`,
-      [since]
-    );
-    const byDay = new Array(buckets).fill(0);
-    const byHour = new Array(24).fill(0);
-    for (const r of rows) {
-      const i = Math.floor((r.at - since) / bucketMs);
-      if (i >= 0 && i < buckets) byDay[i] += r.s;
-      byHour[new Date(r.at).getHours()] += r.s;
-    }
-    return {
-      seconds: tot?.s ?? 0,
-      plays: tot?.n ?? 0,
-      songs: tot?.songs ?? 0,
-      artists: tot?.artists ?? 0,
-      topSongs: songs.map((r) => ({ track: rowToTrack(r), plays: r.plays, seconds: r.s })),
-      topArtists: artists.map((r) => ({ artist: r.artist, plays: r.plays, seconds: r.s, thumb: r.thumb ?? undefined })),
-      byDay,
-      byHour,
-    };
-  });
-}
-
 // ---------------- Sao lưu / khôi phục thư viện (xem src/data/backup.ts) ----------------
 export interface LibraryDump {
   v: 1;
@@ -805,14 +730,6 @@ export interface LibraryDump {
   items: [string, string, number, number][]; // playlist, track, position, added
   saved: [SavedKind, string, string, string, string | null, number][];
   history: [string, number, string, string, string, string | null, number | null][]; // track, at, ctx kind/id/title/thumb, secs
-}
-
-export function isLibraryEmpty(): boolean {
-  return safe(false, (d) =>
-    !d.getFirstSync(
-      'SELECT 1 FROM playlists UNION ALL SELECT 1 FROM liked UNION ALL SELECT 1 FROM saved UNION ALL SELECT 1 FROM play_history LIMIT 1'
-    )
-  );
 }
 
 export function exportLibrary(historyLimit = 6000): LibraryDump | null {

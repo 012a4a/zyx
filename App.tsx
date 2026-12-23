@@ -1,15 +1,14 @@
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { installAppLog, log, previousSession, setLogContext } from './src/data/applog';
 import { reportPreviousRun } from './src/data/blackbox';
-import { beginMotion, endMotion, JankMonitor, setPerfInfo, useRenderProbe, heapMB } from './src/components/JankMonitor';
+import { beginMotion, endMotion, setPerfInfo, useRenderProbe, heapMB } from './src/components/JankMonitor';
 import { updateCoverTint } from './src/theme/coverTint';
 import { HomeEditScreen } from './src/screens/HomeEditScreen';
 import { AppleDock } from './src/components/AppleDock';
 import { AppleDockLand } from './src/components/AppleDockLand';
 import { ZyxDock } from './src/components/ZyxDock';
 import { OfflineBanner } from './src/components/OfflineBanner';
-import { ActivityIndicator, Animated, AppState, BackHandler, Image, Linking, Platform, StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import { Text } from './src/components/T';
+import { AppState, BackHandler, Image, Linking, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { pageForLink } from './src/data/shareLink';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -18,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { landDockStrip } from './src/components/layout';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { PlayerProvider, usePlayerPick } from './src/player/PlayerProvider';
-import { FloatingDock, useContentInsets } from './src/components/FloatingDock';
+import { FloatingDock } from './src/components/FloatingDock';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -47,7 +46,6 @@ import { emitHomeReselect, onTabRequest, emitTabShown } from './src/nav/homeEven
 import { Prof } from './src/components/JankMonitor';
 import { FpsMeter } from './src/debug/FpsMeter';
 import { usePerfFlags } from './src/debug/perfFlags';
-import { getActiveRoom } from './src/data/rooms';
 import { CollectionScreen } from './src/screens/CollectionScreen';
 import { ArtistScreen } from './src/screens/ArtistScreen';
 import { FadeLayer, SwipeBack } from './src/nav/SwipeBack';
@@ -98,16 +96,6 @@ const SettingsTab = React.memo(SettingsScreen);
 
 // Xoay theo điện thoại: dọc, ngang trái, ngang phải (không lộn ngược)
 ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.DEFAULT).catch(() => {});
-
-function Placeholder({ name }: { name: string }) {
-  const { theme } = useTheme();
-  const pad = useContentInsets();
-  return (
-    <View style={{ flex: 1, paddingTop: pad.top + 16, paddingLeft: pad.left + 16 }}>
-      <Text style={{ color: theme.colors.text, fontSize: 26, fontWeight: '700' }}>{name}</Text>
-    </View>
-  );
-}
 
 // Khoá cố định cho mỗi trang trong chồng (theo vị trí + nội dung), để mở thêm trang không làm trang cũ bị dựng lại
 function pageKey(pg: Page, i: number) {

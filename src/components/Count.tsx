@@ -1,7 +1,7 @@
 // A number that changes without a jump cut (polish pass 08/12): when the value changes, the new one rises 6 pt into
 // place with a short fade. Nothing on first show. Reduce Motion: plain swap. Digits use tabular figures so the text
 // keeps its width while counting.
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { type StyleProp, type TextStyle } from 'react-native';
 import { AText } from './T';
 import { Easing, useReducedMotion, withTiming } from 'react-native-reanimated';

@@ -38,11 +38,3 @@ export const popIn = () => {
     animations: { opacity: withTiming(1, { duration: 220, easing: ease }), transform: [{ scale: withTiming(1, { duration: 240, easing: ease }) }] },
   };
 };
-export const popOut = () => {
-  'worklet';
-  const ease = Easing.bezier(0.23, 1, 0.32, 1);
-  return {
-    initialValues: { opacity: 1, transform: [{ scale: 1 }] },
-    animations: { opacity: withTiming(0, { duration: 150, easing: ease }), transform: [{ scale: withTiming(0.97, { duration: 150, easing: ease }) }] },
-  };
-};

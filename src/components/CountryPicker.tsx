@@ -1,6 +1,6 @@
 // Country picker (09/12): a searchable list of every country, opened from the account panel. The first row follows
 // the phone's own region again.
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';

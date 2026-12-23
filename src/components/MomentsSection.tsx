@@ -19,8 +19,6 @@ import { dayKey } from '../data/streak';
 import { SmartImage } from './Cover';
 import { Bone, Pulse } from './Skeleton';
 import { Tap } from './Tap';
-
-export type MomentId = 'wake' | 'work' | 'study' | 'workout' | 'commute' | 'chill' | 'focus' | 'party' | 'sleep';
 type Slot = { from: number; key: string; query: string }; // from = hour (decimal) the slot starts
 
 // One day per kind of person. Keys are i18n keys under moment.*; queries are English

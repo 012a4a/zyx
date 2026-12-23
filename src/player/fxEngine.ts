@@ -16,7 +16,6 @@ import { showToast } from '../components/toastBridge';
 // Bản app cũ chưa có thư viện này (cần cài bản build mới): fxSupported() = false, nút chọn chế độ báo cần cập nhật app.
 
 export type FxMode = 'off' | '8d' | 'hall';
-export const FX_MODES: FxMode[] = ['off', '8d', 'hall'];
 // Tốc độ: chậm / nhanh đổi luôn cao độ (giống bản slowed / sped up trên mạng). Slowed + reverb thêm tiếng vang dài
 // Seas: two gentle steps (Bit slower, Bit faster) between Original and Slowed / Sped up
 export type FxSpeed = 'slowedReverb' | 'slowed' | 'bitSlower' | 'normal' | 'bitFaster' | 'spedUp' | 'nightcore';
@@ -61,43 +60,10 @@ const SPEED_KEY = 'zyx:fxSpeed';
 let speed: FxSpeed = 'normal';
 const rate = () => SPEED_RATE[speed];
 const reverbOn = () => speed === 'slowedReverb';
-// ---------- Tone: Bass boost, Clear vocals, Loudness (Seas) ----------
-// Filters on the effects output. The main player has no EQ, so these, like the speeds, play through the effects engine.
-//  Bass boost  a low shelf (everything under ~100 Hz) plus a bump at 55 Hz for punch, and a cut under 28 Hz: the deep
-//              rumble nobody hears only eats headroom and makes boosted bass distort. Five levels.
-//  Clear vocals  +4 dB around 3 kHz (where the voice is clear) and -2.5 dB around 250 Hz (the "muddy" band)
-//  Loudness    +3.5 dB overall
-// The output is trimmed for the boost, and a soft limiter at the very end rounds off any peak above ~-2 dB instead of
-// letting it crackle (clean below that, so it changes nothing on normal songs).
-export type FxBass = 'off' | 'light' | 'medium' | 'strong' | 'max';
-export const FX_BASS: FxBass[] = ['off', 'light', 'medium', 'strong', 'max'];
-const BASS_SHELF_DB: Record<FxBass, number> = { off: 0, light: 4, medium: 6, strong: 8, max: 10 };
-const BASS_PUNCH_DB: Record<FxBass, number> = { off: 0, light: 2, medium: 3, strong: 4, max: 6 };
-const BASS_TRIM: Record<FxBass, number> = { off: 1, light: 0.86, medium: 0.78, strong: 0.7, max: 0.62 };
-const LOUD_GAIN = 1.5;
-const BASS_KEY = 'seas:fxBass';
-const VOCALS_KEY = 'seas:fxVocals';
-const LOUD_KEY = 'seas:fxLoud';
-let bass: FxBass = 'off';
-let uiBass: FxBass = 'off';
-let vocals = false;
-let uiVocals = false;
-let loud = false;
-let uiLoud = false;
-// Equalizer (Seas): bass / mid / treble, each -6..+6 dB in steps of 2
-export type FxEq = readonly [number, number, number];
-export const EQ_STEPS = [-6, -4, -2, 0, 2, 4, 6] as const;
-const EQ_KEY = 'seas:fxEq';
-const FLAT: FxEq = [0, 0, 0];
-let eq: FxEq = FLAT;
-let uiEq: FxEq = FLAT;
-const eqKey = (e: FxEq) => e.join(',');
-const eqOn = () => eq.some((x) => x !== 0);
-// boosting a band turns the whole output down a bit, so a +6 dB band doesn't push into the limiter
-const eqTrim = () => Math.pow(10, (-Math.max(0, ...eq) * 0.6) / 20);
-const toneOn = () => false; // tone settings were removed (always flat)
-// Bộ hiệu ứng chạy khi có chế độ âm thanh HOẶC đang đổi tốc độ HOẶC bass / vocals / loudness
-export const engineOn = () => mode !== 'off' || speed !== 'normal' || toneOn();
+// A soft limiter at the very end of the effects output rounds off any peak above ~-2 dB instead of letting it crackle
+// (clean below that, so it changes nothing on normal songs).
+// The effects engine runs while 8D is on or the speed is changed
+export const engineOn = () => mode !== 'off' || speed !== 'normal';
 AsyncStorage.getItem(SPEED_KEY)
   .then((v) => {
     if (v && v !== 'normal' && (FX_SPEEDS as string[]).includes(v) && fxSupported()) {
@@ -111,7 +77,7 @@ AsyncStorage.getItem(SPEED_KEY)
   .catch(() => {});
 // Bass boost, Clear vocals, Loudness and the equalizer were removed from the app (Seas, 22/12): forget any saved
 // setting, so the sound is always the song as it is
-AsyncStorage.multiRemove([BASS_KEY, VOCALS_KEY, LOUD_KEY, EQ_KEY]).catch(() => {});
+AsyncStorage.multiRemove(['seas:fxBass', 'seas:fxVocals', 'seas:fxLoud', 'seas:fxEq']).catch(() => {});
 // ---------- What the user picked vs what the engine runs ----------
 // Spamming 8D / Slowed / Sped up / Nightcore made the sound crackle (user report 05/12): every tap built a new effect chain
 // (reverb impulses computed on the JS thread, a few hundred ms each) and started a morph on top of the one still running.
@@ -135,13 +101,8 @@ function scheduleCommit() {
     }
     if (uiSpeed !== speed) engineSetSpeed(uiSpeed);
     if (uiMode !== mode) engineSetMode(uiMode);
-    if (uiBass !== bass || uiVocals !== vocals || uiLoud !== loud || eqKey(uiEq) !== eqKey(eq)) engineSetTone();
   };
   settleTimer = setTimeout(run, SETTLE_MS);
-}
-
-export function getFxSpeed() {
-  return uiSpeed;
 }
 export function setFxSpeed(s: FxSpeed) {
   if (s !== 'normal' && !fxSupported()) {
@@ -278,10 +239,6 @@ export function useFxSpeed(): FxSpeed {
     () => uiSpeed
   );
 }
-
-export function getFxMode() {
-  return uiMode;
-}
 export function setFxMode(m: FxMode) {
   if (m !== 'off' && !fxSupported()) {
     showToast('fx.needBuild');
@@ -315,50 +272,6 @@ function engineSetMode(m: FxMode) {
   }
   // 08/12: 8D on / off while a speed is running: dip the volume, swap, swell back (was an instant swap, it clicked)
   transition(() => applyMode());
-}
-// Glide every tone filter to the current settings
-function applyTone(seconds = 0.4) {
-  const c = ctx;
-  if (!c || !bassShelf || !bassPunch || !vocalMud || !vocalPresence || !bassTrim || !eqLow || !eqMid || !eqHigh) return;
-  const t0 = c.currentTime;
-  const targets = [
-    [bassShelf.gain, BASS_SHELF_DB[bass]],
-    [bassPunch.gain, BASS_PUNCH_DB[bass]],
-    [vocalMud.gain, vocals ? -2.5 : 0],
-    [vocalPresence.gain, vocals ? 4 : 0],
-    [eqLow.gain, eq[0]],
-    [eqMid.gain, eq[1]],
-    [eqHigh.gain, eq[2]],
-    [bassTrim.gain, outGain()],
-  ] as const;
-  for (const [param, v] of targets) {
-    param.cancelScheduledValues(t0);
-    param.setValueAtTime(param.value, t0);
-    param.linearRampToValueAtTime(v, t0 + seconds);
-  }
-}
-function engineSetTone() {
-  if (uiBass === bass && uiVocals === vocals && uiLoud === loud && eqKey(uiEq) === eqKey(eq)) return;
-  const wasOn = engineOn();
-  const live = wasOn && mix > 0.5 && !!source && source.id === curId;
-  bass = uiBass;
-  vocals = uiVocals;
-  loud = uiLoud;
-  eq = uiEq;
-  flog(`tone → bass ${bass}, clear vocals ${vocals ? 'on' : 'off'}, loudness ${loud ? 'on' : 'off'}, eq ${eqKey(eq)}`);
-  applyTone();
-  if (!wasOn) {
-    // first effect turned on: the engine takes over the sound (same as turning on 8D)
-    swellNext = true;
-    transTok++;
-    if (duck !== 1) rampDuck(1, 0.5);
-    applyMode();
-  } else if (!engineOn()) {
-    // bass was the last effect: hand the sound back to the main player smoothly
-    if (live) transition(() => applyMode(true));
-    else applyMode();
-  }
-  // otherwise the engine keeps running and only the filters glide to their new levels
 }
 export function useFxMode(): FxMode {
   return useSyncExternalStore(
@@ -469,16 +382,6 @@ let ctx: Ctx | null = null;
 let input: Node | null = null; // nguồn → input → (chuỗi hiệu ứng) → master → duckNode → loa
 let master: Node | null = null;
 let duckNode: Node | null = null;
-type Biquad = ReturnType<Ctx['createBiquadFilter']>;
-let bassShelf: Biquad | null = null; // bass boost (low shelf)
-let bassPunch: Biquad | null = null; // bass boost: the 55 Hz bump
-let vocalMud: Biquad | null = null; // clear vocals: 250 Hz cut
-let vocalPresence: Biquad | null = null; // clear vocals: 3 kHz lift
-let eqLow: Biquad | null = null; // equalizer: bass (low shelf 200 Hz)
-let eqMid: Biquad | null = null; // equalizer: mid (1 kHz)
-let eqHigh: Biquad | null = null; // equalizer: treble (high shelf 5 kHz)
-let bassTrim: Node | null = null; // output level: keeps the boosts from clipping, and Loudness
-const outGain = () => BASS_TRIM[bass] * (vocals ? 0.9 : 1) * (loud ? LOUD_GAIN : 1) * eqTrim();
 // A soft limiter: straight line up to 0.8, then rounds off smoothly to 1 (a peak is squashed, not cut off with a crackle)
 function limiterCurve() {
   const n = 2048;
@@ -508,59 +411,11 @@ function context(): Ctx | null {
     master.gain.value = 0;
     duckNode = ctx.createGain();
     duckNode.gain.value = duck;
-    const rumble = ctx.createBiquadFilter();
-    rumble.type = 'highpass';
-    rumble.frequency.value = 28;
-    rumble.Q.value = 0.7;
-    bassShelf = ctx.createBiquadFilter();
-    bassShelf.type = 'lowshelf';
-    bassShelf.frequency.value = 100;
-    bassPunch = ctx.createBiquadFilter();
-    bassPunch.type = 'peaking';
-    bassPunch.frequency.value = 55;
-    bassPunch.Q.value = 1.1;
-    vocalMud = ctx.createBiquadFilter();
-    vocalMud.type = 'peaking';
-    vocalMud.frequency.value = 250;
-    vocalMud.Q.value = 1;
-    vocalPresence = ctx.createBiquadFilter();
-    vocalPresence.type = 'peaking';
-    vocalPresence.frequency.value = 3000;
-    vocalPresence.Q.value = 0.9;
-    eqLow = ctx.createBiquadFilter();
-    eqLow.type = 'lowshelf';
-    eqLow.frequency.value = 200;
-    eqMid = ctx.createBiquadFilter();
-    eqMid.type = 'peaking';
-    eqMid.frequency.value = 1000;
-    eqMid.Q.value = 0.7;
-    eqHigh = ctx.createBiquadFilter();
-    eqHigh.type = 'highshelf';
-    eqHigh.frequency.value = 5000;
-    bassTrim = ctx.createGain();
     const limiter = ctx.createWaveShaper();
     limiter.curve = limiterCurve();
     limiter.oversample = '2x';
-    master.connect(rumble);
-    rumble.connect(bassShelf);
-    bassShelf.connect(bassPunch);
-    bassPunch.connect(vocalMud);
-    vocalMud.connect(vocalPresence);
-    vocalPresence.connect(eqLow);
-    eqLow.connect(eqMid);
-    eqMid.connect(eqHigh);
-    eqHigh.connect(bassTrim);
-    bassTrim.connect(limiter);
+    master.connect(limiter);
     limiter.connect(duckNode);
-    // start at the saved settings (no glide)
-    bassShelf.gain.value = BASS_SHELF_DB[bass];
-    bassPunch.gain.value = BASS_PUNCH_DB[bass];
-    vocalMud.gain.value = vocals ? -2.5 : 0;
-    vocalPresence.gain.value = vocals ? 4 : 0;
-    eqLow.gain.value = eq[0];
-    eqMid.gain.value = eq[1];
-    eqHigh.gain.value = eq[2];
-    bassTrim.gain.value = outGain();
     duckNode.connect(ctx.destination);
     audio().onUserVolume(() => setMix(mix, 0.05));
   } catch (e) {

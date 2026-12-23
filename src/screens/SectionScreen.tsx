@@ -7,11 +7,10 @@
 //    The deck's left end stops at #9, the right keeps going; it is fed 8 at a time and only draws 5 cards.
 //  - suggestions under it: 4 at first, Show more adds 4 (up to 16), Show less goes back to 4
 // Each section builds the same `Model` from its own data; the page only draws it.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { landDockStrip } from '../components/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScreenSize } from '../components/ScreenSize';
-import { regionLabel } from '../data/country';
 import { ActivityIndicator, PixelRatio, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -38,7 +37,6 @@ import type { Card, Shelf } from '../music/ytmusic';
 import type { Track } from '../data/mock';
 import type { TrendingRange } from '../theme/types';
 import { useOpenContext } from './openContext';
-import { REGION_FLAG, RegionPicker } from './HomeScreen';
 
 const PAD = 16;
 const PAGE = 8; // the deck is fed this many at a time
@@ -302,54 +300,6 @@ function RangeChips() {
         );
       })}
     </View>
-  );
-}
-
-function RegionButton() {
-  const { theme, setHome } = useTheme();
-  const t = useT();
-  const region = theme.home.trendingRegion;
-  const ref = useRef<React.ComponentRef<typeof View>>(null);
-  const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  return (
-    <>
-      <Tap
-        ref={ref}
-        kind="button"
-        radius={21}
-        shadow="fill"
-        accessibilityLabel={regionLabel(t, region)}
-        onPress={() =>
-          open
-            ? setOpen(false)
-            : ref.current?.measureInWindow((x, y, w, h) => {
-                // the picker opens under the button, its right edge on the button's right edge
-                setAnchor({ x: x + w - 250, y, w, h });
-                setOpen(true);
-              })
-        }
-        style={styles.region}
-      >
-        {(p) => (
-          <>
-            <GlassFill radius={21} solid={0.4} slab press={p} />
-            <Text style={{ fontSize: 18 }}>{REGION_FLAG[region]}</Text>
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={12} color={theme.colors.textSecondary} />
-          </>
-        )}
-      </Tap>
-      <RegionPicker
-        open={open}
-        anchor={anchor}
-        region={region}
-        onPick={(k) => {
-          setHome({ trendingRegion: k });
-          setOpen(false);
-        }}
-        onClose={() => setOpen(false)}
-      />
-    </>
   );
 }
 

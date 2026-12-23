@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './T';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,7 +46,6 @@ function myTracks(): Track[] {
 // Mở màn soạn bài từ bất cứ đâu (vd. nút "Đăng lên hồ sơ" trong tuỳ chọn bài hát / playlist / album / nghệ sĩ),
 // có thể kèm sẵn thứ đính kèm. ComposerHost (đặt một lần trong App) nhận lệnh và hiện màn soạn bài
 const composerListeners = new Set<(a?: Attachment) => void>();
-export const openComposer = (a?: Attachment) => composerListeners.forEach((fn) => fn(a));
 export function ComposerHost() {
   const [state, setState] = useState<{ open: boolean; attach?: Attachment }>({ open: false });
   useEffect(() => {
@@ -62,7 +61,7 @@ export function PostComposer({ visible, onClose, initial }: { visible: boolean; 
   const t = useT();
   const insets = useSafeAreaInsets();
   const profile = useProfile();
-  const { text, textSecondary, accent, accentText, onAccent, border, surface, bg } = theme.colors;
+  const { text, textSecondary, accent, onAccent, border, surface, bg } = theme.colors;
 
   const [body, setBody] = useState('');
   const [attach, setAttach] = useState<Attachment | undefined>();

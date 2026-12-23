@@ -7,9 +7,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useT } from '../i18n';
 import { useProfile } from '../data/profile';
-import { LibraryCornerPill } from './kit/LibrarySwitch';
-
-export const CLUSTER_W = 94; // filter 40 + gap 4 + avatar 36 + padding 8 + 5 (rounded up)
+import { LibraryCornerPill } from './kit/LibrarySwitch'; // filter 40 + gap 4 + avatar 36 + padding 8 + 5 (rounded up)
 export const CLUSTER_H = 46;
 
 // The avatar opens the account drawer (08/12: a frosted panel from the right, components/AccountDrawer.tsx); it

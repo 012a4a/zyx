@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, PixelRatio, Pressable, Share, StyleSheet, View } from 'react-native';
 import { AText, Text } from '../T';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { Easing, FadeOut, Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeOut, Keyframe, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -102,7 +102,7 @@ export const LoopPost = React.memo(function LoopPost({ post }: { post: Post }) {
   const { push } = useNav();
   const openAttach = useOpenAttachment();
   const comments = useRef<InlineHandle | null>(null);
-  const { text, textSecondary, bg } = theme.colors;
+  const { text, textSecondary } = theme.colors;
   const pop = popMode.on;
   const frameFill = theme.colors.surface; // Pop: the frame's colour, so the notch reads as cut out of the cover
   const a = post.attach;

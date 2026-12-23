@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { Platform, StyleSheet } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';

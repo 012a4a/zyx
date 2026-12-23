@@ -2,7 +2,7 @@
 // recessed tray on the left; two raised tiles on the right — what is trending (the top songs of the week, tap to play)
 // and the artists the user plays most (tap to search them). Everything fits above the keyboard. Each style draws the
 // surfaces its own way through FrostFill (recessed tray, raised tiles).
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../T';

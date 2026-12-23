@@ -2,23 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ONLINE } from '../backend/online';
 import { addMusicFiles } from '../data/downloads';
 import { GlassScroll } from '../components/glass/scrollContext';
-import { useActionSheet, type SheetAction } from '../components/ActionSheet';
+import { useActionSheet } from '../components/ActionSheet';
 import { useOffline } from '../data/net';
 import { isDownloaded, setOnlyDownloaded, useDownloads, useOnlyDownloaded } from '../data/downloads';
 import { getLikedTracks, getPlaylistTracks } from '../data/db';
 import { Alert, Image, PixelRatio, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/T';
 import { holdPortrait, releasePortrait } from '../data/images';
-import RNMaskedView from '@react-native-masked-view/masked-view';
-const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeProvider';
 import { useT } from '../i18n';
 import { useContentInsets } from '../components/FloatingDock';
 import { LibraryLayout } from '../theme/types';
 import { LibraryEntry, useLibrary } from '../data/library';
-import { createPlaylist, dismissPublicSwitchNotice, getPlaylists, publicSwitchNotice } from '../data/db';
+import { createPlaylist, dismissPublicSwitchNotice, getPlaylists } from '../data/db';
 import { SmartImage } from '../components/Cover';
 import { useNav } from '../nav/Nav';
 import { checkNameTag, ensureCoverTone, ImageSlot, PickedImage, pickProfileImage, removeProfileImage, saveCroppedCover, updateProfile, useProfile } from '../data/profile';
@@ -28,7 +25,6 @@ import { sheet } from '../components/useSongMenu';
 import { useFrame } from '../components/layout';
 import { Reorderable } from '../components/Reorderable';
 import { ReorderableScrollView } from '../components/ReorderableScrollView';
-import { StretchyBg } from '../components/Stretchy';
 import Animated, { FadeInDown, FadeOut, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { useRotateEnter } from '../components/rotateEnter';
 import { useDockCollapse } from '../components/dockCollapse';
@@ -37,7 +33,7 @@ import { GlassFill, glassShadow, solidShadow, squareRadius } from '../components
 import { FrostFill } from '../components/kit/FrostFill';
 import { Tap } from '../components/Tap';
 import { useDisplayFont } from '../theme/fonts';
-import { POP_ACCENTS, popEdge, popMode, popRow, popThumb } from '../theme/pop';
+import { POP_ACCENTS, popMode, popRow, popThumb } from '../theme/pop';
 import { PopButton, PopCard, PopInput } from '../components/PopKit';
 import { currentAccount } from '../data/auth';
 import { ProfileHeroCard } from '../components/kit/ProfileHeroCard';
@@ -48,7 +44,7 @@ import { getHoursThisMonth, useDbVersion } from '../data/db';
 import { usePlayerPick } from '../player/PlayerProvider';
 import { Share } from 'react-native';
 import { CLUSTER_H } from '../components/TopCluster';
-import { HEADER_GAP, HEADER_H, HeaderCircle, TabHeader } from '../components/TabHeader';
+import { HEADER_GAP, HEADER_H, TabHeader } from '../components/TabHeader';
 
 const H_PAD = 16;
 const NEW_ID = '__new_playlist';
@@ -112,8 +108,6 @@ function CoverBox({ item, size, radius }: { item: LibraryEntry; size: number; ra
 const LAND_LEFT = (w: number) => Math.round(Math.min(290, Math.max(240, w * 0.33)));
 
 export function LibraryScreen() {
-  const SMALL_R = squareRadius(34); // computed while rendering so Theme Studio → Button shape applies
-  const PLUS_R = squareRadius(30);
   const df = useDisplayFont();
   const pop = useTheme().theme.style === 'pop';
   const { theme, landscape, setLibraryLayout, setLibraryOrder } = useTheme();
@@ -191,14 +185,13 @@ export function LibraryScreen() {
     if (!acc) return actions.toast(t('community.needAccount'));
     Share.share({ message: t('profile.shareText', { name: profile.name, link: userLink(acc.id!) }) }).catch(() => {});
   };
-  const [roomOpen, setRoomOpen] = useState(false);
   const [publicNote, setPublicNote] = useState(0); // Seas: no public playlists, so no notice about them
   const [query, setQuery] = useState('');
 
   const layout = theme.library.layout;
   // sideways: the grid lives in the right column, beside the fixed profile column (10/12)
   const innerW = (landscape ? width - LAND_LEFT(width) : width) - H_PAD * 2;
-  const { text, textSecondary, accent, accentText, surface } = theme.colors;
+  const { text, textSecondary, accent } = theme.colors;
 
   // Màu chữ trên ảnh bìa: tự đổi theo độ sáng của ảnh (ảnh tối → chữ trắng, ảnh sáng → chữ đậm).
   // Chưa có ảnh bìa thì dùng màu chữ của theme như mọi chỗ khác.
@@ -304,26 +297,6 @@ export function LibraryScreen() {
     setLibraryOrder(full.map((id) => (shown.has(id) ? ids[k++] : id)));
   };
   const toggleFilter = (f: Exclude<Filter, 'all'>) => setFilter((cur) => (cur === f ? 'all' : f));
-  const openFilterMenu = () =>
-    actions.openActions({ title: t('lib.filter') }, (
-          [
-            ['all', t('lib.all'), 'apps-outline'],
-            ['playlist', t('lib.playlists'), 'list-outline'],
-            ['album', t('lib.albums'), 'disc-outline'],
-            ['artist', t('lib.artists'), 'mic-outline'],
-          ] as const
-        ).map(([f, label, icon]) => ({ label, icon, on: filter === f, run: () => setFilter(f) } as SheetAction)).concat([
-          {
-            label: t('lib.sort'),
-            icon: 'swap-vertical',
-            run: () => {},
-            chips: [
-              { label: t('lib.customOrder'), on: sort === 'recents', run: () => setSort('recents') },
-              { label: t('lib.az'), on: sort === 'alpha', run: () => setSort('alpha') },
-            ],
-          },
-        ]));
-  const filtered = (filter !== 'all' && filter !== 'playlist') || sort !== 'recents';
   // 11/12 (Tyson): the list's view is one round button between "downloaded only" and the layout button. Each tap moves
   // on: your own order (top to bottom) → A–Z → albums → artists → back. The button keeps its size, only its icon changes
   const viewMode: ViewMode = filter === 'album' ? 'album' : filter === 'artist' ? 'artist' : sort === 'alpha' ? 'az' : 'custom';

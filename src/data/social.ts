@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+
 import type { Track } from './mock';
-import { kvGet, kvSet, useDbVersion } from './db';
+import { kvGet, kvSet } from './db';
 import { currentAccount } from './auth';
 
 // ---------------------------------------------------------------------------
@@ -83,32 +83,6 @@ async function uploadPost(post: Post) {
   }
 }
 
-// Mở app / vừa đăng nhập: gửi các bài đăng lúc mất mạng, rồi lấy bài của tài khoản từ server về
-export async function syncPosts() {
-  const acc = currentAccount();
-  if (!acc) return;
-  for (const p of readPosts().filter((x) => x.pending || !isServerId(x.id))) await uploadPost(p);
-  try {
-    const { data, error } = await sb().from('posts').select('id, body, attach, created_at').eq('user_id', acc.id).order('created_at', { ascending: false }).limit(200);
-    if (error || !data || currentAccount()?.id !== acc.id) return;
-    const local = new Map(readPosts().map((p) => [p.id, p]));
-    const fromServer: Post[] = data.map((r) => {
-      const old = local.get(r.id as string);
-      return { id: r.id as string, text: (r.body as string) ?? '', attach: (r.attach as Attachment | null) ?? undefined, createdAt: Date.parse(r.created_at as string), likes: old?.likes ?? 0, liked: old?.liked ?? false };
-    });
-    const unsent = readPosts().filter((p) => p.pending);
-    writePosts([...unsent, ...fromServer]);
-  } catch (e) {
-    console.warn('[social] sync', e);
-  }
-}
-
-// Bài của mình, mới nhất lên đầu (tự cập nhật khi đăng / xoá / thích)
-export function useMyPosts(): Post[] {
-  const v = useDbVersion();
-  return useMemo(() => readPosts().sort((a, b) => b.createdAt - a.createdAt), [v]);
-}
-
 export function createPost(text: string, attach?: Attachment) {
   const body = text.trim().slice(0, POST_MAX);
   if (!body && !attach) return;
@@ -132,29 +106,6 @@ export function toggleLikePost(id: string) {
 }
 
 // ---- Bài mẫu cho tab Đăng lại (người dùng giả, chỉ để xem giao diện)
-const HOUR = 3600 * 1000;
-export function sampleReposts(): Post[] {
-  const now = Date.now();
-  return [
-    {
-      id: 'demo1',
-      author: { name: 'Mây', tag: 'chill', color: '#3C6DC2' },
-      text: 'Tối nay mưa, ai cần một playlist để ngồi cạnh cửa sổ thì nghe cái này nha 🌧️',
-      attach: { kind: 'playlist', id: 'demo', title: 'Rainy night', subtitle: 'Playlist • 32 bài', source: 'yt' },
-      createdAt: now - 3 * HOUR,
-      likes: 128,
-      liked: false,
-    },
-    {
-      id: 'demo2',
-      author: { name: 'Khoa', tag: 'lofi', color: '#2E7D6B' },
-      text: 'Nghe đi nghe lại cả tuần nay mà vẫn chưa chán. Đoạn bridge ở phút thứ 2 quá đỉnh.',
-      createdAt: now - 26 * HOUR,
-      likes: 42,
-      liked: true,
-    },
-  ];
-}
 
 // "5 phút", "3 giờ", "2 ngày", rồi tới ngày/tháng
 export function timeAgo(at: number, lang: 'vi' | 'en'): string {

@@ -2,7 +2,7 @@
 // which mails it to the developer through Resend). Logs are scrubbed of IP addresses and stream tokens first.
 import { Platform, Share } from 'react-native';
 import { kvGet, kvSet } from './db';
-import { getDayLines, logToText, type DayMeta, type LogLine } from './applog';
+import { getDayLines, logToText, type LogLine } from './applog';
 import { scrubLog } from './blackbox';
 
 export interface DeviceInfo { model: string; os: string; appVersion: string; updateId: string }
@@ -68,36 +68,5 @@ export async function sendDayFile(day: string, lines?: LogLine[]) {
     await Share.share({ url: f.uri });
   } catch {
     await Share.share({ message: text }).catch(() => {});
-  }
-}
-
-export type SendResult = 'ok' | 'limit' | 'offline' | 'failed';
-
-// Email the day's full log to the developer
-export async function sendDayToDeveloper(meta: DayMeta): Promise<SendResult> {
-  try {
-    const info = await deviceInfo();
-    const { supabase } = require('../backend/supabase') as typeof import('../backend/supabase');
-    const { error } = await supabase.functions.invoke('send-log', {
-      body: {
-        device_id: deviceId(),
-        day: meta.day,
-        model: info.model,
-        platform: Platform.OS,
-        os: String(Platform.Version),
-        app_version: info.appVersion,
-        update_id: info.updateId,
-        crashes: meta.crashes,
-        errors: meta.errors,
-        log: await dayText(meta.day),
-      },
-    });
-    if (!error) return 'ok';
-    const status = (error as { context?: { status?: number } }).context?.status;
-    if (status === 429) return 'limit';
-    if (String(error.message ?? '').toLowerCase().includes('fetch')) return 'offline';
-    return 'failed';
-  } catch {
-    return 'offline';
   }
 }

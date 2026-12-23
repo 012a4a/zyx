@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { Ionicons } from '@expo/vector-icons';
@@ -120,7 +120,7 @@ export function PostCard({ post, inPopup = false }: { post: Post; showDivider?: 
   const profile = useProfile();
   const sheet = useActionSheet();
   const openAttach = useOpenAttachment();
-  const { text, textSecondary, border, accent, accentText } = theme.colors;
+  const { text, textSecondary, accent } = theme.colors;
   const { push } = useNav();
   const myId = currentAccount()?.id;
   const mine = !post.author;

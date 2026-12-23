@@ -1,7 +1,6 @@
 export type Position =
   | 'bottom' | 'top' | 'left' | 'right'
   | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-export type DockPosition = Position;
 
 // Mini player nằm tự do dọc viền màn hình: cạnh nào + vị trí dọc theo cạnh đó (0 = đầu cạnh, 1 = cuối cạnh)
 export type Edge = 'top' | 'bottom' | 'left' | 'right';
@@ -19,8 +18,7 @@ export type TrendingRegion = string;
 export type LibraryLayout = 'list' | 'columns' | 'covers2' | 'covers3';
 // Dock dạng thanh hoặc kiểu Apple Music (dạng bubble góc dưới đã bỏ)
 export type DockMode = 'bar' | 'apple' | 'zyx'; // zyx: thanh tab bo góc vuông + bong bóng mini player cố định + thanh Search nhỏ phía trên
-export type _DockModeNote = never; // apple: kiểu Apple Music (thanh tab + nút tìm kiếm tròn + mini player viên thuốc)
-export type Side = 'left' | 'right';
+export type _DockModeNote = never;
 // Kiểu hiện lời bài hát: phát sáng (Apple Music), karaoke (tô dần theo nhạc), nảy chữ
 // 'space' (test, 12/12): words hanging in a starry sky with a travelling camera; only the Halo player draws it for now
 export type LyricLook = 'glow' | 'karaoke' | 'bounce' | 'space';

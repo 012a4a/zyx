@@ -3,7 +3,7 @@
 // same whether the page is still or scrolling.
 //   up     cards, buttons, rows            dn   fields, switch tracks, wells
 //   float  dock and mini player            dark on a photo (back button on a cover)
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { skinMode } from '../../theme/skin';
 

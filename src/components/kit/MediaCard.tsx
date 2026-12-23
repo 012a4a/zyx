@@ -1,6 +1,4 @@
-// Tall cover card (Home redesign, Serene style, Tyson 07/12): the cover fills the card; a small line, the big title and
-// the artist's name (plain text, no pill since 10/12) sit at the bottom over a dark fade.
-import React from 'react';
+
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import { Text } from '../T';
 import { LinearGradient } from 'expo-linear-gradient';

@@ -29,7 +29,6 @@ import { RecentCard } from '../components/kit/RecentCard';
 import { coverEdge, onImagePill, onImageText } from '../components/kit/pill';
 import { StretchyBg, useStretchScroll } from '../components/Stretchy';
 import { useActionSheet } from '../components/ActionSheet';
-import { openComposer } from '../components/PostComposer';
 import { squareRadius } from '../components/Glass';
 import { Tap } from '../components/Tap';
 
@@ -37,7 +36,6 @@ const PAD = 16;
 const HERO_H = 520;
 const HERO_FLAT = 400; // Dot / Material: the photo's height before the sheet covers its foot
 const PlainFill = ({ children }: { children: React.ReactNode; from?: number }) => <View style={StyleSheet.absoluteFill}>{children}</View>;
-const CARD = 140;
 
 // Trang nghệ sĩ đã tải: mở lại trong cùng phiên thì hiện ngay
 const pageCache = new Map<string, ArtistPage>();
@@ -47,7 +45,6 @@ const MaskedView = RNMaskedView as unknown as React.ComponentType<any>;
 // bài hát nổi bật, rồi các kệ Album, Đĩa đơn, Video, Nghệ sĩ tương tự lấy từ YouTube Music
 export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   const BACK_R = squareRadius(38); // computed while rendering so Theme Studio → Button shape applies
-  const PLAY_R = squareRadius(56);
   const { theme, landscape } = useTheme();
   const t = useT();
   const pad = useContentInsets();
@@ -68,7 +65,7 @@ export function ArtistScreen({ page }: { page: ArtistNavPage }) {
   const { track, playTrack, shuffle, toggleShuffle } = usePlayerPick('track', 'playTrack', 'shuffle', 'toggleShuffle');
   const songMenu = useSongMenu();
   const dbv = useDbVersion();
-  const { text, textSecondary, accent, accentText, onAccent, surface, border } = theme.colors;
+  const { text, textSecondary, accent, accentText, onAccent, surface } = theme.colors;
   const { scrollY, onScroll } = useStretchScroll();
 
   const [data, setData] = useState<ArtistPage | null>(pageCache.get(page.id) ?? null);

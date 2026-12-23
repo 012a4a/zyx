@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { Platform } from 'react-native';
 
 // Lớp hiệu ứng nền của bộ màu (Snow: tuyết rơi, Green: lá rơi). Skia chỉ nạp trên iOS/Android, web bỏ qua

@@ -4,7 +4,7 @@
 //    Turning it off deletes the row. Others only see rows from the last 10 minutes; under 5 minutes = online dot.
 //  - Mutuals: how many people both I and the other user follow.
 // Until 017 is run on the server these calls fail quietly and the card simply leaves the parts out.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { currentAccount } from './auth';
 import { kvGet, kvSet } from './db';
 import type { Track } from './mock';
@@ -53,42 +53,3 @@ async function clearListening() {
 }
 
 export type Listening = { title: string; artist: string; thumb?: string; trackId: string; at: number; online: boolean };
-
-export async function getListening(userId: string): Promise<Listening | null> {
-  const { data, error } = await sb().from('listening_now').select('track_id, title, artist, thumb, updated_at').eq('user_id', userId).maybeSingle();
-  if (error || !data) return null;
-  const at = Date.parse(data.updated_at);
-  if (Date.now() - at > 10 * 60_000) return null;
-  return { trackId: data.track_id, title: data.title, artist: data.artist, thumb: data.thumb ?? undefined, at, online: Date.now() - at < 5 * 60_000 };
-}
-
-export async function getMutuals(userId: string): Promise<number | null> {
-  const { data, error } = await sb().rpc('mutual_count', { p_user: userId });
-  if (error) return null;
-  return Number(data) || 0;
-}
-
-export async function getMyFollowingCount(): Promise<number | null> {
-  const acc = currentAccount();
-  if (!acc) return null;
-  const { count, error } = await sb().from('follows').select('followee', { count: 'exact', head: true }).eq('follower', acc.id);
-  if (error) return null;
-  return count ?? 0;
-}
-
-// Small hook: someone's listening line, refreshed every minute while shown
-export function useListening(userId: string | undefined) {
-  const [v, setV] = useState<Listening | null>(null);
-  useEffect(() => {
-    if (!userId) return;
-    let dead = false;
-    const load = () => getListening(userId).then((r) => !dead && setV(r)).catch(() => {});
-    load();
-    const id = setInterval(load, 60_000);
-    return () => {
-      dead = true;
-      clearInterval(id);
-    };
-  }, [userId]);
-  return v;
-}

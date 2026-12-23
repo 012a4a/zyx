@@ -8,9 +8,9 @@
 //  - the QR button opens my QR code (scan from there to add a friend)
 // Everything comes from the play history on this phone (works offline).
 import { FrostFill } from '../components/kit/FrostFill';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useScreenSize } from '../components/ScreenSize';
-import { PixelRatio, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PixelRatio, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/T';
 import { Ionicons } from '@expo/vector-icons';
 import { useT } from '../i18n';
@@ -23,7 +23,6 @@ import { useContentInsets } from '../components/FloatingDock';
 import { useActionSheet } from '../components/ActionSheet';
 import { SmartImage } from '../components/Cover';
 import { Tap } from '../components/Tap';
-import { GlassFill } from '../components/Glass';
 import { CardDeck, DeckItem } from '../components/kit/CardDeck';
 import { coverEdge } from '../components/kit/pill';
 import { LinearGradient } from 'expo-linear-gradient';

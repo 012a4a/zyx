@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Linking, Modal, StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { Tap } from './Tap';

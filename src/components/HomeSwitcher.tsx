@@ -4,7 +4,7 @@
 //  - It is ONE floating bar: it sits under the greeting and, once scrolled up to the top of the screen, stays there.
 //    Scrolling down shrinks it to a pill with only the chosen tab; scrolling up (or tapping the pill) opens it again.
 //    Being a single bar, there is never a second copy of it on screen (the old sticky pill + header tiles could overlap).
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './T';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';

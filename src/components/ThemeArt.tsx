@@ -1,7 +1,4 @@
-// Small drawings on the Appearance theme tiles (Tyson approved the mockup 07/12): each theme shows what it is about —
-// a moon for Dark, the sun for Light, snowflakes for Snow, blossom for Sakura, and so on. Drawn on an 80×80 grid above
-// the tile's glass bar; the tile scales it to its size.
-import React from 'react';
+
 import Svg, { Circle, Ellipse, G, Line, Path, Rect } from 'react-native-svg';
 import type { ThemePresetId } from '../theme/presets';
 

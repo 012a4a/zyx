@@ -25,10 +25,9 @@ import { useSleepTimer } from '../player/sleepTimer';
 import { useActionSheet, useSheetOpen } from '../components/ActionSheet';
 import { useFxMode, useFxSpeed } from '../player/fxEngine';
 import { useSoundSheet } from '../components/SoundSheet';
-import { BlurView } from 'expo-blur';
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
-import RAnimated, { Easing as REasing, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import RAnimated, { Easing as REasing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { PlayPauseGlyph, SkipGlyph, useBounce } from '../components/PlayerIcons';
 import { Tap } from '../components/Tap';
 import { VectorIcon, type VectorOp } from '../components/VectorIcon';
@@ -36,7 +35,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenSize } from '../components/ScreenSize';
 import { crumb } from '../data/applog';
 import { VinylPlayer } from './VinylPlayer';
-import { IS_LAB } from '../data/variant';
 import { useVinylFlags } from '../debug/vinylFlags';
 
 // Kiểu khai báo của thư viện chưa khớp React 19, ép kiểu để dùng như component bình thường
@@ -449,7 +447,6 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
     track, isPlaying, duration, loading, failed,
     togglePlay, next, prev, seekTo, shuffle, repeat, toggleShuffle, cycleRepeat, liked, toggleLike,
   } = usePlayerPick('track', 'isPlaying', 'duration', 'loading', 'failed', 'togglePlay', 'next', 'prev', 'seekTo', 'shuffle', 'repeat', 'toggleShuffle', 'cycleRepeat', 'liked', 'toggleLike');
-  const accent = theme.colors.accent;
   // Chưa phát bài nào: hiện câu nhắc theo ngôn ngữ đang chọn
   const idle = track.id === 'none';
   const title = idle ? t('np.idleTitle') : track.title;
@@ -910,8 +907,6 @@ function ClassicNowPlaying({ onClose }: { onClose: () => void }) {
       </View>
     </>
   );
-
-  const sidePad = { paddingLeft: pad.left + 24, paddingRight: pad.right + 24 };
 
   const side = pad.left + 24;
   pos.current.side = side;

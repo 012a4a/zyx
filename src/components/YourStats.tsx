@@ -1,6 +1,6 @@
 // Your stats (Seas, "Wrapped" style), under the Museum calendar: minutes, plays, songs, artists, top songs and top
 // artists for this month, this year or all time. Everything comes from the play history on this phone.
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';

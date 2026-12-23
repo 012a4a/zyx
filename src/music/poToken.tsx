@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';

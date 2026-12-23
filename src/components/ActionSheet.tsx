@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { isMat, matChip } from '../theme/skin';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../theme/ThemeProvider';
 import { StringKey, useT } from '../i18n';
@@ -20,12 +20,10 @@ import { addToPlaylist, createPlaylist, getPlaylists, playlistHas, useDbVersion 
 import { download, removeDownload, useDownloads } from '../data/downloads';
 import { musicSupported, ytmusic } from '../music/lazy';
 import { useScreenSize } from './ScreenSize';
-import { GlassFill } from './Glass';
 import { FrostFill } from './kit/FrostFill';
 import { popupFill } from './kit/popupFill';
 import { playerProgress } from './PlayerTransition';
 const ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
-import { openComposer } from './PostComposer';
 import { Tap } from './Tap';
 
 // Bảng thao tác của app (thay cho action sheet / hộp thoại của iOS):

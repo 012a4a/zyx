@@ -15,7 +15,6 @@ export type CoverTint = Pick<Palette, 'bg' | 'surface' | 'card' | 'accent' | 'on
 let tint: CoverTint | null = null;
 let tintFor = '';
 const subs = new Set<() => void>();
-export const getCoverTint = () => tint;
 export function useCoverTint(): CoverTint | null {
   return useSyncExternalStore(
     (f) => {
